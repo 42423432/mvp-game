@@ -45,14 +45,7 @@ class HttpTransport:
         )
 
     def ping(self) -> dict:
-        health = self._call("GET", "/health")
-        version = health.get("api_version")
-        if not compatible(version):
-            raise ContractError(
-                ErrorCode.VERSION_MISMATCH,
-                f"后端 API 版本 {version} 与前端不兼容（支持主版本 1）",
-            )
-        return health
+        return self._call("GET", "/health")
 
     def new_session(self, mode=None, seed=None) -> dict:
         body = {}

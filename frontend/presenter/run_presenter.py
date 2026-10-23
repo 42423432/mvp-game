@@ -1,8 +1,7 @@
 """Run presenter: one run, one state DTO, one view model. The only place intents become commands."""
 
-from shared.contract import commands as cmdlib
-from shared.contract import dto
-from shared.contract.errors import ContractError
+from shared.contract import api_version, commands as cmdlib, dto
+from shared.contract.errors import ContractError, ErrorCode
 
 from frontend.input import intents as intentlib
 from frontend.transport.errors import TransportError
@@ -15,6 +14,11 @@ from .view_models import ViewModel
 class RunPresenter(BasePresenter):
     def start(self, mode=None, seed=None) -> dict:
         health = self.port.ping()
+        if not api_version.compatible(health.get("api_version")):
+            raise ContractError(
+                ErrorCode.VERSION_MISMATCH,
+                f"后端 API 版本 {health.get('api_version')} 与前端不兼容（支持主版本 {api_version.SUPPORTED_MAJOR}）",
+            )
         created = self.port.new_session(mode, seed)
         self.session_id = created["session_id"]
         self.state = created["state"]

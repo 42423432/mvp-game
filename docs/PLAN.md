@@ -22,6 +22,10 @@
 
 | P5 前端骨架 | `frontend/transport`（HTTP / inproc / fake / v2 适配器）+ `frontend/presenter`（ViewModel + 事件中文渲染）+ `frontend/views/textview` + `frontend/cli.py` 组合根 | 实测：终端可玩；`test_transport_equivalence` 证明 HTTP 与 inproc 90 步状态快照逐字节相同 |
 
+| P6 四路输入 | `frontend/input`：8 个语义意图 + 去抖队列 + 键盘/剧本/语音(中文语法)/手势(帧映射+稳定判定)；传感器端口预留 | 终端可玩；`fixtures` 与四路编码等价测试全绿 |
+| P7 图形前端 | `frontend/views/tkview`：顶栏/敌人/手牌/日志/选项/HUD，程序化绘制 + 点击命中区 + 伤害飘字 | `tools/screenshot.py` 截图核对布局 |
+| P8 守卫与文档 | 依赖方向守卫、战斗/状态机/持久化/版本兼容测试；README/ARCHITECTURE/DEMO/BALANCE/INPUT | `74 tests OK`、烟雾 20 局 0 崩溃 |
+
 ## 二、剩余阶段（按此顺序执行）
 
 ### P4b 接口与传输（下一步）

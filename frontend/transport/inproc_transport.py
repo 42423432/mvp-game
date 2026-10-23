@@ -24,13 +24,7 @@ class InprocTransport:
             raise TransportError(f"进程内后端调用失败: {type(exc).__name__}: {exc}") from exc
 
     def ping(self) -> dict:
-        health = self._call("GET", "/health")
-        from shared.contract.api_version import compatible
-        from shared.contract.errors import ErrorCode
-
-        if not compatible(health.get("api_version")):
-            raise ContractError(ErrorCode.VERSION_MISMATCH, f"后端 API 版本 {health.get('api_version')} 不兼容")
-        return health
+        return self._call("GET", "/health")
 
     def new_session(self, mode=None, seed=None) -> dict:
         body = {}

@@ -1,0 +1,90 @@
+# Card Depths · 前后端分离的 MVP 卡牌 Roguelike
+
+一个用 **MVP（Model-View-Presenter）** 架构写的回合制卡牌 Roguelike。它要证明的事情只有一个：
+
+> **后端换实现、换模式、换接口版本，前端一行不改照样跑；输入换成语音或手势，Presenter 一行不改照样跑。**
+
+全部代码 **零第三方依赖**（只用 Python 3.12 标准库，UI 用 tkinter）。目前 74 个自动化测试全绿，一局可从第 1 层打到 Boss 并结算。
+
+## 快速开始
+
+```powershell
+# 1) 直接开窗口玩（单机模式，进程内直连后端）
+python -m frontend.gui
+
+# 2) 前后端分成两个进程（真正的前后端分离）
+python -m backend.server --port 8765 --store json
+python -m frontend.gui --api http://127.0.0.1:8765
+
+# 3) 终端版（和窗口版共用同一个 Presenter）
+python -m frontend.cli --api inproc --mode classic --seed 21
+
+# 4) 语音模式（把转写稿当说话，低置信度会二次确认）
+python -m frontend.cli --input voice --transcript fixtures/voice/demo.txt
+
+# 5) 手势模式（回放录制的手势片段，走真实的手势映射与稳定判定）
+python -m frontend.gui --input gesture
+
+# 6) 测试与平衡
+python -m unittest discover -s tests -t .
+python tools/smoke_headless.py --runs 20 --mode all
+```
+
+本机自带的 Python 是：`C:\Users\lhm27\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（如果 `python` 不在 PATH 就用它）。
+
+## 操作
+
+| 场景 | 键位 |
+|---|---|
+| 出牌 | `1`-`9`（手牌序号）或鼠标点卡牌 |
+| 换目标 | `t`（或点敌人面板） |
+| 结束回合 | `e` |
+| 选择节点/奖励 | `1`-`9` 或鼠标点选项 |
+| 确认/取消识别结果 | `y` / `c` |
+| 退出 | `q` |
+
+## 架构一览
+
+```
+shared/contract/    前后端唯一共享物：DTO、命令、错误码、版本、编解码
+backend/            Model 侧：domain(规则) → service(用例/投影/存储) → api(v1/v2/兼容层) → server(HTTP)
+frontend/           View+Presenter 侧：transport(端口) → presenter → views(tkview/textview)，input(四路适配器)
+tools/              smoke_headless(平衡机器人)、screenshot(截图核对)
+```
+
+依赖方向是单向的，并且由 `tests/architecture/test_import_direction.py` 强制：
+
+```
+views → presenter → (shared/contract + input.intents)
+                        ↑
+transport ──────────────┘        backend  →  shared/contract      （永不反向）
+```
+
+## 可替换的四个轴
+
+| 轴 | 数量 | 怎么证明 |
+|---|---|---|
+| 存储 | memory / json / sqlite | `tests/backend/test_persistence.py` 三实现同结果 |
+| 传输 | HTTP / inproc | `tests/contract/test_transport_equivalence.py` 90 步状态快照逐字节相同 |
+| 接口版本 | v1 / v2(+兼容层/适配器) | `tests/contract/test_api_version.py` |
+| 输入 | 键盘 / 剧本 / 语音 / 手势 | `tests/contract/test_input_equivalence.py` |
+| 玩法模式 | classic / daily / endless | `tests/backend/test_state_machine.py` |
+
+## 文档
+
+- `docs/ARCHITECTURE.md` —— MVP 分层契约、依赖规则、扩展点（加一张卡/一个屏幕要改哪几处）
+- `docs/INPUT.md` —— 意图词表、键盘/语音/手势三套映射、如何接真实麦克风与摄像头
+- `docs/DEMO.md` —— 6 分钟演示脚本（换存储、换模式、换接口、换输入，前端不动）
+- `docs/BALANCE.md` —— 平衡实测数据与调参记录
+- `docs/PLAN.md` —— 分阶段计划与完成情况
+
+## 当前状态
+
+| 阶段 | 状态 |
+|---|---|
+| 契约层 / 战斗内核 / 三种玩法模式 | ✅ |
+| 接口 v1+v2+兼容层 / HTTP 传输 / 三种存储 | ✅ |
+| 前端 transport / presenter / 终端前端 | ✅ |
+| 四路输入（键盘/剧本/语音/手势） | ✅ |
+| tkinter 图形前端 | ✅ |
+| 测试与文档 | ✅ 74 tests, 0 crashes |
