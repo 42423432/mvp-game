@@ -32,6 +32,12 @@ python tools/smoke_headless.py --runs 20 --mode all
 
 本机自带的 Python 是：`C:\Users\lhm27\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（如果 `python` 不在 PATH 就用它）。
 
+## 界面
+
+![战斗界面](docs/images/combat.png)
+
+![路线选择](docs/images/map.png)
+
 ## 操作
 
 | 场景 | 键位 |
