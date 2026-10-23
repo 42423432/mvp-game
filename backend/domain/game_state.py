@@ -87,6 +87,13 @@ def _reward_cards(run) -> list:
     return picked
 
 
+def _relic_options(run, count: int = 3) -> list:
+    pool = [relic for relic in reliclib.RELIC_POOL if relic not in run.relics]
+    if len(pool) < 2:
+        return []
+    return run.rng.sample(pool, min(count, len(pool)), "relic_choice")
+
+
 def _finish_combat(run, events: list) -> None:
     combat = run.combat
     kind = run.pending.get("combat_kind", mapgen.BATTLE)
@@ -97,9 +104,14 @@ def _finish_combat(run, events: list) -> None:
     events.append(ev(GOLD, amount=gold))
     if reliclib.BURNING_BLOOD in run.relics:
         heal(run, 6, events)
-    if kind == mapgen.ELITE:
-        _grant_relic(run, events)
     run.combat = None
+    if kind == mapgen.ELITE:
+        options = _relic_options(run)
+        if options:
+            run.pending = {"relic_choices": options}
+            run.screen = "relic_reward"
+            return
+        _grant_relic(run, events)
     if kind == mapgen.BOSS:
         if run.config.endless:
             run.floors_total += run.config.boss_every
@@ -171,6 +183,28 @@ def _choose_reward(run, index: int, events: list) -> None:
         _advance_floor(run, events)
         return
     events.append(invalid("没有这个选项"))
+
+
+def _choose_relic_reward(run, index: int, events: list) -> None:
+    options = run.pending.get("relic_choices") or []
+    if index < 0 or index > len(options):
+        events.append(invalid("没有这个选项"))
+        return
+    if index < len(options):
+        picked = options[index]
+        if picked in run.relics:
+            events.append(invalid("已经拥有这个遗物"))
+            return
+        run.relics.append(picked)
+        events.append(ev(RELIC, relic=picked, name=reliclib.relic_name(picked), desc=reliclib.relic_desc(picked)))
+        if picked == reliclib.LEATHER_ARMOR:
+            run.max_hp += 10
+            heal(run, 10, events)
+    else:
+        events.append(ev("skip_relic"))
+    run.pending = {"reward_cards": _reward_cards(run)}
+    events.append(ev(REWARD, cards=run.pending["reward_cards"]))
+    run.screen = "reward"
 
 
 def _choose_shop(run, index: int, events: list) -> None:
@@ -276,6 +310,8 @@ def apply_command(run: RunState, command: dict) -> list:
             _choose_campfire(run, index, events)
         elif run.screen == "shop":
             _choose_shop(run, index, events)
+        elif run.screen == "relic_reward":
+            _choose_relic_reward(run, index, events)
         elif run.screen == "treasure":
             _choose_treasure(run, index, events)
         elif run.screen in ("victory", "defeat"):

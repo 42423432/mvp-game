@@ -176,6 +176,14 @@ def _choices(run) -> list:
             )
             for index, card in enumerate(upgradable)
         ]
+    if run.screen == "relic_reward":
+        options = run.pending.get("relic_choices") or []
+        choices = [
+            _choice(index, "relic", reliclib.relic_name(relic), reliclib.relic_desc(relic))
+            for index, relic in enumerate(options)
+        ]
+        choices.append(_choice(len(options), "skip", "跳过", "不拿遗物，继续选牌"))
+        return choices
     if run.screen == "shop":
         items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
         return [

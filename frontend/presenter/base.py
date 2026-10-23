@@ -11,6 +11,7 @@ SCREEN_TITLES = {
     "campfire": "篝火",
     "treasure": "宝箱",
     "shop": "商店",
+    "relic_reward": "遗物抉择",
     "victory": "通关",
     "defeat": "阵亡",
 }
