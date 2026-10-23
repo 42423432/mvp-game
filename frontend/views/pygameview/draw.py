@@ -137,18 +137,27 @@ def intent_icon(surface, center, label, colour=None) -> str:
     return "unknown"
 
 
+LINE_START_FORBIDDEN = "，。、；：）」』】！？%"
+
+
 def wrap(value, size, max_width) -> list:
-    words = []
-    for chunk in str(value).replace("，", "， ").split(" "):
-        words.append(chunk)
+    """Character-wise wrapping: Chinese has no spaces, so measuring per glyph is the only honest way."""
     lines, current = [], ""
-    for word in words:
-        trial = (current + " " + word).strip()
+    for char in str(value):
+        if char == "\n":
+            lines.append(current)
+            current = ""
+            continue
+        trial = current + char
         if text_width(trial, size) <= max_width or not current:
             current = trial
+            continue
+        if char in LINE_START_FORBIDDEN:
+            lines.append(current + char)
+            current = ""
         else:
             lines.append(current)
-            current = word
+            current = char
     if current:
         lines.append(current)
     return lines

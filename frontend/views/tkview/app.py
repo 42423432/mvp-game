@@ -136,8 +136,6 @@ class TkApp:
 
     # ---------- actions ----------
     def _card_action(self, card):
-        if card.targeted:
-            return lambda: self.on_intent(intentlib.play_card(card.index))
         return lambda: self.on_intent(intentlib.play_card(card.index))
 
     def _enemy_action(self, enemy):

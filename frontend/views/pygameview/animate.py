@@ -18,29 +18,6 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-class Tween:
-    def __init__(self, length=0.18, easing=ease_out_cubic):
-        self.length = max(0.001, length)
-        self.easing = easing
-        self.elapsed = self.length
-
-    def start(self):
-        self.elapsed = 0.0
-
-    def advance(self, dt) -> bool:
-        if self.elapsed < self.length:
-            self.elapsed = min(self.length, self.elapsed + dt)
-        return self.done
-
-    @property
-    def progress(self) -> float:
-        return self.easing(min(1.0, self.elapsed / self.length))
-
-    @property
-    def done(self) -> bool:
-        return self.elapsed >= self.length
-
-
 class FloatText:
     def __init__(self, text_value, position, colour, size=26, life=0.9, drift=(-6, -46)):
         self.value = str(text_value)

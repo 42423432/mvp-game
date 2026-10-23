@@ -8,6 +8,23 @@ from . import theme
 from .draw import bar, chip, glow, intent_icon, panel, shadow, text, text_width, vertical_gradient, wrap
 
 
+_pointer_source = None
+
+
+def set_pointer(source) -> None:
+    """Let the app translate window coordinates into canvas coordinates (resizing / letterbox)."""
+    global _pointer_source
+    _pointer_source = source
+
+
+def pointer():
+    if _pointer_source is not None:
+        return _pointer_source()
+    import pygame as _pygame
+
+    return _pygame.mouse.get_pos()
+
+
 class Layout:
     def __init__(self):
         self.cards = []
@@ -82,7 +99,7 @@ def piles_panel(surface, view_model):
 
 def end_turn_button(surface, layout):
     rect = pygame.Rect(theme.WIDTH - 214, theme.HEIGHT - 92, 190, 54)
-    hovered = rect.collidepoint(pygame.mouse.get_pos())
+    hovered = rect.collidepoint(pointer())
     glow(surface, rect, theme.ACCENT if hovered else (110, 130, 190), radius=14, strength=3 if hovered else 2)
     panel(surface, rect, (62, 50, 24) if hovered else (34, 40, 58), theme.ACCENT if hovered else theme.PANEL_EDGE, radius=14)
     text(surface, "结束回合  [E]", rect.center, theme.FONT_H2, theme.ACCENT if hovered else theme.TEXT, bold=True, anchor="center")
@@ -94,7 +111,7 @@ def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=Fa
         rect = rect.move(int(math.sin(pygame.time.get_ticks() / 24) * 7 * shake), 0)
     if drop:
         glow(surface, rect, theme.GOOD, radius=16, strength=4)
-    hovered = rect.collidepoint(pygame.mouse.get_pos())
+    hovered = rect.collidepoint(pointer())
     shadow(surface, rect, radius=16, spread=6, alpha=80 if hovered or selected else 60)
     panel(surface, rect, theme.PANEL_LIGHT, theme.ACCENT if selected else theme.PANEL_EDGE, radius=16, width=2 if selected else 1)
     if flash:
@@ -206,8 +223,8 @@ def _paint_card(hand_card, size, hovered) -> pygame.Surface:
 def card(surface, hand_card, rect, hovered, dragging, layout, lift=0.0):
     if dragging:
         draw_rect = pygame.Rect(
-            pygame.mouse.get_pos()[0] - rect.width // 2,
-            pygame.mouse.get_pos()[1] - rect.height // 2,
+            pointer()[0] - rect.width // 2,
+            pointer()[1] - rect.height // 2,
             rect.width, rect.height,
         )
         painted = _paint_card(hand_card, rect.size, True)
@@ -232,14 +249,19 @@ def hand(surface, view_model, hovered_index, dragging_index, layout):
     cards = view_model.hand
     if not cards:
         return
+    available = theme.WIDTH - 48
+    step = theme.CARD_W + theme.CARD_GAP
     total_width = len(cards) * theme.CARD_W + (len(cards) - 1) * theme.CARD_GAP
+    if total_width > available and len(cards) > 1:
+        step = max(48, (available - theme.CARD_W) // (len(cards) - 1))
+        total_width = theme.CARD_W + step * (len(cards) - 1)
     start_x = (theme.WIDTH - total_width) // 2
     middle = (len(cards) - 1) / 2
     for position, hand_card in enumerate(cards):
         hovered = hovered_index == hand_card.index
         arc = abs(position - middle) * 7
         rect = pygame.Rect(
-            start_x + position * (theme.CARD_W + theme.CARD_GAP),
+            start_x + position * step,
             int(theme.HAND_Y + arc),
             theme.CARD_W,
             theme.CARD_H,
@@ -286,7 +308,7 @@ def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_
 
     drop_eid = None
     if dragging_index is not None:
-        mouse = pygame.mouse.get_pos()
+        mouse = pointer()
         for rect, enemy in enemy_layout(view_model):
             if rect.collidepoint(mouse) and enemy.alive:
                 drop_eid = enemy.eid
@@ -298,7 +320,7 @@ def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_
     if drop_eid:
         for rect, enemy in enemy_layout(view_model):
             if enemy.eid == drop_eid:
-                _dashed_line(surface, pygame.mouse.get_pos(), rect.center, theme.GOOD, width=3)
+                _dashed_line(surface, pointer(), rect.center, theme.GOOD, width=3)
                 break
     status_rect = pygame.Rect(48, 404, 300, 76)
     panel(surface, status_rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
@@ -373,7 +395,7 @@ def choices(surface, view_model, page: int = 0) -> Layout:
         for position, choice in enumerate(visible_cards):
             row, column = divmod(position, columns)
             rect = pygame.Rect(start_x + column * (width + gap), top + row * (height + 16), width, height)
-            hovered = rect.collidepoint(pygame.mouse.get_pos()) and choice.enabled
+            hovered = rect.collidepoint(pointer()) and choice.enabled
             shadow(surface, rect, radius=14, spread=6, alpha=115 if hovered else 60)
             choice_card(surface, choice, rect, hovered)
             if choice.enabled:
@@ -398,7 +420,7 @@ def choices(surface, view_model, page: int = 0) -> Layout:
     flowing = [choice for choice in action_choices if choice.kind not in pinned_kinds]
 
     def draw_action(choice, rect):
-        hovered = rect.collidepoint(pygame.mouse.get_pos()) and choice.enabled
+        hovered = rect.collidepoint(pointer()) and choice.enabled
         shadow(surface, rect, radius=12, spread=5, alpha=90 if hovered else 45)
         panel(
             surface, rect,

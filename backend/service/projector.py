@@ -66,7 +66,7 @@ def _hand_block(run, combat) -> list:
                 "card_id": card.card_id,
                 "name": cardlib.card_label(card),
                 "cost": cost,
-                "type": card.type if hasattr(card, "type") else cardlib.card_def(card.card_id)["type"],
+                "type": cardlib.card_def(card.card_id)["type"],
                 "upgraded": card.upgraded,
                 "desc": cardlib.describe(card.card_id, card.upgraded),
                 "playable": combat.phase == "player" and cost <= combat.player.energy,

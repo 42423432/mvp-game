@@ -94,7 +94,6 @@ def _visit_shop(run, policy: str) -> None:
 def play_run(mode: str, seed: int, policy: str, max_steps: int = 4000) -> dict:
     run = game_state.new_run(f"bot-{mode}-{seed}", mode, seed)
     steps = 0
-    turns = 0
     while steps < max_steps:
         steps += 1
         if run.screen == "combat":
@@ -102,7 +101,6 @@ def play_run(mode: str, seed: int, policy: str, max_steps: int = 4000) -> dict:
             if card is not None:
                 game_state.apply_command(run, cmdlib.play_card(card.uid))
             else:
-                turns += run.combat.turn if run.combat else 0
                 game_state.apply_command(run, cmdlib.end_turn())
         elif run.screen in ("victory", "defeat"):
             break

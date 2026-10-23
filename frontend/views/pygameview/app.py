@@ -19,10 +19,13 @@ class PygameApp:
         theme.reset_caches()
         pygame.init()
         pygame.font.init()
-        self.surface = pygame.display.set_mode(size)
+        self.surface = pygame.display.set_mode(size, pygame.RESIZABLE)
         pygame.display.set_caption("Card Depths · MVP 卡牌 Roguelike")
         self.clock = pygame.time.Clock()
-        self.canvas = pygame.Surface(size).convert()
+        self.canvas = pygame.Surface((theme.WIDTH, theme.HEIGHT)).convert()
+        self._scale = 1.0
+        self._origin = (0, 0)
+        screens.set_pointer(self._pointer)
         self.presenter = presenter
         self.headless = headless
         self.running = True
@@ -146,9 +149,11 @@ class PygameApp:
                     if rect.collidepoint(event.pos):
                         self.hovered_index = hand_card.index
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            self._on_press(event.pos)
+            self._on_press(self._to_canvas(event.pos))
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            self._on_release(event.pos)
+            self._on_release(self._to_canvas(event.pos))
+        elif event.type == pygame.VIDEORESIZE:
+            self.surface = pygame.display.set_mode((event.w, event.h), pygame.RESIZABLE)
 
     def _on_key(self, event) -> None:
         pygame = self.pygame
@@ -287,9 +292,31 @@ class PygameApp:
         self._card_visuals = self._snapshot_hand()
 
         self.shake.update(dt)
-        offset = self.shake.offset()
+        self._present()
+
+    def _to_canvas(self, pos):
+        scale = self._scale or 1.0
+        origin_x, origin_y = self._origin
+        return (int((pos[0] - origin_x) / scale), int((pos[1] - origin_y) / scale))
+
+    def _pointer(self):
+        return self._to_canvas(self.pygame.mouse.get_pos())
+
+    def _present(self) -> None:
+        """Letterbox the fixed 1280x760 canvas into whatever window size the user picked."""
+        pygame = self.pygame
+        window_w, window_h = self.surface.get_size()
+        scale = min(window_w / theme.WIDTH, window_h / theme.HEIGHT)
+        draw_w = max(1, int(theme.WIDTH * scale))
+        draw_h = max(1, int(theme.HEIGHT * scale))
+        self._scale = scale
+        self._origin = ((window_w - draw_w) // 2, (window_h - draw_h) // 2)
+        frame = self.canvas
+        if (draw_w, draw_h) != (theme.WIDTH, theme.HEIGHT):
+            frame = pygame.transform.smoothscale(self.canvas, (draw_w, draw_h))
+        shake_x, shake_y = self.shake.offset()
         self.surface.fill((0, 0, 0))
-        self.surface.blit(self.canvas, offset)
+        self.surface.blit(frame, (self._origin[0] + shake_x, self._origin[1] + shake_y))
         pygame.display.flip()
 
     def _snapshot_hand(self):

@@ -1,6 +1,6 @@
 """Run presenter: one run, one state DTO, one view model. The only place intents become commands."""
 
-from shared.contract import api_version, commands as cmdlib, dto
+from shared.contract import api_version, codec, commands as cmdlib, dto
 from shared.contract.errors import ContractError, ErrorCode
 
 from frontend.input import intents as intentlib
@@ -21,7 +21,7 @@ class RunPresenter(BasePresenter):
             )
         created = self.port.new_session(mode, seed)
         self.session_id = created["session_id"]
-        self.state = created["state"]
+        self.state = codec.decode_state(created["state"])
         self.log = render_events((self.state or {}).get("events") or [], limit=self.log_limit * 2)
         return health
 
@@ -37,7 +37,11 @@ class RunPresenter(BasePresenter):
         except TransportError as exc:
             self.message = f"连接失败：{exc}"
             return {"ok": False, "message": str(exc), "code": "TRANSPORT"}
-        self.state = result["state"]
+        try:
+            self.state = codec.decode_state(result["state"])
+        except ContractError as exc:
+            self.message = f"契约不符：{exc}"
+            return {"ok": False, "message": exc.message, "code": exc.code}
         self._append_log(render_events(result.get("events") or [], limit=self.log_limit))
         self.message = ""
         return {"ok": True, "state": self.state}
