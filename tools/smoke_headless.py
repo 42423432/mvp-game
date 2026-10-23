@@ -1,0 +1,151 @@
+"""Headless bots: play many runs with no UI and no network, and report balance numbers.
+
+Usage:
+    python tools/smoke_headless.py --runs 50
+    python tools/smoke_headless.py --runs 20 --mode endless --policy defensive --json
+"""
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from backend.domain import cards as cardlib  # noqa: E402
+from backend.domain import game_state, modes  # noqa: E402
+from shared.contract import commands as cmdlib  # noqa: E402
+
+ATTACK_OPS = (cardlib.OP_DAMAGE, cardlib.OP_DAMAGE_MULTI, cardlib.OP_AOE, cardlib.OP_DAMAGE_FROM_BLOCK)
+
+
+def _incoming_damage(combat) -> int:
+    total = 0
+    for enemy in combat.enemies:
+        if not enemy.alive:
+            continue
+        intent = enemy.intent or {}
+        kind = intent.get("kind")
+        if kind == "attack":
+            total += int(intent.get("value", 0))
+        elif kind == "attack_multi":
+            total += int(intent.get("value", 0)) * int(intent.get("hits", 1))
+    return total
+
+
+def _is_attack(card) -> bool:
+    return any(effect["op"] in ATTACK_OPS for effect in cardlib.effects_of(card.card_id, card.upgraded))
+
+
+def _is_block(card) -> bool:
+    return any(effect["op"] == cardlib.OP_BLOCK for effect in cardlib.effects_of(card.card_id, card.upgraded))
+
+
+def _pick_card(run, policy: str):
+    combat = run.combat
+    playable = [c for c in combat.hand if cardlib.cost_of(c.card_id, c.upgraded) <= combat.player.energy]
+    if not playable:
+        return None
+    if policy == "greedy":
+        playable.sort(key=lambda c: (not _is_attack(c), cardlib.cost_of(c.card_id, c.upgraded)))
+        return playable[0]
+    if policy == "defensive":
+        incoming = _incoming_damage(combat)
+        need_block = incoming > combat.player.block
+        blocks = [c for c in playable if _is_block(c)]
+        attacks = [c for c in playable if _is_attack(c)]
+        if need_block and blocks:
+            return blocks[0]
+        return (attacks or blocks or playable)[0]
+    return run.rng.choice(playable, "bot")
+
+
+def play_run(mode: str, seed: int, policy: str, max_steps: int = 4000) -> dict:
+    run = game_state.new_run(f"bot-{mode}-{seed}", mode, seed)
+    steps = 0
+    turns = 0
+    while steps < max_steps:
+        steps += 1
+        if run.screen == "combat":
+            card = _pick_card(run, policy)
+            if card is not None:
+                game_state.apply_command(run, cmdlib.play_card(card.uid))
+            else:
+                turns += run.combat.turn if run.combat else 0
+                game_state.apply_command(run, cmdlib.end_turn())
+        elif run.screen in ("victory", "defeat"):
+            break
+        elif run.screen == "campfire":
+            index = 0 if run.hp < run.max_hp * 0.6 else 1
+            game_state.apply_command(run, cmdlib.choose_option(index))
+            if run.screen == "campfire" and run.pending.get("campfire_stage") == "upgrade":
+                game_state.apply_command(run, cmdlib.choose_option(0))
+        elif run.screen == "reward":
+            game_state.apply_command(run, cmdlib.choose_option(0 if policy != "defensive" else 0))
+        else:
+            game_state.apply_command(run, cmdlib.choose_option(0))
+    return {
+        "mode": mode,
+        "seed": seed,
+        "policy": policy,
+        "screen": run.screen,
+        "outcome": run.outcome,
+        "floor": run.floor,
+        "hp": run.hp,
+        "steps": steps,
+        "deck": len(run.deck),
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Headless balance smoke run")
+    parser.add_argument("--runs", type=int, default=50)
+    parser.add_argument("--mode", default="classic")
+    parser.add_argument("--policy", default="mixed")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--max-steps", type=int, default=4000)
+    args = parser.parse_args(argv)
+
+    policies = ["greedy", "defensive", "random"] if args.policy == "mixed" else [args.policy]
+    results = []
+    crashes = 0
+    for mode in modes.names():
+        if args.mode != "all" and mode != args.mode:
+            continue
+        for policy in policies:
+            for index in range(args.runs):
+                seed = args.seed + index
+                try:
+                    results.append(play_run(mode, seed, policy, args.max_steps))
+                except Exception as exc:  # noqa: BLE001 - a crash here is a real finding
+                    crashes += 1
+                    results.append({"mode": mode, "policy": policy, "seed": seed, "crash": f"{type(exc).__name__}: {exc}"})
+
+    summary = {}
+    for row in results:
+        key = f"{row['mode']}/{row['policy']}"
+        bucket = summary.setdefault(key, {"runs": 0, "wins": 0, "crashes": 0, "floors": [], "deck": []})
+        bucket["runs"] += 1
+        bucket["wins"] += 1 if row.get("outcome") == "victory" else 0
+        bucket["crashes"] += 1 if "crash" in row else 0
+        bucket["floors"].append(row.get("floor", 0))
+        bucket["deck"].append(row.get("deck", 0))
+
+    if args.json:
+        print(json.dumps({"summary": summary, "crashes": crashes}, ensure_ascii=False, indent=1))
+    else:
+        for key in sorted(summary):
+            bucket = summary[key]
+            rate = 100.0 * bucket["wins"] / max(1, bucket["runs"])
+            avg_floor = sum(bucket["floors"]) / max(1, len(bucket["floors"]))
+            print(
+                f"{key:24s} runs={bucket['runs']:4d} wins={bucket['wins']:4d} "
+                f"winrate={rate:5.1f}% avg_floor={avg_floor:4.1f} crashes={bucket['crashes']}"
+            )
+        print(f"total crashes: {crashes}")
+    return 0 if crashes == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

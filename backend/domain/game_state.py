@@ -1,0 +1,226 @@
+"""Command dispatch and screen transitions. The only entry point the service layer uses."""
+
+from shared.contract import commands as cmdlib
+from shared.contract.errors import ContractError, ErrorCode
+
+from . import cards as cardlib
+from . import mapgen
+from . import modes as modelib
+from . import relics as reliclib
+from .combat import heal, start_combat
+from .entities import CardInstance, bump
+from .events import COMBAT_WON, DEFEAT, FLOOR_ADVANCE, GOLD, RELIC, REWARD, UPGRADE, ev, invalid
+from .run_state import START_HP, RunState
+
+REST_FRACTION = 0.3
+GOLD_BY_KIND = {mapgen.BATTLE: 15, mapgen.ELITE: 30, mapgen.BOSS: 60}
+
+
+def new_run(session_id: str, mode: str = modelib.DEFAULT_MODE, seed=None) -> RunState:
+    try:
+        config = modelib.config_for(mode)
+    except KeyError as exc:
+        raise ContractError(ErrorCode.BAD_REQUEST, str(exc)) from exc
+    seed_value = modelib.resolve_seed(mode, seed)
+    run = RunState(
+        session_id=session_id,
+        mode=mode,
+        seed=seed_value,
+        floor=1,
+        floors_total=config.floors_total,
+        hp=START_HP,
+        max_hp=START_HP,
+        gold=0,
+        rng=None,
+    )
+    from .rng import Rng
+
+    run.rng = Rng(seed_value)
+    run.deck = [CardInstance(run.next_uid(), card_id) for card_id in cardlib.STARTER_DECK]
+    run.relics = [reliclib.STARTER_RELIC]
+    _enter_map(run, [])
+    return run
+
+
+def _enter_map(run, events: list) -> None:
+    config = run.config
+    if run.floor > run.floors_total:
+        run.screen = "victory"
+        run.outcome = "victory"
+        run.pending = {}
+        return
+    run.screen = "map"
+    run.combat = None
+    run.pending = {"nodes": mapgen.node_choices(run, run.floor, config.node_choices)}
+
+
+def _advance_floor(run, events: list) -> None:
+    run.floor += 1
+    events.append(ev(FLOOR_ADVANCE, floor=run.floor, floors_total=run.floors_total))
+    _enter_map(run, events)
+
+
+def _grant_relic(run, events: list) -> None:
+    pool = [relic for relic in reliclib.RELIC_POOL if relic not in run.relics]
+    if not pool:
+        run.gold += 25
+        events.append(ev(GOLD, amount=25))
+        return
+    picked = run.rng.choice(pool, "relic")
+    run.relics.append(picked)
+    events.append(ev(RELIC, relic=picked, name=reliclib.relic_name(picked), desc=reliclib.relic_desc(picked)))
+
+
+def _reward_cards(run) -> list:
+    config = run.config
+    pool = cardlib.reward_pool(run.floor, lambda: run.rng.randint(1, 100, "rarity") / 100.0)
+    picked = []
+    for _ in range(config.reward_cards):
+        candidates = [card_id for card_id in pool if card_id not in picked]
+        if not candidates:
+            break
+        picked.append(run.rng.choice(candidates, "reward"))
+    return picked
+
+
+def _finish_combat(run, events: list) -> None:
+    combat = run.combat
+    kind = run.pending.get("combat_kind", mapgen.BATTLE)
+    gold = GOLD_BY_KIND.get(kind, 15)
+    run.gold += gold
+    events.append(ev(GOLD, amount=gold))
+    if reliclib.BURNING_BLOOD in run.relics:
+        heal(run, 6, events)
+    if kind == mapgen.ELITE:
+        _grant_relic(run, events)
+    run.combat = None
+    if kind == mapgen.BOSS:
+        if run.config.endless:
+            run.floors_total += run.config.boss_every
+            run.pending = {"reward_cards": _reward_cards(run)}
+            events.append(ev(REWARD, cards=run.pending["reward_cards"]))
+            run.screen = "reward"
+            return
+        run.screen = "victory"
+        run.outcome = "victory"
+        run.pending = {}
+        return
+    run.pending = {"reward_cards": _reward_cards(run)}
+    events.append(ev(REWARD, cards=run.pending["reward_cards"]))
+    run.screen = "reward"
+
+
+def _post_action(run, events: list) -> None:
+    combat = run.combat
+    if combat is None:
+        return
+    if combat.phase == "lost":
+        run.screen = "defeat"
+        run.outcome = "defeat"
+        run.combat = None
+        run.pending = {}
+        return
+    if combat.phase == "won":
+        _finish_combat(run, events)
+
+
+def _choose_node(run, index: int, events: list) -> None:
+    nodes = run.pending.get("nodes") or []
+    if index < 0 or index >= len(nodes):
+        events.append(invalid("没有这个选项"))
+        return
+    node = nodes[index]
+    kind = node["kind"]
+    events.append(ev("node_chosen", node_kind=kind, floor=node.get("floor", run.floor)))
+    if kind == mapgen.CAMPFIRE:
+        run.screen = "campfire"
+        run.pending = {"campfire_stage": "menu"}
+        return
+    if kind == mapgen.TREASURE:
+        _grant_relic(run, events)
+        _advance_floor(run, events)
+        return
+    run.pending = {"combat_kind": kind, "node": node}
+    run.screen = "combat"
+    start_combat(run, mapgen.encounter_for(run, kind, run.floor), events)
+    if run.combat.phase == "won":
+        _post_action(run, events)
+
+
+def _choose_reward(run, index: int, events: list) -> None:
+    cards = run.pending.get("reward_cards") or []
+    if index < len(cards):
+        card_id = cards[index]
+        card = CardInstance(run.next_uid(), card_id)
+        run.deck.append(card)
+        events.append(ev("card_added", card=card_id, name=cardlib.card_name(card_id)))
+        _advance_floor(run, events)
+        return
+    if index == len(cards):
+        events.append(ev("skip_reward"))
+        _advance_floor(run, events)
+        return
+    events.append(invalid("没有这个选项"))
+
+
+def _choose_campfire(run, index: int, events: list) -> None:
+    stage = run.pending.get("campfire_stage", "menu")
+    if stage == "menu":
+        if index == 0:
+            amount = max(1, int(run.max_hp * REST_FRACTION))
+            heal(run, amount, events)
+            _advance_floor(run, events)
+            return
+        if index == 1:
+            run.pending = {"campfire_stage": "upgrade"}
+            return
+        events.append(invalid("没有这个选项"))
+        return
+    upgradable = [card for card in run.deck if not card.upgraded]
+    if index < 0 or index >= len(upgradable):
+        events.append(invalid("没有这张可升级的牌"))
+        return
+    card = upgradable[index]
+    card.upgraded = True
+    events.append(ev(UPGRADE, card=card.card_id, name=cardlib.card_name(card.card_id)))
+    _advance_floor(run, events)
+
+
+def _choose_treasure(run, index: int, events: list) -> None:
+    _advance_floor(run, events)
+
+
+def apply_command(run: RunState, command: dict) -> list:
+    command = cmdlib.validate(command)
+    kind = command["type"]
+    payload = command["payload"]
+    events: list = []
+    if kind == cmdlib.PLAY_CARD:
+        from . import combat as combatus
+
+        events = combatus.play_card(run, payload["card_uid"], payload.get("target_id"))
+    elif kind == cmdlib.END_TURN:
+        from . import combat as combatus
+
+        events = combatus.end_turn(run)
+    elif kind == cmdlib.CHOOSE_OPTION:
+        index = payload["index"]
+        if run.screen == "map":
+            _choose_node(run, index, events)
+        elif run.screen == "reward":
+            _choose_reward(run, index, events)
+        elif run.screen == "campfire":
+            _choose_campfire(run, index, events)
+        elif run.screen == "treasure":
+            _choose_treasure(run, index, events)
+        elif run.screen in ("victory", "defeat"):
+            events.append(invalid("这一局已经结束，请重开"))
+        else:
+            events.append(invalid(f"当前界面（{run.screen}）不接受选择"))
+    elif kind == cmdlib.RESTART:
+        raise ContractError(ErrorCode.BAD_REQUEST, "Restart is handled by the session service")
+    else:
+        events.append(invalid(f"未知命令：{kind}"))
+    _post_action(run, events)
+    run.record(events)
+    return events

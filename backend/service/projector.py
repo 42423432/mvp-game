@@ -1,0 +1,179 @@
+"""The single place domain state becomes the contract DTO."""
+
+from shared.contract.api_version import API_VERSION
+
+from ..domain import cards as cardlib
+from ..domain import mapgen
+from ..domain import relics as reliclib
+from ..domain.entities import POISON, STATUS_LABELS, VULNERABLE, WEAK, STRENGTH
+from ..domain.enemies import intent_label
+
+MAX_EVENTS = 40
+
+
+def _status_list(statuses: dict) -> list:
+    return [
+        {"key": key, "label": STATUS_LABELS.get(key, key), "amount": int(amount)}
+        for key, amount in sorted(statuses.items())
+        if amount
+    ]
+
+
+def _session_block(run) -> dict:
+    return {
+        "session_id": run.session_id,
+        "mode": run.mode,
+        "seed": run.seed,
+        "floor": run.floor,
+        "floors_total": run.floors_total,
+        "hp": run.hp,
+        "max_hp": run.max_hp,
+        "gold": run.gold,
+        "relics": [
+            {"id": relic, "name": reliclib.relic_name(relic), "desc": reliclib.relic_desc(relic)}
+            for relic in run.relics
+        ],
+        "deck_size": len(run.deck),
+        "deck": [
+            {"uid": card.uid, "card_id": card.card_id, "name": cardlib.card_name(card.card_id), "upgraded": card.upgraded}
+            for card in run.deck
+        ],
+    }
+
+
+def _hand_block(run, combat) -> list:
+    hand = []
+    for card in combat.hand:
+        cost = cardlib.cost_of(card.card_id, card.upgraded)
+        effects = cardlib.effects_of(card.card_id, card.upgraded)
+        targeted = any(
+            effect["op"]
+            in (
+                cardlib.OP_DAMAGE,
+                cardlib.OP_DAMAGE_MULTI,
+                cardlib.OP_STATUS_ENEMY,
+                cardlib.OP_POISON,
+                cardlib.OP_DAMAGE_FROM_BLOCK,
+            )
+            for effect in effects
+        )
+        hand.append(
+            {
+                "uid": card.uid,
+                "card_id": card.card_id,
+                "name": cardlib.card_label(card),
+                "cost": cost,
+                "type": card.type if hasattr(card, "type") else cardlib.card_def(card.card_id)["type"],
+                "upgraded": card.upgraded,
+                "desc": cardlib.describe(card.card_id, card.upgraded),
+                "playable": combat.phase == "player" and cost <= combat.player.energy,
+                "targeted": targeted,
+            }
+        )
+    return hand
+
+
+def _combat_block(run, combat) -> dict:
+    enemies = []
+    for enemy in combat.enemies:
+        intent = dict(enemy.intent or {})
+        intent["label"] = intent_label(intent) if enemy.alive else ""
+        enemies.append(
+            {
+                "id": enemy.eid,
+                "name": enemy.name,
+                "hp": enemy.hp,
+                "max_hp": enemy.max_hp,
+                "block": enemy.block,
+                "statuses": _status_list(enemy.statuses),
+                "alive": enemy.alive,
+                "intent": intent,
+            }
+        )
+    return {
+        "turn": combat.turn,
+        "phase": combat.phase,
+        "energy": combat.player.energy,
+        "max_energy": combat.player.max_energy,
+        "block": combat.player.block,
+        "statuses": _status_list(combat.player.statuses),
+        "hp": run.hp,
+        "max_hp": run.max_hp,
+        "hand": _hand_block(run, combat),
+        "piles": {
+            "draw": len(combat.draw),
+            "discard": len(combat.discard),
+            "exhaust": len(combat.exhaust),
+        },
+        "enemies": enemies,
+        "events": list(combat.events)[-MAX_EVENTS:],
+    }
+
+
+def _choice(index: int, kind: str, label: str, detail: str = "", enabled: bool = True) -> dict:
+    return {"index": index, "kind": kind, "label": label, "detail": detail, "enabled": bool(enabled)}
+
+
+def _choices(run) -> list:
+    if run.screen == "map":
+        nodes = run.pending.get("nodes") or []
+        return [
+            _choice(
+                index,
+                node["kind"],
+                mapgen.KIND_LABELS[node["kind"]],
+                mapgen.KIND_DETAILS[node["kind"]],
+            )
+            for index, node in enumerate(nodes)
+        ]
+    if run.screen == "reward":
+        cards = run.pending.get("reward_cards") or []
+        choices = [
+            _choice(
+                index,
+                "card",
+                cardlib.card_name(card_id),
+                f"费用 {cardlib.cost_of(card_id, False)} · {cardlib.TYPE_LABELS[cardlib.card_def(card_id)['type']]} · "
+                + cardlib.describe(card_id, False),
+            )
+            for index, card_id in enumerate(cards)
+        ]
+        choices.append(_choice(len(cards), "skip", "跳过", "不拿牌，直接前往下一层"))
+        return choices
+    if run.screen == "campfire":
+        stage = run.pending.get("campfire_stage", "menu")
+        if stage == "menu":
+            return [
+                _choice(0, "rest", "休息", f"回复 {int(run.max_hp * 0.3)} 点生命"),
+                _choice(1, "upgrade", "锻造", "升级牌组中的一张牌"),
+            ]
+        upgradable = [card for card in run.deck if not card.upgraded]
+        return [
+            _choice(
+                index,
+                "upgrade_card",
+                cardlib.card_name(card.card_id),
+                cardlib.describe(card.card_id, True),
+            )
+            for index, card in enumerate(upgradable)
+        ]
+    if run.screen == "treasure":
+        return [_choice(0, "continue", "继续", "前往下一层")]
+    if run.screen in ("victory", "defeat"):
+        return [_choice(0, "restart", "再来一局", "用同一模式重新开始")]
+    return []
+
+
+def project(run) -> dict:
+    state = {
+        "api_version": API_VERSION,
+        "session": _session_block(run),
+        "screen": run.screen,
+        "choices": _choices(run),
+        "combat": None,
+        "events": list(run.events)[-MAX_EVENTS:],
+        "outcome": run.outcome,
+    }
+    if run.screen == "combat" and run.combat is not None:
+        state["combat"] = _combat_block(run, run.combat)
+    return state

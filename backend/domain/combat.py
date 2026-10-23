@@ -1,0 +1,336 @@
+"""Combat rules. Pure functions over RunState: they mutate state and emit structured events."""
+
+from . import cards as cardlib
+from . import enemies as enemylib
+from . import relics as reliclib
+from .entities import (
+    POISON,
+    STRENGTH,
+    VULNERABLE,
+    WEAK,
+    CardInstance,
+    CombatState,
+    EnemyState,
+    PlayerState,
+    bump,
+    decay,
+)
+from .events import (
+    BLOCK_GAIN,
+    CARD_PLAYED,
+    COMBAT_START,
+    COMBAT_WON,
+    DAMAGE,
+    DEFEAT,
+    DRAW,
+    ENERGY,
+    ENEMY_DIED,
+    ENEMY_TURN,
+    HEAL,
+    POISON as POISON_EVENT,
+    STATUS,
+    TURN_START,
+    ev,
+    invalid,
+)
+
+HAND_SIZE = 5
+BASE_ENERGY = 3
+
+
+def _outgoing(base: int, statuses: dict) -> int:
+    amount = int(base) + int(statuses.get(STRENGTH, 0))
+    if statuses.get(WEAK):
+        amount = int(amount * 0.75)
+    return max(0, amount)
+
+
+def _incoming(amount: int, statuses: dict) -> int:
+    if statuses.get(VULNERABLE):
+        amount = int(amount * 1.5)
+    return max(0, amount)
+
+
+def _absorb(block: int, amount: int) -> tuple:
+    absorbed = min(block, amount)
+    return absorbed, amount - absorbed
+
+
+def damage_player(run, base: int, events: list, source_statuses=None, source: str = "敌人") -> None:
+    amount = _incoming(_outgoing(base, source_statuses or {}), run.combat.player.statuses)
+    absorbed, loss = _absorb(run.combat.player.block, amount)
+    run.combat.player.block -= absorbed
+    run.hp = max(0, run.hp - loss)
+    events.append(ev(DAMAGE, target="player", source=source, amount=amount, blocked=absorbed, hp_loss=loss))
+
+
+def damage_enemy(run, enemy: EnemyState, base: int, events: list, attacker_statuses=None) -> None:
+    if enemy is None or not enemy.alive:
+        return
+    amount = _incoming(_outgoing(base, attacker_statuses or run.combat.player.statuses), enemy.statuses)
+    absorbed, loss = _absorb(enemy.block, amount)
+    enemy.block -= absorbed
+    enemy.hp = max(0, enemy.hp - loss)
+    events.append(ev(DAMAGE, target=enemy.eid, name=enemy.name, amount=amount, blocked=absorbed, hp_loss=loss))
+    if enemy.hp == 0:
+        events.append(ev(ENEMY_DIED, target=enemy.eid, name=enemy.name))
+
+
+def gain_block(run, amount: int, events: list) -> None:
+    run.combat.player.block += int(amount)
+    events.append(ev(BLOCK_GAIN, target="player", amount=int(amount)))
+
+
+def heal(run, amount: int, events: list) -> None:
+    before = run.hp
+    run.hp = min(run.max_hp, run.hp + int(amount))
+    events.append(ev(HEAL, amount=run.hp - before))
+
+
+def draw_cards(run, count: int, events: list) -> None:
+    combat = run.combat
+    drawn = 0
+    for _ in range(int(count)):
+        if not combat.draw:
+            if not combat.discard:
+                break
+            combat.draw, combat.discard = combat.discard, []
+            run.rng.shuffle(combat.draw, "reshuffle")
+            events.append(ev("reshuffle", amount=len(combat.draw)))
+        combat.hand.append(combat.draw.pop(0))
+        drawn += 1
+    if drawn:
+        events.append(ev(DRAW, amount=drawn))
+
+
+def _first_alive(combat):
+    alive = combat.alive_enemies()
+    return alive[0] if alive else None
+
+
+def _resolve_target(combat, target_id):
+    if target_id:
+        enemy = combat.find_enemy(target_id)
+        if enemy is not None and enemy.alive:
+            return enemy
+    return _first_alive(combat)
+
+
+def set_intents(run, only=None) -> None:
+    combat = run.combat
+    targets = [only] if only is not None else combat.alive_enemies()
+    for enemy in targets:
+        pattern = enemy.pattern or [{"kind": enemylib.ATTACK, "value": 4}]
+        enemy.intent = dict(pattern[enemy.pattern_index % len(pattern)])
+
+
+def start_combat(run, enemy_ids: list, events: list) -> None:
+    combat = CombatState()
+    scale = run.hp_scale()
+    for index, def_id in enumerate(enemy_ids):
+        definition = enemylib.ENEMY_DEFS[def_id]
+        low, high = definition["hp"]
+        rolled = run.rng.randint(low, high, "enemy_hp")
+        max_hp = max(1, int(round(rolled * scale)))
+        pattern = [dict(item) for item in definition["patterns"]]
+        combat.enemies.append(
+            EnemyState(
+                eid=f"e{index}",
+                def_id=def_id,
+                name=definition["name"],
+                hp=max_hp,
+                max_hp=max_hp,
+                pattern=pattern,
+            )
+        )
+    combat.draw = [card.copy() for card in run.deck]
+    run.rng.shuffle(combat.draw, "open")
+    combat.player = PlayerState(energy=BASE_ENERGY, max_energy=BASE_ENERGY)
+    if reliclib.ANCHOR in run.relics:
+        combat.player.block += 10
+    if reliclib.LANTERN in run.relics:
+        combat.player.energy += 1
+    if reliclib.THORN_PIN in run.relics:
+        for enemy in combat.enemies:
+            bump(enemy.statuses, VULNERABLE, 1)
+    run.combat = combat
+    set_intents(run)
+    draw_cards(run, HAND_SIZE, events)
+    events.append(ev(COMBAT_START, turn=1, enemies=[e.name for e in combat.enemies]))
+
+
+def _apply_effects(run, card: CardInstance, target, effects: list, events: list) -> None:
+    combat = run.combat
+    for effect in effects:
+        op = effect["op"]
+        if op == cardlib.OP_DAMAGE:
+            enemy = target if target is not None and target.alive else _first_alive(combat)
+            if enemy is None:
+                continue
+            damage_enemy(run, enemy, effect["value"], events)
+        elif op == cardlib.OP_DAMAGE_MULTI:
+            for _ in range(int(effect.get("hits", 1))):
+                enemy = target if target is not None and target.alive else _first_alive(combat)
+                if enemy is None:
+                    break
+                damage_enemy(run, enemy, effect["value"], events)
+        elif op == cardlib.OP_AOE:
+            for enemy in combat.alive_enemies():
+                damage_enemy(run, enemy, effect["value"], events)
+        elif op == cardlib.OP_BLOCK:
+            gain_block(run, effect["value"], events)
+        elif op == cardlib.OP_DRAW:
+            draw_cards(run, effect["value"], events)
+        elif op == cardlib.OP_ENERGY:
+            combat.player.energy += int(effect["value"])
+            events.append(ev(ENERGY, amount=int(effect["value"])))
+        elif op == cardlib.OP_STATUS_ENEMY:
+            enemy = target if target is not None and target.alive else _first_alive(combat)
+            if enemy is None:
+                continue
+            bump(enemy.statuses, effect["status"], effect["value"])
+            events.append(ev(STATUS, target=enemy.eid, name=enemy.name, status=effect["status"], amount=int(effect["value"])))
+        elif op == cardlib.OP_STATUS_ALL_ENEMIES:
+            for enemy in combat.alive_enemies():
+                bump(enemy.statuses, effect["status"], effect["value"])
+            events.append(ev(STATUS, target="all", status=effect["status"], amount=int(effect["value"])))
+        elif op == cardlib.OP_STATUS_SELF:
+            bump(combat.player.statuses, effect["status"], effect["value"])
+            events.append(ev(STATUS, target="player", status=effect["status"], amount=int(effect["value"])))
+        elif op == cardlib.OP_POISON:
+            enemy = target if target is not None and target.alive else _first_alive(combat)
+            if enemy is None:
+                continue
+            bump(enemy.statuses, POISON, effect["value"])
+            events.append(ev(STATUS, target=enemy.eid, name=enemy.name, status=POISON, amount=int(effect["value"])))
+        elif op == cardlib.OP_SELF_DAMAGE:
+            run.hp = max(0, run.hp - int(effect["value"]))
+            events.append(ev(DAMAGE, target="player", source="自身", amount=int(effect["value"]), blocked=0, hp_loss=int(effect["value"])))
+        elif op == cardlib.OP_HEAL:
+            heal(run, effect["value"], events)
+        elif op == cardlib.OP_DAMAGE_FROM_BLOCK:
+            enemy = target if target is not None and target.alive else _first_alive(combat)
+            if enemy is None:
+                continue
+            damage_enemy(run, enemy, combat.player.block, events)
+        else:
+            raise ValueError(f"unknown effect op: {op}")
+
+
+def play_card(run, card_uid: str, target_id=None) -> list:
+    events: list = []
+    combat = run.combat
+    if combat is None:
+        return [invalid("当前没有战斗")]
+    if combat.phase != "player":
+        return [invalid("现在不是你的回合")]
+    card = next((item for item in combat.hand if item.uid == str(card_uid)), None)
+    if card is None:
+        return [invalid("这张牌不在手牌中")]
+    cost = cardlib.cost_of(card.card_id, card.upgraded)
+    if cost > combat.player.energy:
+        return [invalid(f"能量不足：需要 {cost} 点，剩余 {combat.player.energy} 点")]
+    target = _resolve_target(combat, target_id)
+    combat.player.energy -= cost
+    combat.hand.remove(card)
+    events.append(
+        ev(
+            CARD_PLAYED,
+            card=card.card_id,
+            name=cardlib.card_label(card),
+            upgraded=card.upgraded,
+            cost=cost,
+            target=target.eid if target is not None else None,
+        )
+    )
+    _apply_effects(run, card, target, cardlib.effects_of(card.card_id, card.upgraded), events)
+    if cardlib.exhausts(card.card_id, card.upgraded):
+        combat.exhaust.append(card)
+        events.append(ev("exhaust", name=cardlib.card_label(card)))
+    else:
+        combat.discard.append(card)
+    if run.hp <= 0:
+        combat.phase = "lost"
+        events.append(ev(DEFEAT))
+    elif not combat.alive_enemies():
+        combat.phase = "won"
+        events.append(ev(COMBAT_WON))
+    return events
+
+
+def _enemy_act(run, enemy: EnemyState, events: list) -> None:
+    intent = enemy.intent or {}
+    kind = intent.get("kind")
+    if kind == enemylib.ATTACK:
+        damage_player(run, intent.get("value", 0), events, enemy.statuses, enemy.name)
+    elif kind == enemylib.ATTACK_MULTI:
+        for _ in range(int(intent.get("hits", 1))):
+            damage_player(run, intent.get("value", 0), events, enemy.statuses, enemy.name)
+    elif kind == enemylib.BLOCK:
+        enemy.block += int(intent.get("value", 0))
+        events.append(ev(BLOCK_GAIN, target=enemy.eid, name=enemy.name, amount=int(intent.get("value", 0))))
+    elif kind == enemylib.DEBUFF:
+        status = intent.get("status", WEAK)
+        bump(run.combat.player.statuses, status, intent.get("value", 1))
+        events.append(ev(STATUS, target="player", status=status, amount=int(intent.get("value", 1))))
+    elif kind == enemylib.BUFF:
+        bump(enemy.statuses, STRENGTH, intent.get("value", 1))
+        events.append(ev(STATUS, target=enemy.eid, name=enemy.name, status=STRENGTH, amount=int(intent.get("value", 1))))
+
+
+def _tick_poison(run, entity, events: list, is_player: bool) -> None:
+    amount = entity.statuses.get(POISON, 0)
+    if amount <= 0:
+        return
+    if is_player:
+        run.hp = max(0, run.hp - amount)
+        events.append(ev(POISON_EVENT, target="player", amount=amount))
+    else:
+        entity.hp = max(0, entity.hp - amount)
+        events.append(ev(POISON_EVENT, target=entity.eid, name=entity.name, amount=amount))
+        if entity.hp == 0:
+            events.append(ev(ENEMY_DIED, target=entity.eid, name=entity.name))
+    bump(entity.statuses, POISON, -1)
+
+
+def end_turn(run) -> list:
+    events: list = []
+    combat = run.combat
+    if combat is None:
+        return [invalid("当前没有战斗")]
+    if combat.phase != "player":
+        return [invalid("现在不是你的回合")]
+    combat.discard.extend(combat.hand)
+    combat.hand.clear()
+    events.append(ev(ENEMY_TURN, turn=combat.turn))
+    for enemy in combat.alive_enemies():
+        _enemy_act(run, enemy, events)
+        enemy.pattern_index += 1
+        set_intents(run, enemy)
+        if run.hp <= 0:
+            combat.phase = "lost"
+            events.append(ev(DEFEAT))
+            return events
+    for enemy in list(combat.enemies):
+        if enemy.alive:
+            _tick_poison(run, enemy, events, False)
+    _tick_poison(run, combat.player, events, True)
+    if run.hp <= 0:
+        combat.phase = "lost"
+        events.append(ev(DEFEAT))
+        return events
+    decay(combat.player.statuses)
+    for enemy in combat.alive_enemies():
+        decay(enemy.statuses)
+    if not combat.alive_enemies():
+        combat.phase = "won"
+        events.append(ev(COMBAT_WON))
+        return events
+    combat.turn += 1
+    combat.player.block = 0
+    combat.player.energy = combat.player.max_energy
+    if reliclib.BANDAGE in run.relics:
+        gain_block(run, 3, events)
+    draw_cards(run, HAND_SIZE, events)
+    events.append(ev(TURN_START, turn=combat.turn))
+    return events
