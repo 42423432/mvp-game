@@ -1,0 +1,251 @@
+"""Screen drawing. Pure: takes a view model, returns the clickable areas."""
+
+import math
+
+import pygame
+
+from . import theme
+from .draw import bar, chip, glow, panel, shadow, text, text_width, vertical_gradient, wrap
+
+
+class Layout:
+    def __init__(self):
+        self.cards = []
+        self.enemies = []
+        self.buttons = []
+
+    def button(self, rect, action):
+        self.buttons.append((rect, action))
+
+
+def background(surface):
+    surface.blit(vertical_gradient((theme.WIDTH, theme.HEIGHT), theme.BG_TOP, theme.BG_BOTTOM), (0, 0))
+    layer = pygame.Surface((theme.WIDTH, theme.HEIGHT), pygame.SRCALPHA)
+    for radius, colour in ((560, (96, 62, 168, 22)), (380, (44, 96, 158, 18)), (250, (150, 96, 44, 12))):
+        pygame.draw.circle(layer, colour, (theme.WIDTH // 2, theme.HEIGHT + 80), radius)
+    pygame.draw.circle(layer, (78, 100, 150, 16), (theme.FIELD_W // 2, 300), 330)
+    for x in range(0, theme.WIDTH, 56):
+        pygame.draw.line(layer, (150, 180, 230, 8), (x, 100), (x, theme.HEIGHT))
+    for y in range(100, theme.HEIGHT, 56):
+        pygame.draw.line(layer, (150, 180, 230, 8), (0, y), (theme.WIDTH, y))
+    surface.blit(layer, (0, 0))
+
+
+def header(surface, view_model):
+    rect = pygame.Rect(24, 16, theme.WIDTH - 48, 82)
+    shadow(surface, rect, radius=16, spread=6, alpha=70)
+    panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=16)
+    text(surface, view_model.title, (rect.x + 22, rect.y + 12), theme.FONT_TITLE, theme.TEXT, bold=True)
+    text(surface, view_model.subtitle, (rect.x + 22, rect.y + 50), theme.FONT_SMALL, theme.MUTED)
+
+    hp_rect = pygame.Rect(rect.right - 470, rect.y + 22, 230, 16)
+    bar(surface, hp_rect, view_model.hp / max(1, view_model.max_hp), theme.HP)
+    text(surface, f"生命 {view_model.hp}/{view_model.max_hp}", (hp_rect.x, hp_rect.y + 22), theme.FONT_SMALL, theme.MUTED)
+    text(surface, f"金币 {view_model.gold}", (rect.right - 190, rect.y + 18), theme.FONT_H2, theme.GOLD, bold=True)
+    if view_model.relics:
+        names = "、".join(name for name, _ in view_model.relics)
+        text(surface, names[:16], (rect.right - 190, rect.y + 48), theme.FONT_SMALL, theme.MUTED)
+
+
+def energy_orb(surface, view_model):
+    center = (96, 190)
+    radius = 46
+    pulse = 1 + 0.015 * math.sin(pygame.time.get_ticks() / 300)
+    for step in range(4, 0, -1):
+        layer = pygame.Surface((radius * 3, radius * 3), pygame.SRCALPHA)
+        pygame.draw.circle(layer, (*theme.ENERGY, 18), (int(radius * 1.5), int(radius * 1.5)), int(radius * pulse) + step * 4)
+        surface.blit(layer, (center[0] - int(radius * 1.5), center[1] - int(radius * 1.5)))
+    pygame.draw.circle(surface, (18, 32, 50), center, int(radius * pulse))
+    pygame.draw.circle(surface, theme.ENERGY, center, int(radius * pulse), width=2)
+    text(surface, view_model.energy_label or "-", center, theme.FONT_NUM, theme.ENERGY, bold=True, anchor="center")
+    text(surface, "能量", (center[0], center[1] + radius + 14), theme.FONT_SMALL, theme.MUTED, anchor="center")
+    if view_model.block:
+        text(surface, f"格挡 {view_model.block}", (center[0], center[1] + radius + 32), theme.FONT_SMALL, theme.BLOCK, anchor="center")
+
+
+def piles_panel(surface, view_model):
+    piles = view_model.piles or {}
+    if not piles:
+        return
+    rect = pygame.Rect(48, 280, 168, 112)
+    panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
+    text(surface, "牌堆", (rect.x + 14, rect.y + 10), theme.FONT_SMALL, theme.MUTED)
+    rows = (("抽牌堆", piles.get("draw", 0), theme.ENERGY),
+            ("弃牌堆", piles.get("discard", 0), theme.MUTED),
+            ("消耗堆", piles.get("exhaust", 0), (186, 140, 246)))
+    row_y = rect.y + 34
+    for label, value, colour in rows:
+        text(surface, label, (rect.x + 14, row_y), theme.FONT_SMALL, theme.MUTED)
+        text(surface, str(value), (rect.right - 16, row_y), theme.FONT_H2, colour, bold=True, anchor="topright")
+        row_y += 26
+
+
+def end_turn_button(surface, layout):
+    rect = pygame.Rect(theme.WIDTH - 214, theme.HEIGHT - 92, 190, 54)
+    hovered = rect.collidepoint(pygame.mouse.get_pos())
+    glow(surface, rect, theme.ACCENT if hovered else (110, 130, 190), radius=14, strength=3 if hovered else 2)
+    panel(surface, rect, (62, 50, 24) if hovered else (34, 40, 58), theme.ACCENT if hovered else theme.PANEL_EDGE, radius=14)
+    text(surface, "结束回合  [E]", rect.center, theme.FONT_H2, theme.ACCENT if hovered else theme.TEXT, bold=True, anchor="center")
+    layout.button(rect, ("end_turn", None))
+
+
+def enemy_card(surface, enemy, rect, selected, flash, layout):
+    hovered = rect.collidepoint(pygame.mouse.get_pos())
+    shadow(surface, rect, radius=16, spread=6, alpha=80 if hovered or selected else 60)
+    panel(surface, rect, theme.PANEL_LIGHT, theme.ACCENT if selected else theme.PANEL_EDGE, radius=16, width=2 if selected else 1)
+    if flash:
+        layer = pygame.Surface(rect.size, pygame.SRCALPHA)
+        layer.fill((255, 96, 96, 70))
+        surface.blit(layer, rect.topleft)
+    if hovered and not selected:
+        glow(surface, rect, theme.ACCENT, radius=16, strength=2)
+
+    text(surface, f"{enemy.index}. {enemy.name}", (rect.x + 14, rect.y + 12), theme.FONT_H2, theme.TEXT, bold=True)
+    text(surface, f"{enemy.hp}/{enemy.max_hp}", (rect.right - 14, rect.y + 14), theme.FONT_SMALL, theme.MUTED, anchor="topright")
+    bar(surface, pygame.Rect(rect.x + 14, rect.y + 42, rect.width - 28, 12), enemy.hp / max(1, enemy.max_hp), theme.HP)
+
+    intent_rect = pygame.Rect(rect.x + 14, rect.y + 62, rect.width - 28, 30)
+    panel(surface, intent_rect, (52, 38, 22), (132, 92, 44), radius=10)
+    text(surface, f"意图  {enemy.intent}", (intent_rect.x + 12, intent_rect.y + 7), theme.FONT_SMALL, theme.ACCENT)
+
+    cursor_x = rect.x + 14
+    chip_y = rect.y + 104
+    if enemy.block:
+        cursor_x += chip(surface, (cursor_x, chip_y), f"格挡 {enemy.block}", theme.BLOCK, (30, 48, 78)) + 8
+    if enemy.statuses:
+        chip(surface, (cursor_x, chip_y), enemy.statuses, theme.TEXT, (64, 46, 84))
+    layout.enemies.append((rect, enemy.eid))
+
+
+def enemies_row(surface, view_model, flash_ids, layout):
+    enemies = view_model.enemies
+    if not enemies:
+        return
+    total = len(enemies) * theme.ENEMY_W + (len(enemies) - 1) * theme.ENEMY_GAP
+    start_x = theme.FIELD_W // 2 - total // 2 + 40
+    for position, enemy in enumerate(enemies):
+        rect = pygame.Rect(start_x + position * (theme.ENEMY_W + theme.ENEMY_GAP), 178, theme.ENEMY_W, theme.ENEMY_H)
+        enemy_card(surface, enemy, rect, enemy.index == (view_model.hud or {}).get("target"), enemy.eid in flash_ids, layout)
+
+
+def _card_body(size, kind):
+    top = theme.KIND_TOP.get(kind, theme.PANEL)
+    bottom = theme.KIND_BOTTOM.get(kind, (20, 24, 36))
+    body = vertical_gradient(size, top, bottom).copy()
+    mask = pygame.Surface(size, pygame.SRCALPHA)
+    pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=14)
+    body.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    return body
+
+
+def card(surface, hand_card, rect, hovered, dragging, layout):
+    lift = 22 if hovered and not dragging else 0
+    draw_rect = rect.move(0, -lift)
+    if dragging:
+        draw_rect = pygame.Rect(
+            pygame.mouse.get_pos()[0] - rect.width // 2,
+            pygame.mouse.get_pos()[1] - rect.height // 2,
+            rect.width, rect.height,
+        )
+    shadow(surface, draw_rect, radius=14, spread=8 if hovered or dragging else 5, alpha=120 if hovered else 70)
+    surface.blit(_card_body(draw_rect.size, hand_card.kind), draw_rect.topleft)
+    edge = theme.ACCENT if hovered or dragging else theme.KIND_EDGE.get(hand_card.kind, theme.PANEL_EDGE)
+    pygame.draw.rect(surface, edge, draw_rect, width=2 if hovered or dragging else 1, border_radius=14)
+    if hovered or dragging:
+        glow(surface, draw_rect, theme.ACCENT, radius=14, strength=3)
+
+    text(surface, str(hand_card.cost), (draw_rect.x + 14, draw_rect.y + 6), 30, theme.ACCENT, bold=True)
+    text(surface, hand_card.name, (draw_rect.x + 46, draw_rect.y + 12), theme.FONT_H2, theme.TEXT if hand_card.playable else theme.MUTED, bold=True)
+    text(surface, hand_card.kind, (draw_rect.x + 14, draw_rect.y + 40), theme.FONT_SMALL, (222, 228, 240))
+    pygame.draw.line(surface, (*theme.PANEL_EDGE, 255), (draw_rect.x + 12, draw_rect.y + 62), (draw_rect.right - 12, draw_rect.y + 62))
+
+    line_y = draw_rect.y + 74
+    for line in wrap(hand_card.desc, theme.FONT_SMALL, draw_rect.width - 26)[:6]:
+        text(surface, line, (draw_rect.x + 12, line_y), theme.FONT_SMALL, (238, 242, 250))
+        line_y += 17
+
+    if not hand_card.playable:
+        text(surface, "能量不足", (draw_rect.centerx, draw_rect.bottom - 42), theme.FONT_SMALL, theme.BAD, anchor="center")
+    text(surface, f"[{hand_card.index}]", (draw_rect.centerx, draw_rect.bottom - 20), theme.FONT_SMALL, (206, 214, 230), anchor="center")
+    if not dragging:
+        layout.cards.append((draw_rect, hand_card))
+    return draw_rect
+
+
+def hand(surface, view_model, hovered_index, dragging_index, layout):
+    cards = view_model.hand
+    if not cards:
+        return
+    total_width = len(cards) * theme.CARD_W + (len(cards) - 1) * theme.CARD_GAP
+    start_x = (theme.WIDTH - total_width) // 2
+    for position, hand_card in enumerate(cards):
+        rect = pygame.Rect(start_x + position * (theme.CARD_W + theme.CARD_GAP), theme.HAND_Y, theme.CARD_W, theme.CARD_H)
+        card(surface, hand_card, rect, hovered_index == hand_card.index, dragging_index == hand_card.index, layout)
+
+
+def _draw_log(surface, view_model, rect, title="战斗记录", limit=11):
+    panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=14)
+    text(surface, title, (rect.x + 16, rect.y + 12), theme.FONT_SMALL, theme.MUTED)
+    pygame.draw.line(surface, theme.PANEL_EDGE, (rect.x + 14, rect.y + 34), (rect.right - 14, rect.y + 34))
+    colours = {"good": theme.GOOD, "bad": theme.BAD, "enemy": theme.ACCENT, "info": theme.TEXT}
+    line_y = rect.y + 46
+    for line in view_model.log[-limit:]:
+        text(surface, line.text[:32], (rect.x + 16, line_y), theme.FONT_SMALL, colours.get(line.style, theme.TEXT))
+        line_y += 19
+
+
+def combat(surface, view_model, hovered_index, dragging_index, flash_ids) -> Layout:
+    layout = Layout()
+    background(surface)
+    header(surface, view_model)
+    energy_orb(surface, view_model)
+    piles_panel(surface, view_model)
+    end_turn_button(surface, layout)
+    enemies_row(surface, view_model, flash_ids, layout)
+    _draw_log(surface, view_model, pygame.Rect(*theme.LOG_RECT))
+    hand(surface, view_model, hovered_index, dragging_index, layout)
+    status_rect = pygame.Rect(48, 404, 300, 76)
+    panel(surface, status_rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
+    text(surface, "你的状态", (status_rect.x + 14, status_rect.y + 10), theme.FONT_SMALL, theme.MUTED)
+    text(surface, view_model.statuses or "无状态效果", (status_rect.x + 14, status_rect.y + 32), theme.FONT_BODY, theme.TEXT)
+    text(surface, f"牌组 {view_model.deck_size} 张 · 第 {len(view_model.enemies)} 个敌人", (status_rect.x + 14, status_rect.y + 52), theme.FONT_SMALL, theme.MUTED)
+    if view_model.target_prompt:
+        text(surface, view_model.target_prompt, (44, theme.HAND_Y - 24), theme.FONT_SMALL, theme.ACCENT)
+
+    return layout
+
+
+def choices(surface, view_model) -> Layout:
+    layout = Layout()
+    background(surface)
+    header(surface, view_model)
+    y = 126
+    for choice in view_model.choices:
+        rect = pygame.Rect(48, y, min(660, theme.FIELD_W - 20), 76)
+        hovered = rect.collidepoint(pygame.mouse.get_pos()) and choice.enabled
+        shadow(surface, rect, radius=14, spread=5, alpha=90 if hovered else 50)
+        panel(surface, rect, theme.PANEL_LIGHT if hovered else theme.PANEL, theme.ACCENT if hovered else theme.PANEL_EDGE, radius=14, width=2 if hovered else 1)
+        text(surface, f"[{choice.index}] {choice.label}", (rect.x + 20, rect.y + 14), theme.FONT_H2, theme.TEXT, bold=True)
+        text(surface, choice.detail[:50], (rect.x + 20, rect.y + 44), theme.FONT_SMALL, theme.MUTED)
+        if choice.enabled:
+            layout.button(rect, ("choice", choice.index))
+        y += 88
+
+    _draw_log(surface, view_model, pygame.Rect(*theme.LOG_RECT), "记录", 14)
+    text(surface, "点击选项或用数字键 1-9", (48, theme.HEIGHT - 56), theme.FONT_SMALL, theme.MUTED)
+    return layout
+
+
+def hud(surface, view_model, fps: int):
+    rect = pygame.Rect(24, theme.HEIGHT - 30, theme.WIDTH - 48, 20)
+    panel(surface, rect, (16, 19, 29), (30, 36, 52), radius=8)
+    hud_data = view_model.hud or {}
+    bits = [f"输入 {hud_data.get('input_mode', '?')}"]
+    if hud_data.get("last_intent"):
+        bits.append(f"意图 {hud_data['last_intent']}")
+    if hud_data.get("needs_confirm"):
+        bits.append(f"待确认 {hud_data['needs_confirm']}  (Y 确认 / C 取消)")
+    if hud_data.get("message"):
+        bits.append(str(hud_data["message"]))
+    text(surface, "   |   ".join(bits)[:110], (rect.x + 12, rect.y + 2), theme.FONT_SMALL, theme.MUTED)
+    text(surface, f"拖拽出牌 · 1-9 · T 换目标 · {fps} fps", (rect.right - 14, rect.y + 2), theme.FONT_SMALL, (96, 106, 130), anchor="topright")

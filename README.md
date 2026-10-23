@@ -4,7 +4,9 @@
 
 > **后端换实现、换模式、换接口版本，前端一行不改照样跑；输入换成语音或手势，Presenter 一行不改照样跑。**
 
-全部代码 **零第三方依赖**（只用 Python 3.12 标准库，UI 用 tkinter）。目前 74 个自动化测试全绿，一局可从第 1 层打到 Boss 并结算。
+逻辑层与两个 View **默认零第三方依赖**（纯 Python 3.12 标准库 + tkinter）；另有一个可选的 **pygame-ce 精美视图**，装了才有，没装则自动回退到 tkinter。目前 74 个自动化测试全绿，一局可从第 1 层打到 Boss 并结算。
+
+**三套 UI，同一套 Presenter 与后端**：终端（textview）· tkinter（tkview）· pygame（pygameview）。
 
 ## 快速开始
 
@@ -25,18 +27,34 @@ python -m frontend.cli --input voice --transcript fixtures/voice/demo.txt
 # 5) 手势模式（回放录制的手势片段，走真实的手势映射与稳定判定）
 python -m frontend.gui --input gesture
 
-# 6) 测试与平衡
+# 6) 精美版（pygame，可选）：先装依赖，再开窗口
+python tools/install_pylib.py pygame-ce
+python -m frontend.pygame_gui
+
+# 7) 测试与平衡
 python -m unittest discover -s tests -t .
 python tools/smoke_headless.py --runs 20 --mode all
 ```
+
+> 依赖装到工作区内的 `.pylibs/`（不入库）。沙箱里 pip 的临时目录操作会被拒，所以 `tools/install_pylib.py` 用"下载 wheel + 解压"的方式安装。
 
 本机自带的 Python 是：`C:\Users\lhm27\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（如果 `python` 不在 PATH 就用它）。
 
 ## 界面
 
+**pygame 版（1280×760，60fps，拖拽出牌 + 伤害飘字 + 震屏）**
+
+![pygame 战斗界面](docs/images/pygame-combat.png)
+
+**tkinter 版（零依赖保底 UI）**
+
 ![战斗界面](docs/images/combat.png)
 
+**路线选择**
+
 ![路线选择](docs/images/map.png)
+
+两套窗口共用同一个 Presenter、同一个后端契约；换的只是 `frontend/views/` 下的一个目录（见 `docs/VIEWS.md`）。
 
 ## 操作
 
