@@ -152,9 +152,10 @@ def wrap(value, size, max_width) -> list:
         if text_width(trial, size) <= max_width or not current:
             current = trial
             continue
-        if char in LINE_START_FORBIDDEN:
-            lines.append(current + char)
-            current = ""
+        if char in LINE_START_FORBIDDEN and len(current) > 1:
+            # hanging punctuation: drop the last glyph to the next line so the width stays legal
+            lines.append(current[:-1])
+            current = current[-1] + char
         else:
             lines.append(current)
             current = char

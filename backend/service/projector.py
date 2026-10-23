@@ -145,9 +145,8 @@ def _choices(run) -> list:
         event = storylib.EVENTS.get(run.pending.get("event_id") or "") or {"options": []}
         choices = []
         for index, option in enumerate(event.get("options") or []):
-            cost = int(option.get("cost_gold") or 0)
             choices.append(
-                _choice(index, "story", option["label"], option["detail"], not cost or run.gold >= cost)
+                _choice(index, "story", option["label"], option["detail"], storylib.affordable(option, run))
             )
         return choices
     if run.screen == "map":

@@ -127,6 +127,16 @@ class TkApp:
 
     def _render_choices(self, view_model, width, height) -> None:
         y = 96
+        story = getattr(view_model, "story", None)
+        if story:
+            panel(self.canvas, 32, 96, min(720, width - 360), 176, fill=theme.PANEL)
+            label(self.canvas, 48, 112, story.get("name", ""), font=theme.FONT_TITLE, fill=theme.ACCENT)
+            line_y = 150
+            story_text = str(story.get("text", ""))
+            for start in range(0, min(len(story_text), 102), 34):
+                label(self.canvas, 48, line_y, story_text[start:start + 34], font=theme.FONT_BODY, fill=theme.TEXT)
+                line_y += 22
+            y = 200
         for choice in view_model.choices:
             rect = widgets.draw_choice(self.canvas, choice, 32, y, min(560, width - 380))
             self.hits.append((*rect, self._choice_action(choice)))

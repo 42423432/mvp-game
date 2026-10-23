@@ -20,9 +20,10 @@ def set_pointer(source) -> None:
 def pointer():
     if _pointer_source is not None:
         return _pointer_source()
-    import pygame as _pygame
-
-    return _pygame.mouse.get_pos()
+    try:
+        return pygame.mouse.get_pos()
+    except pygame.error:  # no video mode yet (pure layout tests)
+        return (0, 0)
 
 
 class Layout:
@@ -370,6 +371,7 @@ def choice_card(surface, choice, rect, hovered):
 
 
 PER_PAGE = 6
+PER_PAGE_FLOW = 10
 
 
 def choices(surface, view_model, page: int = 0) -> Layout:
@@ -383,7 +385,7 @@ def choices(surface, view_model, page: int = 0) -> Layout:
     story = getattr(view_model, "story", None)
     story_bottom = 150
     if story:
-        story_rect = pygame.Rect(48, 120, theme.FIELD_W - 20, 116)
+        story_rect = pygame.Rect(48, 120, theme.LOG_RECT[0] - 48 - 12, 116)
         panel(surface, story_rect, theme.PANEL, theme.PANEL_EDGE, radius=14)
         text(surface, story.get("name", ""), (story_rect.x + 18, story_rect.y + 12), theme.FONT_H2, theme.ACCENT, bold=True)
         line_y = story_rect.y + 44
@@ -392,9 +394,17 @@ def choices(surface, view_model, page: int = 0) -> Layout:
             line_y += 24
         story_bottom = story_rect.bottom + 16
 
-    pages = max(1, (len(card_choices) + PER_PAGE - 1) // PER_PAGE)
+    pinned_kinds = {"leave", "cancel", "skip", "continue", "restart"}
+    pinned = [choice for choice in action_choices if choice.kind in pinned_kinds]
+    flow_all = [choice for choice in action_choices if choice.kind not in pinned_kinds]
+
+    if card_choices:
+        pages = max(1, (len(card_choices) + PER_PAGE - 1) // PER_PAGE)
+    else:
+        pages = max(1, (len(flow_all) + PER_PAGE_FLOW - 1) // PER_PAGE_FLOW)
     page = max(0, min(page, pages - 1))
     visible_cards = card_choices[page * PER_PAGE:(page + 1) * PER_PAGE]
+    flowing = flow_all if card_choices else flow_all[page * PER_PAGE_FLOW:(page + 1) * PER_PAGE_FLOW]
 
     actions_top = story_bottom
     if visible_cards:
@@ -415,9 +425,9 @@ def choices(surface, view_model, page: int = 0) -> Layout:
         actions_top = top + rows * (height + 16) + 14
 
     if pages > 1:
-        nav_y = top + (height + 16) * ((len(visible_cards) + min(3, len(visible_cards)) - 1) // min(3, len(visible_cards))) - height - 16
-        prev_rect = pygame.Rect(24, nav_y - 8, 34, 34)
-        next_rect = pygame.Rect(theme.FIELD_W - 2, nav_y - 8, 34, 34)
+        nav_y = theme.HEIGHT - 112
+        prev_rect = pygame.Rect(24, nav_y, 34, 34)
+        next_rect = pygame.Rect(theme.FIELD_W - 2, nav_y, 34, 34)
         for rect, delta, symbol in ((prev_rect, -1, "<"), (next_rect, +1, ">")):
             active = 0 <= page + delta < pages
             panel(surface, rect, theme.PANEL_LIGHT if active else theme.PANEL, theme.PANEL_EDGE, radius=10)
@@ -426,10 +436,6 @@ def choices(surface, view_model, page: int = 0) -> Layout:
                 layout.button(rect, ("page", delta))
         text(surface, f"{page + 1}/{pages}", ((prev_rect.centerx + next_rect.centerx) // 2, nav_y + 9),
              theme.FONT_SMALL, theme.MUTED, anchor="center")
-
-    pinned_kinds = {"leave", "cancel", "skip", "continue", "restart"}
-    pinned = [choice for choice in action_choices if choice.kind in pinned_kinds]
-    flowing = [choice for choice in action_choices if choice.kind not in pinned_kinds]
 
     def draw_action(choice, rect):
         hovered = rect.collidepoint(pointer()) and choice.enabled
@@ -445,13 +451,12 @@ def choices(surface, view_model, page: int = 0) -> Layout:
         if choice.enabled:
             layout.button(rect, ("choice", choice.index))
 
-    # flow list: two columns so 15 options (campfire upgrades / cards to remove) still fit
+    # flow list: two columns, paginated so long lists stay clickable
     column_width, row_height, gap = 360, 54, 10
     for position, choice in enumerate(flowing):
         row, column = divmod(position, 2)
         rect = pygame.Rect(48 + column * (column_width + gap), actions_top + row * (row_height + gap), column_width, row_height)
-        if rect.bottom > theme.HEIGHT - 74:
-            text(surface, f"还有 {len(flowing) - position} 项未显示", (48, rect.y), theme.FONT_SMALL, theme.BAD)
+        if rect.bottom > theme.HEIGHT - 120:
             break
         draw_action(choice, rect)
 

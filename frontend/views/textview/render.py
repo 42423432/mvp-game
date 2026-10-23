@@ -3,6 +3,18 @@
 WIDTH = 68
 
 
+def wrap(value: str, limit: int) -> list:
+    lines, current = [], ""
+    for char in str(value):
+        if len(current) >= limit:
+            lines.append(current)
+            current = ""
+        current += char
+    if current:
+        lines.append(current)
+    return lines
+
+
 def _bar(current: int, total: int, width: int = 12) -> str:
     if total <= 0:
         return "-" * width
@@ -50,6 +62,12 @@ def _combat(vm) -> list:
 
 def _choices(vm) -> list:
     lines = ["-" * WIDTH]
+    story = getattr(vm, "story", None)
+    if story:
+        lines.append(f"【{story.get('name', '')}】")
+        for line in wrap(str(story.get("text", "")), WIDTH - 4):
+            lines.append("  " + line)
+        lines.append("-" * WIDTH)
     for choice in vm.choices:
         disabled = "" if choice.enabled else "（不可选）"
         lines.append(f"  [{choice.index}] {choice.label}{disabled}")

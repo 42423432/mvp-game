@@ -198,9 +198,11 @@ def _apply_story_effects(run, effects: list, events: list) -> None:
         op = effect.get("op")
         value = int(effect.get("value", 0))
         if op == storylib.OP_LOSE_HP:
-            actual = min(value, max(0, run.hp - 1))
-            run.hp -= actual
-            events.append(ev("damage", target="player", source="遭遇", amount=value, blocked=0, hp_loss=actual))
+            # the price is checked up front by story.affordable, so it is paid in full here
+            run.hp = max(1, run.hp - value)
+            events.append(ev("damage", target="player", source="遭遇", amount=value, blocked=0, hp_loss=value))
+        elif op == storylib.OP_HEAL:
+            heal(run, value, events)
         elif op == storylib.OP_LOSE_MAX_HP:
             run.max_hp = max(1, run.max_hp - value)
             run.hp = min(run.hp, run.max_hp)
@@ -219,11 +221,15 @@ def _apply_story_effects(run, effects: list, events: list) -> None:
                 if definition["rarity"] == rarity and int(definition.get("unlock_floor", 0)) <= run.floor
             ]
             if not pool:
-                # an event reward must never silently do nothing just because the floor gates it
-                pool = [
-                    card_id for card_id, definition in cardlib.CARD_DEFS.items()
-                    if definition["rarity"] == rarity
-                ]
+                # never hand out a card that this floor has not unlocked yet: step the rarity down
+                for fallback_rarity in (cardlib.UNCOMMON, cardlib.COMMON):
+                    pool = [
+                        card_id for card_id, definition in cardlib.CARD_DEFS.items()
+                        if definition["rarity"] == fallback_rarity
+                        and int(definition.get("unlock_floor", 0)) <= run.floor
+                    ]
+                    if pool:
+                        break
             if pool:
                 picked = run.rng.choice(sorted(pool), "story_card")
                 run.deck.append(CardInstance(run.next_uid(), picked))
@@ -245,9 +251,8 @@ def _choose_event(run, index: int, events: list) -> None:
         events.append(invalid("没有这个选项"))
         return
     option = options[index]
-    cost = int(option.get("cost_gold") or 0)
-    if cost and run.gold < cost:
-        events.append(invalid("金币不足"))
+    if not storylib.affordable(option, run):
+        events.append(invalid("代价不足，无法选择"))
         return
     _apply_story_effects(run, option.get("effects") or [], events)
     _advance_floor(run, events)

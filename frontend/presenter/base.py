@@ -132,7 +132,10 @@ def render_event(event: dict) -> list:
     if kind == "defeat":
         return [LogLine("你倒下了…", "bad")]
     if kind == "gold":
-        return [LogLine(f"获得 {event.get('amount')} 金币", "good")]
+        amount = int(event.get("amount") or 0)
+        if amount < 0:
+            return [LogLine(f"花费 {-amount} 金币", "info")]
+        return [LogLine(f"获得 {amount} 金币", "good")]
     if kind == "relic":
         return [LogLine(f"获得遗物 {event.get('name')}：{event.get('desc')}", "good")]
     if kind == "reward":

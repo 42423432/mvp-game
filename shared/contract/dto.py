@@ -72,11 +72,21 @@ def validate_state(state) -> list:
                 if key not in combat:
                     problems.append(f"missing combat key: {key}")
             for card in combat.get("hand") or []:
+                if not isinstance(card, dict):
+                    problems.append("hand item is not an object")
+                    continue
                 for key in REQUIRED_CARD:
                     if key not in card:
                         problems.append(f"missing hand card key: {key}")
             for enemy in combat.get("enemies") or []:
+                if not isinstance(enemy, dict):
+                    problems.append("enemy item is not an object")
+                    continue
                 for key in REQUIRED_ENEMY:
                     if key not in enemy:
                         problems.append(f"missing enemy key: {key}")
+    if screen == SCREEN_EVENT:
+        story = state.get("story")
+        if not isinstance(story, dict) or not story.get("name") or not story.get("text"):
+            problems.append("event screen requires story{name,text}")
     return problems

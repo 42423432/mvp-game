@@ -11,11 +11,11 @@ from backend.domain import cards as cardlib, game_state, mapgen, story  # noqa: 
 from shared.contract import commands as cmdlib, dto  # noqa: E402
 
 
-def event_run(event_id: str, gold: int = 100, hp: int = 60, seed: int = 5):
+def event_run(event_id: str, gold: int = 100, hp: int = 60, seed: int = 5, floor: int = 2):
     run = game_state.new_run("ev", "classic", seed)
     run.gold = gold
     run.hp = hp
-    run.floor = 2
+    run.floor = floor
     run.pending = {"nodes": [{"id": "f2-0", "kind": mapgen.EVENT, "floor": 2}]}
     run.screen = "map"
     game_state.apply_command(run, cmdlib.choose_option(0))
@@ -46,14 +46,29 @@ class EventEntryTest(unittest.TestCase):
 
 
 class EventEffectTest(unittest.TestCase):
-    def test_altar_takes_hp_and_gives_a_rare_card(self):
-        run = event_run("altar", hp=60)
+    def test_altar_takes_hp_and_gives_a_strong_card(self):
+        run = event_run("altar", hp=60, floor=4)
         deck_before = len(run.deck)
         game_state.apply_command(run, cmdlib.choose_option(0))
-        self.assertEqual(52, run.hp)
+        self.assertEqual(48, run.hp, "price is 12 hp, paid in full")
         self.assertEqual(deck_before + 1, len(run.deck))
         self.assertEqual(cardlib.RARE, cardlib.card_def(run.deck[-1].card_id)["rarity"])
         self.assertEqual("map", run.screen)
+
+    def test_altar_steps_rarity_down_instead_of_breaking_the_unlock_floor(self):
+        run = event_run("altar", hp=60, floor=1)
+        game_state.apply_command(run, cmdlib.choose_option(0))
+        granted = cardlib.card_def(run.deck[-1].card_id)
+        self.assertLessEqual(int(granted.get("unlock_floor", 0)), 1, "must not hand out a higher-floor card")
+
+    def test_poor_or_weak_options_are_disabled_in_the_projection(self):
+        from backend.service import projector
+
+        weak = event_run("bog", hp=3)
+        state = projector.project(weak)
+        self.assertFalse(state["choices"][0]["enabled"], "cannot pay 5 hp with 3 hp")
+        broke = event_run("caravan", gold=10)
+        self.assertFalse(projector.project(broke)["choices"][0]["enabled"], "cannot pay 40 gold with 10")
 
     def test_altar_can_be_declined(self):
         run = event_run("altar", hp=60)
@@ -94,12 +109,14 @@ class EventEffectTest(unittest.TestCase):
         run = event_run("bog", hp=40)
         game_state.apply_command(run, cmdlib.choose_option(0))
         self.assertEqual(35, run.hp)
-        self.assertEqual(160, run.gold)
+        self.assertEqual(130, run.gold)
 
-    def test_event_never_kills_the_player(self):
+    def test_cannot_pay_with_the_last_hit_point(self):
         run = event_run("bog", hp=3)
-        game_state.apply_command(run, cmdlib.choose_option(0))
-        self.assertEqual(1, run.hp, "an event must leave at least 1 hp")
+        events = game_state.apply_command(run, cmdlib.choose_option(0))
+        self.assertTrue(any(event.get("kind") == "invalid" for event in events))
+        self.assertEqual(3, run.hp)
+        self.assertEqual("event", run.screen)
 
     def test_event_choice_advances_the_floor(self):
         run = event_run("altar", hp=60)

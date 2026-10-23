@@ -1,13 +1,15 @@
 """Event-node content: story choices with real costs.
 
 Pure data. Effects are plain dicts that game_state interprets, so adding an event never touches
-the rules engine.
+the rules engine. Costs are *requirements* too: an option whose price you cannot pay is disabled
+both in the projection and in the command handler, so nothing is ever discounted.
 """
 
 OP_LOSE_HP = "lose_hp"
 OP_LOSE_MAX_HP = "lose_max_hp"
 OP_GAIN_GOLD = "gain_gold"
 OP_LOSE_GOLD = "lose_gold"
+OP_HEAL = "heal"
 OP_GRANT_CARD = "grant_card"
 OP_GRANT_RELIC = "grant_relic"
 OP_UPGRADE_RANDOM = "upgrade_random"
@@ -18,9 +20,10 @@ EVENTS = {
         "text": "石台上刻着看不懂的咒文，凹槽里还有干涸的血迹。它似乎在等一个代价。",
         "options": [
             {
-                "label": "献祭 8 点生命",
-                "detail": "祭坛回赠一张稀有卡",
-                "effects": [{"op": OP_LOSE_HP, "value": 8}, {"op": OP_GRANT_CARD, "rarity": "rare"}],
+                "label": "献祭 12 点生命",
+                "detail": "祭坛回赠一张强力卡（按当前层解锁范围）",
+                "require_hp": 12,
+                "effects": [{"op": OP_LOSE_HP, "value": 12}, {"op": OP_GRANT_CARD, "rarity": "rare"}],
             },
             {"label": "转身离开", "detail": "不冒险", "effects": []},
         ],
@@ -33,6 +36,7 @@ EVENTS = {
                 "label": "买下幸存货物（40 金币）",
                 "detail": "换得一件遗物",
                 "cost_gold": 40,
+                "require_relic": True,
                 "effects": [{"op": OP_LOSE_GOLD, "value": 40}, {"op": OP_GRANT_RELIC}],
             },
             {
@@ -48,8 +52,12 @@ EVENTS = {
         "options": [
             {
                 "label": "接受苦修",
-                "detail": "最大生命 -12，随机升级一张牌",
-                "effects": [{"op": OP_LOSE_MAX_HP, "value": 12}, {"op": OP_UPGRADE_RANDOM}],
+                "detail": "最大生命 -12，回复 15 点生命，随机升级一张牌",
+                "effects": [
+                    {"op": OP_LOSE_MAX_HP, "value": 12},
+                    {"op": OP_HEAL, "value": 15},
+                    {"op": OP_UPGRADE_RANDOM},
+                ],
             },
             {"label": "谢绝", "detail": "保持现状", "effects": []},
         ],
@@ -60,8 +68,9 @@ EVENTS = {
         "options": [
             {
                 "label": "涉水而过",
-                "detail": "失去 5 点生命，获得 60 金币",
-                "effects": [{"op": OP_LOSE_HP, "value": 5}, {"op": OP_GAIN_GOLD, "value": 60}],
+                "detail": "失去 5 点生命，获得 30 金币",
+                "require_hp": 5,
+                "effects": [{"op": OP_LOSE_HP, "value": 5}, {"op": OP_GAIN_GOLD, "value": 30}],
             },
             {"label": "绕路", "detail": "安全但一无所获", "effects": []},
         ],
@@ -81,3 +90,16 @@ def name_of(event_id: str) -> str:
 
 def text_of(event_id: str) -> str:
     return EVENTS.get(event_id, {"text": ""})["text"]
+
+
+def affordable(option: dict, run) -> bool:
+    """True when the player can actually pay this option's price."""
+    from . import relics as reliclib
+
+    if int(option.get("cost_gold") or 0) > run.gold:
+        return False
+    if int(option.get("require_hp") or 0) and run.hp <= int(option["require_hp"]):
+        return False
+    if option.get("require_relic") and not [r for r in reliclib.RELIC_POOL if r not in run.relics]:
+        return False
+    return True

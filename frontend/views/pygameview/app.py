@@ -144,10 +144,12 @@ class PygameApp:
             self._on_key(event)
         elif event.type == pygame.MOUSEMOTION:
             self.hovered_index = None
+            pos = self._to_canvas(event.pos)
             if self.layout and not self.dragging:
-                for rect, hand_card in self.layout.cards:
-                    if rect.collidepoint(event.pos):
+                for rect, hand_card in reversed(self.layout.cards):
+                    if rect.collidepoint(pos):
                         self.hovered_index = hand_card.index
+                        break
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self._on_press(self._to_canvas(event.pos))
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
@@ -206,7 +208,7 @@ class PygameApp:
                 elif kind == "page":
                     self.page = max(0, self.page + value)
                 return
-        for rect, hand_card in self.layout.cards:
+        for rect, hand_card in reversed(self.layout.cards):
             if rect.collidepoint(pos):
                 self.dragging = hand_card
                 return

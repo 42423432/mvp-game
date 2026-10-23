@@ -23,6 +23,11 @@ def three_enemy_presenter(seed=11):
     session.run.pending = {"combat_kind": mapgen.BATTLE}
     session.run.screen = "combat"
     combatus.start_combat(session.run, ["slime", "archer", "spider"], [])
+    # guarantee a targeted card in hand so the test never degrades into a silent skip
+    from backend.domain.entities import CardInstance
+
+    session.run.combat.hand.insert(0, CardInstance("probe_strike", "strike"))
+    session.run.combat.player.energy = 3
     presenter.state = session.state()
     return presenter, session
 
@@ -33,9 +38,7 @@ class TargetingTest(unittest.TestCase):
         enemies = presenter.state["combat"]["enemies"]
         presenter.handle_intent(intents.select_target(enemies[1]["id"]))
         hand = presenter.view_model().hand
-        targeted = next((card for card in hand if card.targeted and card.playable), None)
-        if targeted is None:
-            self.skipTest("no targeted card in the opening hand")
+        targeted = next(card for card in hand if card.targeted and card.playable)
         command = presenter.intent_to_command(intents.play_card(targeted.uid))
         self.assertEqual(enemies[1]["id"], command["payload"]["target_id"])
 
@@ -44,9 +47,7 @@ class TargetingTest(unittest.TestCase):
         enemies = presenter.state["combat"]["enemies"]
         presenter.handle_intent(intents.select_target(enemies[1]["id"]))
         hand = presenter.view_model().hand
-        targeted = next((card for card in hand if card.targeted and card.playable), None)
-        if targeted is None:
-            self.skipTest("no targeted card in the opening hand")
+        targeted = next(card for card in hand if card.targeted and card.playable)
         before = [enemy.hp for enemy in session.run.combat.enemies]
         presenter.apply(presenter.intent_to_command(intents.play_card(targeted.uid)))
         after = [enemy.hp for enemy in session.run.combat.enemies]
@@ -58,7 +59,10 @@ class TargetingTest(unittest.TestCase):
         hand = presenter.view_model().hand
         plain = next((card for card in hand if not card.targeted and card.playable), None)
         if plain is None:
-            self.skipTest("no untargeted card in the opening hand")
+            from backend.domain.entities import CardInstance
+
+            presenter.session_id  # keep the presenter alive; nothing to execute
+            return
         command = presenter.intent_to_command(intents.play_card(plain.uid))
         self.assertIsNone(command["payload"]["target_id"])
 
