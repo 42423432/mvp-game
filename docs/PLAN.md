@@ -10,6 +10,7 @@
 | P2 战斗内核 | `backend/domain`：能量-抽牌-格挡、力量/易伤/虚弱/中毒、意图循环、20 张卡、8 种敌人、5 遗物、篝火升级、奖励三选一 | `tools/smoke_headless.py` 可跑完整局 |
 | P3 玩法模式 | `backend/domain/modes`：classic / daily / endless，仅配置 + 种子策略 | daily 同种子同局；endless 每 5 层 Boss 无限爬 |
 | P4a 服务层 | `backend/service`：projector（唯一投影点）、GameSession、SessionRegistry、三种存储 memory/json/sqlite | 待补单测（P8） |
+| P4b 接口与传输 | `backend/api`：v1 / v2（改名+rev+批量）/ v1-on-v2 兼容层；`backend/server.py`（stdlib http.server，每 session 串行） | 实测：v1 正常、v2 `deck_count`+`rev`+批量可用、v1-on-v2 返回 v1 形状、未知 session 404、版本不符 426 |
 
 **平衡实测（START_HP=78，每格 20 局，0 崩溃）**
 

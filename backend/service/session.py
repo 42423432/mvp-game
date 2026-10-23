@@ -1,6 +1,7 @@
 """Session service: the only object both transports drive."""
 
 import secrets
+import threading
 
 from shared.contract import commands as cmdlib
 from shared.contract.errors import ContractError, ErrorCode
@@ -46,12 +47,19 @@ class SessionRegistry:
     def __init__(self, store):
         self.store = store
         self.sessions = {}
+        self.revs = {}
+        self._lock = threading.Lock()
+
+    def rev(self, session_id: str) -> int:
+        return self.revs.get(session_id, 0)
 
     def create(self, mode: str = modes.DEFAULT_MODE, seed=None) -> GameSession:
-        session = GameSession.create(mode=mode, seed=seed)
-        self.sessions[session.session_id] = session
-        self._persist(session)
-        return session
+        with self._lock:
+            session = GameSession.create(mode=mode, seed=seed)
+            self.sessions[session.session_id] = session
+            self.revs[session.session_id] = 1
+            self._persist(session)
+            return session
 
     def get(self, session_id: str) -> GameSession:
         session = self.sessions.get(session_id)
@@ -67,10 +75,12 @@ class SessionRegistry:
         return session
 
     def apply(self, session_id: str, command: dict) -> dict:
-        session = self.get(session_id)
-        result = session.apply(command)
-        self._persist(session)
-        return result
+        with self._lock:
+            session = self.get(session_id)
+            result = session.apply(command)
+            self.revs[session_id] = self.revs.get(session_id, 0) + 1
+            self._persist(session)
+            return result
 
     def _persist(self, session: GameSession) -> None:
         if self.store is not None:
