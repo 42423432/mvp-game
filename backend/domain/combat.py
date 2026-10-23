@@ -51,6 +51,11 @@ def _incoming(amount: int, statuses: dict) -> int:
     return max(0, amount)
 
 
+def expected_damage(base: int, attacker_statuses=None, target_statuses=None) -> int:
+    """Damage a hit will actually deal after strength/weak/vulnerable - used for intent labels."""
+    return _incoming(_outgoing(base, attacker_statuses or {}), target_statuses or {})
+
+
 def _absorb(block: int, amount: int) -> tuple:
     absorbed = min(block, amount)
     return absorbed, amount - absorbed
@@ -308,6 +313,13 @@ def end_turn(run) -> list:
     combat.discard.extend(combat.hand)
     combat.hand.clear()
     events.append(ev(ENEMY_TURN, turn=combat.turn))
+    for enemy in list(combat.enemies):
+        if enemy.alive:
+            _tick_poison(run, enemy, events, False)
+    if not combat.alive_enemies():
+        combat.phase = "won"
+        events.append(ev(COMBAT_WON))
+        return events
     for enemy in combat.alive_enemies():
         _enemy_act(run, enemy, events)
         enemy.pattern_index += 1
@@ -316,9 +328,6 @@ def end_turn(run) -> list:
             combat.phase = "lost"
             events.append(ev(DEFEAT))
             return events
-    for enemy in list(combat.enemies):
-        if enemy.alive:
-            _tick_poison(run, enemy, events, False)
     _tick_poison(run, combat.player, events, True)
     if run.hp <= 0:
         combat.phase = "lost"

@@ -8,9 +8,10 @@ from . import mapgen
 from . import modes as modelib
 from . import relics as reliclib
 from . import shop as shoplib
+from . import story as storylib
 from .combat import heal, start_combat
 from .entities import CardInstance, bump
-from .events import COMBAT_WON, DEFEAT, FLOOR_ADVANCE, GOLD, RELIC, REWARD, UPGRADE, ev, invalid
+from .events import COMBAT_WON, DEFEAT, FLOOR_ADVANCE, GOLD, MAX_HP, RELIC, REWARD, UPGRADE, ev, invalid
 from .run_state import START_HP, RunState
 
 REST_FRACTION = 0.3
@@ -87,6 +88,13 @@ def _reward_cards(run) -> list:
     return picked
 
 
+def _relic_options(run, count: int = 3) -> list:
+    pool = [relic for relic in reliclib.RELIC_POOL if relic not in run.relics]
+    if len(pool) < 2:
+        return []
+    return run.rng.sample(pool, min(count, len(pool)), "relic_choice")
+
+
 def _finish_combat(run, events: list) -> None:
     combat = run.combat
     kind = run.pending.get("combat_kind", mapgen.BATTLE)
@@ -97,9 +105,14 @@ def _finish_combat(run, events: list) -> None:
     events.append(ev(GOLD, amount=gold))
     if reliclib.BURNING_BLOOD in run.relics:
         heal(run, 6, events)
-    if kind == mapgen.ELITE:
-        _grant_relic(run, events)
     run.combat = None
+    if kind == mapgen.ELITE:
+        options = _relic_options(run)
+        if options:
+            run.pending = {"relic_choices": options}
+            run.screen = "relic_reward"
+            return
+        _grant_relic(run, events)
     if kind == mapgen.BOSS:
         if run.config.endless:
             run.floors_total += run.config.boss_every
@@ -150,6 +163,10 @@ def _choose_node(run, index: int, events: list) -> None:
         run.screen = "shop"
         run.pending = {"shop": shoplib.build(run)}
         return
+    if kind == mapgen.EVENT:
+        run.screen = "event"
+        run.pending = {"event_id": run.rng.choice(list(storylib.EVENT_IDS), "event")}
+        return
     run.pending = {"combat_kind": kind, "node": node}
     run.screen = "combat"
     start_combat(run, mapgen.encounter_for(run, kind, run.floor), events)
@@ -159,6 +176,9 @@ def _choose_node(run, index: int, events: list) -> None:
 
 def _choose_reward(run, index: int, events: list) -> None:
     cards = run.pending.get("reward_cards") or []
+    if index < 0:
+        events.append(invalid("没有这个选项"))
+        return
     if index < len(cards):
         card_id = cards[index]
         card = CardInstance(run.next_uid(), card_id)
@@ -171,6 +191,93 @@ def _choose_reward(run, index: int, events: list) -> None:
         _advance_floor(run, events)
         return
     events.append(invalid("没有这个选项"))
+
+
+def _apply_story_effects(run, effects: list, events: list) -> None:
+    for effect in effects:
+        op = effect.get("op")
+        value = int(effect.get("value", 0))
+        if op == storylib.OP_LOSE_HP:
+            # the price is checked up front by story.affordable, so it is paid in full here
+            run.hp = max(1, run.hp - value)
+            events.append(ev("damage", target="player", source="遭遇", amount=value, blocked=0, hp_loss=value))
+        elif op == storylib.OP_HEAL:
+            heal(run, value, events)
+        elif op == storylib.OP_LOSE_MAX_HP:
+            run.max_hp = max(1, run.max_hp - value)
+            run.hp = min(run.hp, run.max_hp)
+            events.append(ev(MAX_HP, amount=-value))
+        elif op == storylib.OP_GAIN_GOLD:
+            run.gold += value
+            events.append(ev(GOLD, amount=value))
+        elif op == storylib.OP_LOSE_GOLD:
+            spent = min(value, run.gold)
+            run.gold -= spent
+            events.append(ev(GOLD, amount=-spent))
+        elif op == storylib.OP_GRANT_CARD:
+            rarity = effect.get("rarity", cardlib.RARE)
+            pool = [
+                card_id for card_id, definition in cardlib.CARD_DEFS.items()
+                if definition["rarity"] == rarity and int(definition.get("unlock_floor", 0)) <= run.floor
+            ]
+            if not pool:
+                # never hand out a card that this floor has not unlocked yet: step the rarity down
+                for fallback_rarity in (cardlib.UNCOMMON, cardlib.COMMON):
+                    pool = [
+                        card_id for card_id, definition in cardlib.CARD_DEFS.items()
+                        if definition["rarity"] == fallback_rarity
+                        and int(definition.get("unlock_floor", 0)) <= run.floor
+                    ]
+                    if pool:
+                        break
+            if pool:
+                picked = run.rng.choice(sorted(pool), "story_card")
+                run.deck.append(CardInstance(run.next_uid(), picked))
+                events.append(ev("card_added", card=picked, name=cardlib.card_name(picked)))
+        elif op == storylib.OP_GRANT_RELIC:
+            _grant_relic(run, events)
+        elif op == storylib.OP_UPGRADE_RANDOM:
+            upgradable = [card for card in run.deck if not card.upgraded]
+            if upgradable:
+                card = run.rng.choice(upgradable, "story_upgrade")
+                card.upgraded = True
+                events.append(ev(UPGRADE, card=card.card_id, name=cardlib.card_name(card.card_id)))
+
+
+def _choose_event(run, index: int, events: list) -> None:
+    event = storylib.EVENTS.get(run.pending.get("event_id") or "") or {"options": []}
+    options = event.get("options") or []
+    if index < 0 or index >= len(options):
+        events.append(invalid("没有这个选项"))
+        return
+    option = options[index]
+    if not storylib.affordable(option, run):
+        events.append(invalid("代价不足，无法选择"))
+        return
+    _apply_story_effects(run, option.get("effects") or [], events)
+    _advance_floor(run, events)
+
+
+def _choose_relic_reward(run, index: int, events: list) -> None:
+    options = run.pending.get("relic_choices") or []
+    if index < 0 or index > len(options):
+        events.append(invalid("没有这个选项"))
+        return
+    if index < len(options):
+        picked = options[index]
+        if picked in run.relics:
+            events.append(invalid("已经拥有这个遗物"))
+            return
+        run.relics.append(picked)
+        events.append(ev(RELIC, relic=picked, name=reliclib.relic_name(picked), desc=reliclib.relic_desc(picked)))
+        if picked == reliclib.LEATHER_ARMOR:
+            run.max_hp += 10
+            heal(run, 10, events)
+    else:
+        events.append(ev("skip_relic"))
+    run.pending = {"reward_cards": _reward_cards(run)}
+    events.append(ev(REWARD, cards=run.pending["reward_cards"]))
+    run.screen = "reward"
 
 
 def _choose_shop(run, index: int, events: list) -> None:
@@ -276,6 +383,10 @@ def apply_command(run: RunState, command: dict) -> list:
             _choose_campfire(run, index, events)
         elif run.screen == "shop":
             _choose_shop(run, index, events)
+        elif run.screen == "relic_reward":
+            _choose_relic_reward(run, index, events)
+        elif run.screen == "event":
+            _choose_event(run, index, events)
         elif run.screen == "treasure":
             _choose_treasure(run, index, events)
         elif run.screen in ("victory", "defeat"):

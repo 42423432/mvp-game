@@ -3,9 +3,12 @@
 from shared.contract.api_version import API_VERSION
 
 from ..domain import cards as cardlib
+from ..domain import combat as combatus
+from ..domain import enemies as enemylib
 from ..domain import mapgen
 from ..domain import relics as reliclib
 from ..domain import shop as shoplib
+from ..domain import story as storylib
 from ..domain.entities import POISON, STATUS_LABELS, VULNERABLE, WEAK, STRENGTH
 from ..domain.enemies import intent_label
 
@@ -64,7 +67,7 @@ def _hand_block(run, combat) -> list:
                 "card_id": card.card_id,
                 "name": cardlib.card_label(card),
                 "cost": cost,
-                "type": card.type if hasattr(card, "type") else cardlib.card_def(card.card_id)["type"],
+                "type": cardlib.card_def(card.card_id)["type"],
                 "upgraded": card.upgraded,
                 "desc": cardlib.describe(card.card_id, card.upgraded),
                 "playable": combat.phase == "player" and cost <= combat.player.energy,
@@ -78,7 +81,13 @@ def _combat_block(run, combat) -> dict:
     enemies = []
     for enemy in combat.enemies:
         intent = dict(enemy.intent or {})
-        intent["label"] = intent_label(intent) if enemy.alive else ""
+        if enemy.alive and intent.get("kind") in (enemylib.ATTACK, enemylib.ATTACK_MULTI):
+            hits = max(1, int(intent.get("hits", 1)))
+            per_hit = combatus.expected_damage(intent.get("value", 0), enemy.statuses, combat.player.statuses)
+            intent["label"] = f"攻击 {per_hit}" + (f"×{hits}" if hits > 1 else "")
+            intent["expected_damage"] = per_hit * hits
+        else:
+            intent["label"] = intent_label(intent) if enemy.alive else ""
         enemies.append(
             {
                 "id": enemy.eid,
@@ -111,11 +120,35 @@ def _combat_block(run, combat) -> dict:
     }
 
 
-def _choice(index: int, kind: str, label: str, detail: str = "", enabled: bool = True) -> dict:
-    return {"index": index, "kind": kind, "label": label, "detail": detail, "enabled": bool(enabled)}
+def _choice(index: int, kind: str, label: str, detail: str = "", enabled: bool = True, card=None) -> dict:
+    choice = {"index": index, "kind": kind, "label": label, "detail": detail, "enabled": bool(enabled)}
+    if card:
+        choice["card"] = card
+    return choice
+
+
+def _card_payload(card_id: str, upgraded: bool = False) -> dict:
+    definition = cardlib.card_def(card_id)
+    return {
+        "card_id": card_id,
+        "name": cardlib.card_name(card_id),
+        "cost": cardlib.cost_of(card_id, upgraded),
+        "type": cardlib.TYPE_LABELS[definition["type"]],
+        "rarity": definition["rarity"],
+        "desc": cardlib.describe(card_id, upgraded),
+        "upgraded": upgraded,
+    }
 
 
 def _choices(run) -> list:
+    if run.screen == "event":
+        event = storylib.EVENTS.get(run.pending.get("event_id") or "") or {"options": []}
+        choices = []
+        for index, option in enumerate(event.get("options") or []):
+            choices.append(
+                _choice(index, "story", option["label"], option["detail"], storylib.affordable(option, run))
+            )
+        return choices
     if run.screen == "map":
         nodes = run.pending.get("nodes") or []
         return [
@@ -136,6 +169,7 @@ def _choices(run) -> list:
                 cardlib.card_name(card_id),
                 f"费用 {cardlib.cost_of(card_id, False)} · {cardlib.TYPE_LABELS[cardlib.card_def(card_id)['type']]} · "
                 + cardlib.describe(card_id, False),
+                card=_card_payload(card_id),
             )
             for index, card_id in enumerate(cards)
         ]
@@ -155,13 +189,29 @@ def _choices(run) -> list:
                 "upgrade_card",
                 cardlib.card_name(card.card_id),
                 cardlib.describe(card.card_id, True),
+                card=_card_payload(card.card_id, upgraded=True),
             )
             for index, card in enumerate(upgradable)
         ]
+    if run.screen == "relic_reward":
+        options = run.pending.get("relic_choices") or []
+        choices = [
+            _choice(index, "relic", reliclib.relic_name(relic), reliclib.relic_desc(relic))
+            for index, relic in enumerate(options)
+        ]
+        choices.append(_choice(len(options), "skip", "跳过", "不拿遗物，继续选牌"))
+        return choices
     if run.screen == "shop":
         items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
         return [
-            _choice(index, item["slot"], item["label"], item["detail"], item["enabled"])
+            _choice(
+                index,
+                item["slot"],
+                item["label"],
+                item["detail"],
+                item["enabled"],
+                card=_card_payload(item["card"]) if item.get("card") else None,
+            )
             for index, item in enumerate(items)
         ]
     if run.screen == "treasure":
@@ -183,4 +233,9 @@ def project(run) -> dict:
     }
     if run.screen == "combat" and run.combat is not None:
         state["combat"] = _combat_block(run, run.combat)
+    if run.screen == "event":
+        event_id = run.pending.get("event_id") or ""
+        state["story"] = (
+            {"name": storylib.name_of(event_id), "text": storylib.text_of(event_id)} if event_id else None
+        )
     return state

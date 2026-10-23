@@ -18,6 +18,7 @@ try:
 except ModuleNotFoundError:
     HAVE_PYGAME = False
 
+from frontend.input import intents  # noqa: E402
 from frontend.presenter.run_presenter import RunPresenter  # noqa: E402
 from frontend.presenter.view_models import ChoiceView, EnemyView, HandCard, LogLine, ViewModel  # noqa: E402
 
@@ -61,6 +62,9 @@ class PygameViewContractTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        from frontend.views.pygameview import theme
+
+        theme.reset_caches()
         cls.pygame.quit()
 
     def test_combat_screen_draws_and_returns_hit_areas(self):
@@ -79,6 +83,31 @@ class PygameViewContractTest(unittest.TestCase):
         layout = screens.choices(surface, sample_view_model("map"))
         self.assertEqual(1, len(layout.buttons))
         self.assertEqual(("choice", 1), layout.buttons[0][1])
+
+    def test_playing_a_card_spawns_a_flying_card(self):
+        from backend.api.router import make_direct
+        from backend.domain import combat as combatus, mapgen
+        from backend.server import build_registry
+        from frontend.transport.inproc_transport import InprocTransport
+        from frontend.views.pygameview.app import PygameApp
+
+        registry = build_registry("memory", "var")
+        presenter = RunPresenter(InprocTransport(make_direct(registry, "v1"), api_path="v1"))
+        presenter.start("classic", 11)
+        session = registry.get(presenter.session_id)
+        session.run.pending = {"combat_kind": mapgen.BATTLE}
+        session.run.screen = "combat"
+        combatus.start_combat(session.run, mapgen.encounter_for(session.run, mapgen.BATTLE, session.run.floor), [])
+        presenter.state = session.state()
+
+        app = PygameApp(presenter, headless=True)
+        app.render_once(0.016)
+        app.render_once(0.016)
+        playable = [card for card in presenter.view_model().hand if card.playable]
+        self.assertTrue(playable, "expected a playable card on turn 1")
+        presenter.handle_intent(intents.play_card(playable[0].index))
+        app.render_once(0.016)
+        self.assertTrue(app.flying, "playing a card should launch the flying-card animation")
 
     def test_app_renders_a_frame_from_the_presenter(self):
         from frontend.cli import build_port

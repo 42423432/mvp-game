@@ -36,7 +36,7 @@ def intent_from_text(raw: str, view_model):
         return intentlib.end_turn()
     if text in TARGET_KEYS:
         return cycle_target(view_model)
-    if text.isdigit():
+    if text.isdigit() and int(text) > 0:
         number = int(text)
         if view_model.screen == "combat":
             return intentlib.play_card(number)

@@ -46,8 +46,9 @@ python -m backend.server --port 8765 --store sqlite
 ## 4. 换玩法模式，前端不动（45 秒）
 
 ```powershell
-python -m backend.server --port 8765 --mode daily     # 当天固定种子
-python -m backend.server --port 8765 --mode endless   # 每 5 层 Boss，无限爬
+# 模式在"创建会话"时选择，所以由前端带参数（后端无需重启）
+python -m frontend.gui --api http://127.0.0.1:8765 --mode daily     # 当天固定种子
+python -m frontend.gui --api http://127.0.0.1:8765 --mode endless   # 每 5 层 Boss，无限爬
 ```
 
 界面上的"第 X/Y 层"和目标数值自己变了，前端代码没动 —— 模式只是后端的 `ModeConfig`。
@@ -90,7 +91,7 @@ python -m unittest discover -s tests -t .
 ```
 
 重点看这四个：
-- `tests.contract.test_backend_transport_equivalence` —— HTTP 与 inproc 90 步状态逐字节相同
+- `tests.contract.test_transport_equivalence` —— HTTP 与 inproc 90 步状态逐字节相同
 - `tests.backend.test_persistence` —— 三种存储同结果
 - `tests.contract.test_api_version` —— v1 前端跑 v2 后端（两种方式）
 - `tests.contract.test_input_equivalence` —— 同一个意图，键盘/语音/手势/剧本四种编码解出同一结果

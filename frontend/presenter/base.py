@@ -11,6 +11,8 @@ SCREEN_TITLES = {
     "campfire": "篝火",
     "treasure": "宝箱",
     "shop": "商店",
+    "relic_reward": "遗物抉择",
+    "event": "遭遇",
     "victory": "通关",
     "defeat": "阵亡",
 }
@@ -73,6 +75,8 @@ def choice_views(state: dict) -> list:
             label=choice["label"],
             detail=choice.get("detail", ""),
             enabled=bool(choice.get("enabled", True)),
+            card=choice.get("card"),
+            kind=choice.get("kind", ""),
         )
         for choice in state.get("choices") or []
     ]
@@ -128,7 +132,10 @@ def render_event(event: dict) -> list:
     if kind == "defeat":
         return [LogLine("你倒下了…", "bad")]
     if kind == "gold":
-        return [LogLine(f"获得 {event.get('amount')} 金币", "good")]
+        amount = int(event.get("amount") or 0)
+        if amount < 0:
+            return [LogLine(f"花费 {-amount} 金币", "info")]
+        return [LogLine(f"获得 {amount} 金币", "good")]
     if kind == "relic":
         return [LogLine(f"获得遗物 {event.get('name')}：{event.get('desc')}", "good")]
     if kind == "reward":
@@ -139,6 +146,8 @@ def render_event(event: dict) -> list:
         return [LogLine("跳过奖励", "info")]
     if kind == "upgrade":
         return [LogLine(f"{event.get('name')} 升级成功", "good")]
+    if kind == "max_hp":
+        return [LogLine(f"最大生命 {event.get('amount'):+d}", "bad")]
     if kind == "node_chosen":
         return [LogLine(f"进入节点：{event.get('node_kind')}", "info")]
     if kind == "floor_advance":
@@ -191,13 +200,23 @@ class BasePresenter:
 
         screen = (self.state or {}).get("screen")
         if intent.kind == intents.PLAY_CARD and screen == "combat":
-            return cmdlib.play_card(self._resolve_card(intent.payload.get("ref")), intent.payload.get("target"))
+            card_uid = self._resolve_card(intent.payload.get("ref"))
+            target = intent.payload.get("target")
+            if target is None and self._is_targeted(card_uid):
+                target = self._resolve_target((self.state or {}).get("combat") or {})
+            return cmdlib.play_card(card_uid, target)
         if intent.kind == intents.END_TURN and screen == "combat":
             return cmdlib.end_turn()
         if intent.kind == intents.CHOOSE_OPTION:
             index = intent.payload.get("index")
             return cmdlib.choose_option(int(index) - 1)
         return None
+
+    def _is_targeted(self, card_uid: str) -> bool:
+        for card in ((self.state or {}).get("combat") or {}).get("hand") or []:
+            if card.get("uid") == card_uid:
+                return bool(card.get("targeted"))
+        return False
 
     def _resolve_card(self, ref) -> str:
         hand = ((self.state or {}).get("combat") or {}).get("hand") or []

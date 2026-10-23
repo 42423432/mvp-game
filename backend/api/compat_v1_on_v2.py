@@ -22,7 +22,14 @@ def _to_v1(response: dict) -> dict:
 
 
 def health(registry) -> dict:
-    return {"api_version": API_VERSION, "modes": v2.health(registry)["modes"], "store": getattr(registry.store, "name", "none"), "compat": "v1-on-v2"}
+    upstream = v2.health(registry)
+    return {
+        "api_version": API_VERSION,
+        "modes": upstream["modes"],
+        "store": upstream["store"],
+        "sessions": upstream["sessions"],
+        "compat": "v1-on-v2",
+    }
 
 
 def create(registry, mode=None, seed=None) -> dict:

@@ -49,8 +49,15 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    MAX_BODY = 1_000_000
+
     def _body(self) -> dict:
-        length = int(self.headers.get("Content-Length") or 0)
+        raw_length = (self.headers.get("Content-Length") or "0").strip()
+        if not raw_length.isdigit():
+            raise ContractError(ErrorCode.BAD_REQUEST, f"invalid Content-Length: {raw_length!r}")
+        length = int(raw_length)
+        if length > self.MAX_BODY:
+            raise ContractError(ErrorCode.BAD_REQUEST, f"body too large: {length} bytes")
         if not length:
             return {}
         raw = self.rfile.read(length)

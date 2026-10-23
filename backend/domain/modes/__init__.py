@@ -34,8 +34,6 @@ def resolve_seed(name: str, seed=None, now=None) -> int:
     """Daily ignores the caller seed so every client plays the same run that day."""
     config = config_for(name)
     if config.daily:
-        if seed is not None:
-            return int(seed)
         digest = hashlib.sha256(today_key(now).encode("utf-8")).hexdigest()
         return int(digest[:8], 16)
     if seed is None:

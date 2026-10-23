@@ -46,10 +46,14 @@ def run_gesture_replay(presenter, frames_path: str, out=print) -> str:
     """Replay a recorded gesture clip through the real mapper and stabiliser."""
     from frontend.input.gesture import FileFrameSource, GestureInput
 
-    if presenter.view_model().screen in ("map", "reward", "campfire", "treasure"):
-        from frontend.input import intents as intentlib
+    from frontend.input import intents as intentlib
 
+    for _ in range(3):
+        if presenter.view_model().screen == "combat":
+            break
         presenter.handle_intent(intentlib.choose_option(1))
+    if presenter.view_model().screen != "combat":
+        out("当前没走到战斗节点，手势回放没有可作用的界面（可换个 --seed 或先手动进战斗）")
     collected = []
     GestureInput(FileFrameSource.from_file(frames_path)).start(collected.append)
     presenter.input_mode = "gesture"
