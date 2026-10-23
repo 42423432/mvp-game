@@ -63,6 +63,29 @@ ENEMY_DEFS = {
             {"kind": ATTACK, "value": 20},
         ],
     },
+    "gladiator": {
+        "name": "角斗士", "tier": TIER_NORMAL, "hp": (24, 29),
+        "patterns": [
+            {"kind": ATTACK, "value": 10},
+            {"kind": DEBUFF, "status": "vulnerable", "value": 1},
+            {"kind": ATTACK, "value": 12},
+        ],
+    },
+    "toad": {
+        "name": "毒蛙", "tier": TIER_NORMAL, "hp": (15, 19),
+        "patterns": [
+            {"kind": DEBUFF, "status": "poison", "value": 3},
+            {"kind": ATTACK_MULTI, "value": 3, "hits": 2},
+        ],
+    },
+    "hound": {
+        "name": "双头犬", "tier": TIER_ELITE, "hp": (48, 54),
+        "patterns": [
+            {"kind": ATTACK_MULTI, "value": 6, "hits": 3},
+            {"kind": BUFF, "value": 2},
+            {"kind": ATTACK, "value": 16},
+        ],
+    },
     "depth_lord": {
         "name": "深渊之主", "tier": TIER_BOSS, "hp": (100, 100),
         "patterns": [
@@ -72,11 +95,20 @@ ENEMY_DEFS = {
             {"kind": ATTACK, "value": 26},
         ],
     },
+    "corrupted_bishop": {
+        "name": "腐化主教", "tier": TIER_BOSS, "hp": (96, 102),
+        "patterns": [
+            {"kind": ATTACK, "value": 10},
+            {"kind": BUFF, "value": 3},
+            {"kind": DEBUFF, "status": "weak", "value": 2},
+            {"kind": ATTACK_MULTI, "value": 9, "hits": 2},
+        ],
+    },
 }
 
-NORMAL_POOL = ("slime", "thug", "archer", "spider", "golem", "shaman")
-ELITE_POOL = ("warden",)
-BOSS_POOL = ("depth_lord",)
+NORMAL_POOL = ("slime", "thug", "archer", "spider", "golem", "shaman", "gladiator", "toad")
+ELITE_POOL = ("warden", "hound")
+BOSS_POOL = ("depth_lord", "corrupted_bishop")
 
 INTENT_LABELS = {
     ATTACK: "攻击 {value}",

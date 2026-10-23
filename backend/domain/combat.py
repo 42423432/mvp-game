@@ -154,6 +154,11 @@ def start_combat(run, enemy_ids: list, events: list) -> None:
         for enemy in combat.enemies:
             bump(enemy.statuses, VULNERABLE, 1)
     run.combat = combat
+    if reliclib.IRON_BOOTS in run.relics:
+        bump(combat.player.statuses, STRENGTH, 3)
+    if reliclib.VENOM_SAC in run.relics:
+        for enemy in combat.enemies:
+            bump(enemy.statuses, POISON, 2)
     set_intents(run)
     draw_cards(run, HAND_SIZE, events)
     events.append(ev(COMBAT_START, turn=1, enemies=[e.name for e in combat.enemies]))
@@ -331,6 +336,8 @@ def end_turn(run) -> list:
     combat.player.energy = combat.player.max_energy
     if reliclib.BANDAGE in run.relics:
         gain_block(run, 3, events)
+    if reliclib.HERB_POUCH in run.relics:
+        heal(run, 2, events)
     draw_cards(run, HAND_SIZE, events)
     events.append(ev(TURN_START, turn=combat.turn))
     return events

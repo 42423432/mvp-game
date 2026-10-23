@@ -7,6 +7,7 @@ SCREEN_MAP = "map"
 SCREEN_REWARD = "reward"
 SCREEN_CAMPFIRE = "campfire"
 SCREEN_TREASURE = "treasure"
+SCREEN_SHOP = "shop"
 SCREEN_VICTORY = "victory"
 SCREEN_DEFEAT = "defeat"
 
@@ -16,6 +17,7 @@ SCREENS = (
     SCREEN_REWARD,
     SCREEN_CAMPFIRE,
     SCREEN_TREASURE,
+    SCREEN_SHOP,
     SCREEN_VICTORY,
     SCREEN_DEFEAT,
 )

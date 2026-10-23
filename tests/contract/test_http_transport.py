@@ -67,10 +67,7 @@ class HttpContractTest(unittest.TestCase):
         self.assertEqual(200, status)
         invalid_events = [event for event in moved["events"] if event.get("kind") == "invalid"]
         self.assertEqual([], invalid_events)
-        self.assertIn(
-            moved["state"]["screen"],
-            ("combat", "campfire", "reward", "treasure", "map"),
-        )
+        self.assertIn(moved["state"]["screen"], dto.SCREENS)
         status, fetched = self.call("GET", f"/api/{self.version}/sessions/{session_id}/state")
         self.assertEqual(200, status)
         self.assertEqual(moved["state"]["screen"], fetched["state"]["screen"])

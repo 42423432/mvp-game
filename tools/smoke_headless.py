@@ -60,6 +60,37 @@ def _pick_card(run, policy: str):
     return run.rng.choice(playable, "bot")
 
 
+def _visit_shop(run, policy: str) -> None:
+    """Buy what the policy values, then leave; the leave slot is always the last one."""
+    from backend.domain import shop as shoplib
+
+    for _ in range(4):
+        items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
+        if not items:
+            break
+        choices = [index for index, item in enumerate(items) if item["enabled"] and item["slot"] != "leave"]
+        if not choices:
+            game_state.apply_command(run, cmdlib.choose_option(len(items) - 1))
+            return
+        if policy == "greedy":
+            target = choices[0]
+        elif policy == "defensive":
+            blocks = [
+                index for index in choices
+                if items[index]["slot"] == "card"
+                and any("格挡" in items[index]["detail"] for _ in (0,))
+            ]
+            target = blocks[0] if blocks else choices[0]
+        else:
+            target = run.rng.choice(choices, "bot_shop")
+        game_state.apply_command(run, cmdlib.choose_option(target))
+        if run.screen != "shop":
+            return
+    items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
+    if items and run.screen == "shop":
+        game_state.apply_command(run, cmdlib.choose_option(len(items) - 1))
+
+
 def play_run(mode: str, seed: int, policy: str, max_steps: int = 4000) -> dict:
     run = game_state.new_run(f"bot-{mode}-{seed}", mode, seed)
     steps = 0
@@ -81,7 +112,9 @@ def play_run(mode: str, seed: int, policy: str, max_steps: int = 4000) -> dict:
             if run.screen == "campfire" and run.pending.get("campfire_stage") == "upgrade":
                 game_state.apply_command(run, cmdlib.choose_option(0))
         elif run.screen == "reward":
-            game_state.apply_command(run, cmdlib.choose_option(0 if policy != "defensive" else 0))
+            game_state.apply_command(run, cmdlib.choose_option(0))
+        elif run.screen == "shop":
+            _visit_shop(run, policy)
         else:
             game_state.apply_command(run, cmdlib.choose_option(0))
     return {

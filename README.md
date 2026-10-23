@@ -93,6 +93,13 @@ transport ──────────────┘        backend  →  sha
 | 接口版本 | v1 / v2(+兼容层/适配器) | `tests/contract/test_api_version.py` |
 | 输入 | 键盘 / 剧本 / 语音 / 手势 | `tests/contract/test_input_equivalence.py` |
 | 玩法模式 | classic / daily / endless | `tests/backend/test_state_machine.py` |
+| 界面实现 | 终端 / tkinter / pygame | `docs/VIEWS.md`、`tests/architecture/test_pygame_view_contract.py` |
+
+## 内容规模
+
+30 张卡（含 10 张第二梯队）· 10 个遗物 · 8 种普通敌人 + 2 精英 + 2 Boss · 5 层地图（战斗/精英/篝火/宝藏/商店/Boss）· 第 4 层起 3 敌人战 · 奖励三选一 · 篝火休息或升级 · **商店**（花金币买卡、买遗物、删牌）。
+
+![商店](docs/images/pygame-shop.png)
 
 ## 文档
 

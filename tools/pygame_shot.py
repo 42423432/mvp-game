@@ -25,10 +25,28 @@ def settle_into_combat(presenter, rounds: int = 2) -> None:
         presenter.handle_intent(intents.end_turn())
 
 
+def shop_presenter(seed: int):
+    """Build a presenter already sitting in a shop, without touching the network or a server."""
+    from backend.domain import game_state, mapgen
+    from backend.service import projector
+    from frontend.transport.fake_transport import FakeTransport
+    from shared.contract import commands as cmdlib
+
+    run = game_state.new_run("shot", "classic", seed)
+    run.floor = 2
+    run.gold = 150
+    run.pending = {"nodes": [{"id": "f2-0", "kind": mapgen.SHOP, "floor": 2}]}
+    run.screen = "map"
+    game_state.apply_command(run, cmdlib.choose_option(0))
+    presenter = RunPresenter(FakeTransport(states=[projector.project(run)]))
+    presenter.start("classic", seed)
+    return presenter
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="var/pygame-combat.png")
-    parser.add_argument("--screen", default="combat", choices=("combat", "map"))
+    parser.add_argument("--screen", default="combat", choices=("combat", "map", "shop"))
     parser.add_argument("--mode", default="classic")
     parser.add_argument("--seed", type=int, default=21)
     args = parser.parse_args(argv)
@@ -38,10 +56,13 @@ def main(argv=None) -> int:
     from frontend.views.pygameview.app import PygameApp
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))
-    presenter.start(args.mode, args.seed)
-    if args.screen == "combat":
-        settle_into_combat(presenter)
+    if args.screen == "shop":
+        presenter = shop_presenter(args.seed)
+    else:
+        presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))
+        presenter.start(args.mode, args.seed)
+        if args.screen == "combat":
+            settle_into_combat(presenter)
 
     app = PygameApp(presenter, headless=True)
     app.render_once(0.016)

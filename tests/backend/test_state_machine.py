@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from backend.domain import cards as cardlib  # noqa: E402
+from shared.contract import dto  # noqa: E402
 from backend.domain import game_state, mapgen, modes  # noqa: E402
 from shared.contract import commands as cmdlib  # noqa: E402
 
@@ -44,6 +45,21 @@ def hit_once(run):
     return game_state.apply_command(run, cmdlib.play_card(playable[0].uid))
 
 
+def finish_combat(run, attempts: int = 8):
+    """Finish a rigged fight: keep playing the first affordable card until the screen moves on."""
+    for _ in range(attempts):
+        if run.screen != "combat":
+            return
+        hit_once(run)
+        if run.screen == "combat" and run.combat is not None:
+            playable = [
+                card for card in run.combat.hand
+                if cardlib.cost_of(card.card_id, card.upgraded) <= run.combat.player.energy
+            ]
+            if not playable:
+                game_state.apply_command(run, cmdlib.end_turn())
+
+
 class TransitionTest(unittest.TestCase):
     def test_new_run_starts_on_the_map(self):
         run = fresh_run()
@@ -54,15 +70,13 @@ class TransitionTest(unittest.TestCase):
     def test_choosing_a_node_reaches_a_real_screen(self):
         run = fresh_run(seed=3)
         game_state.apply_command(run, cmdlib.choose_option(0))
-        self.assertIn(run.screen, ("combat", "campfire", "map", "reward", "treasure"))
+        self.assertIn(run.screen, dto.SCREENS)
 
     def test_combat_win_opens_reward_screen(self):
         run = fresh_run(seed=4)
         enter_combat(run)
         kill_all(run)
-        hit_once(run)
-        if run.screen == "combat":
-            hit_once(run)
+        finish_combat(run)
         self.assertIn(run.screen, ("reward", "victory"))
         if run.screen == "reward":
             self.assertEqual(3, len(run.pending["reward_cards"]))
@@ -71,9 +85,7 @@ class TransitionTest(unittest.TestCase):
         run = fresh_run(seed=4)
         enter_combat(run)
         kill_all(run)
-        hit_once(run)
-        if run.screen == "combat":
-            hit_once(run)
+        finish_combat(run)
         floor_before = run.floor
         deck_before = len(run.deck)
         game_state.apply_command(run, cmdlib.choose_option(0))
@@ -85,9 +97,7 @@ class TransitionTest(unittest.TestCase):
         run = fresh_run(seed=4)
         enter_combat(run)
         kill_all(run)
-        hit_once(run)
-        if run.screen == "combat":
-            hit_once(run)
+        finish_combat(run)
         if run.screen != "reward":
             self.skipTest("boss floor")
         deck_before = len(run.deck)
@@ -130,9 +140,7 @@ class TransitionTest(unittest.TestCase):
         run.floor = run.floors_total
         enter_combat(run, mapgen.BOSS)
         kill_all(run)
-        hit_once(run)
-        if run.screen == "combat":
-            hit_once(run)
+        finish_combat(run)
         self.assertEqual("victory", run.screen)
         self.assertEqual("victory", run.outcome)
 
@@ -142,9 +150,7 @@ class TransitionTest(unittest.TestCase):
         run.floor = before
         enter_combat(run, mapgen.BOSS)
         kill_all(run)
-        hit_once(run)
-        if run.screen == "combat":
-            hit_once(run)
+        finish_combat(run)
         self.assertEqual(before + 5, run.floors_total)
 
     def test_daily_seed_is_reproducible_within_the_day(self):

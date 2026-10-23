@@ -5,6 +5,7 @@ from shared.contract.api_version import API_VERSION
 from ..domain import cards as cardlib
 from ..domain import mapgen
 from ..domain import relics as reliclib
+from ..domain import shop as shoplib
 from ..domain.entities import POISON, STATUS_LABELS, VULNERABLE, WEAK, STRENGTH
 from ..domain.enemies import intent_label
 
@@ -156,6 +157,12 @@ def _choices(run) -> list:
                 cardlib.describe(card.card_id, True),
             )
             for index, card in enumerate(upgradable)
+        ]
+    if run.screen == "shop":
+        items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
+        return [
+            _choice(index, item["slot"], item["label"], item["detail"], item["enabled"])
+            for index, item in enumerate(items)
         ]
     if run.screen == "treasure":
         return [_choice(0, "continue", "继续", "前往下一层")]

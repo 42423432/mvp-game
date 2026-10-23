@@ -70,6 +70,8 @@ backend/*           →  shared/contract
 | 一个新敌人 | `backend/domain/enemies.py` 加定义与意图循环，按 tier 进对应池 |
 | 一个新遗物 | `backend/domain/relics.py` 加定义，在 `combat.start_combat/end_turn` 里挂钩子 |
 | 一种新玩法模式 | `backend/domain/modes/` 加一个 `ModeConfig` 并在 `__init__.py` 注册（约 20 行） |
+| 一种新节点（已示范：商店） | `backend/domain/shop.py` 管货架与价格，`mapgen` 注册节点类型，`game_state` 加选择分支，`projector` 加一条 choices 分支 |
+| 第 4 套 UI | `frontend/views/` 新目录，实现"画 ViewModel + 输入转 Intent"，组合根里换一行 |
 | 一种新存储 | `backend/service/` 实现 `Store` 三方法，加进 `stores.py` |
 | 一个新界面 | `frontend/presenter/` 加 section 函数 + `frontend/views/` 两个 View 各加一个绘制分支 |
 | 一种新输入方式 | `frontend/input/` 实现 `InputPort`（capabilities + start + stop），映射到 8 个 Intent 之一 |

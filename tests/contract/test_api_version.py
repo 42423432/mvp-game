@@ -35,7 +35,7 @@ class V1OnV2Test(unittest.TestCase):
         presenter.start("classic", 5)
         self.assertEqual("map", presenter.state["screen"])
         presenter.handle_intent(intents.choose_option(1))
-        self.assertIn(presenter.state["screen"], ("combat", "campfire", "map", "reward"))
+        self.assertIn(presenter.state["screen"], dto.SCREENS)
 
 
 class V2AdapterTest(unittest.TestCase):
@@ -64,7 +64,7 @@ class V2AdapterTest(unittest.TestCase):
         presenter = RunPresenter(V2Adapter(port("v2", "v2")))
         presenter.start("classic", 6)
         presenter.handle_intent(intents.choose_option(1))
-        self.assertIn(presenter.state["screen"], ("combat", "campfire", "map", "reward"))
+        self.assertIn(presenter.state["screen"], dto.SCREENS)
 
 
 if __name__ == "__main__":

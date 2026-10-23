@@ -10,6 +10,7 @@ SCREEN_TITLES = {
     "reward": "战利品",
     "campfire": "篝火",
     "treasure": "宝箱",
+    "shop": "商店",
     "victory": "通关",
     "defeat": "阵亡",
 }

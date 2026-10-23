@@ -34,8 +34,7 @@ def main(argv=None) -> int:
     except ModuleNotFoundError:
         project_python = sys.executable
         print(
-            "pygame 未安装。运行：python tools/install_pylib.py pygame-ce
-"
+            "pygame 未安装。运行：python tools/install_pylib.py pygame-ce"
             f"（当前解释器：{project_python}）",
             file=sys.stderr,
         )

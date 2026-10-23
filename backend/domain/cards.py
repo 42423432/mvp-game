@@ -132,6 +132,66 @@ CARD_DEFS = {
     },
 }
 
+EXPANSION_CARDS = {
+    "heavy_cleave": {
+        "name": "大横扫", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 2,
+        "effects": [{"op": OP_AOE, "value": 7}],
+        "upgrade": {"effects": [{"op": OP_AOE, "value": 10}]},
+    },
+    "poison_blade": {
+        "name": "毒刃", "cost": 1, "type": TYPE_ATTACK, "rarity": COMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_DAMAGE, "value": 4}, {"op": OP_POISON, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 6}, {"op": OP_POISON, "value": 3}]},
+    },
+    "iron_wall": {
+        "name": "铁壁", "cost": 2, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_BLOCK, "value": 12}],
+        "upgrade": {"effects": [{"op": OP_BLOCK, "value": 16}]},
+    },
+    "battle_cry": {
+        "name": "战斗怒吼", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 0,
+        "effects": [
+            {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 1},
+            {"op": OP_STATUS_SELF, "status": STRENGTH, "value": 1},
+        ],
+        "upgrade": {"effects": [
+            {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 2},
+            {"op": OP_STATUS_SELF, "status": STRENGTH, "value": 1},
+        ]},
+    },
+    "taunt": {
+        "name": "挑衅", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_STATUS_ENEMY, "status": VULNERABLE, "value": 2}, {"op": OP_BLOCK, "value": 6}],
+        "upgrade": {"effects": [{"op": OP_STATUS_ENEMY, "status": VULNERABLE, "value": 2}, {"op": OP_BLOCK, "value": 9}]},
+    },
+    "blood_price": {
+        "name": "血偿", "cost": 2, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
+        "effects": [{"op": OP_SELF_DAMAGE, "value": 4}, {"op": OP_DAMAGE, "value": 18}],
+        "upgrade": {"effects": [{"op": OP_SELF_DAMAGE, "value": 3}, {"op": OP_DAMAGE, "value": 22}]},
+    },
+    "energy_draught": {
+        "name": "能量药剂", "cost": 0, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 2, "exhaust": True,
+        "effects": [{"op": OP_ENERGY, "value": 1}, {"op": OP_DRAW, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_ENERGY, "value": 2}, {"op": OP_DRAW, "value": 2}], "exhaust": True},
+    },
+    "claw_flurry": {
+        "name": "连环爪", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_DAMAGE_MULTI, "value": 3, "hits": 4}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE_MULTI, "value": 4, "hits": 4}]},
+    },
+    "steady_guard": {
+        "name": "蓄势", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_BLOCK, "value": 7}, {"op": OP_ENERGY, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_BLOCK, "value": 10}, {"op": OP_ENERGY, "value": 1}]},
+    },
+    "overwhelm": {
+        "name": "猛击", "cost": 3, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
+        "effects": [{"op": OP_DAMAGE, "value": 20}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 26}]},
+    },
+}
+CARD_DEFS.update(EXPANSION_CARDS)
+
 STARTER_DECK = ["strike", "strike", "strike", "strike", "strike", "defend", "defend", "defend", "defend", "bash"]
 
 OP_HINTS = {

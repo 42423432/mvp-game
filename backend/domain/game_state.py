@@ -7,6 +7,7 @@ from . import cards as cardlib
 from . import mapgen
 from . import modes as modelib
 from . import relics as reliclib
+from . import shop as shoplib
 from .combat import heal, start_combat
 from .entities import CardInstance, bump
 from .events import COMBAT_WON, DEFEAT, FLOOR_ADVANCE, GOLD, RELIC, REWARD, UPGRADE, ev, invalid
@@ -69,6 +70,9 @@ def _grant_relic(run, events: list) -> None:
     picked = run.rng.choice(pool, "relic")
     run.relics.append(picked)
     events.append(ev(RELIC, relic=picked, name=reliclib.relic_name(picked), desc=reliclib.relic_desc(picked)))
+    if picked == reliclib.LEATHER_ARMOR:
+        run.max_hp += 10
+        heal(run, 10, events)
 
 
 def _reward_cards(run) -> list:
@@ -87,6 +91,8 @@ def _finish_combat(run, events: list) -> None:
     combat = run.combat
     kind = run.pending.get("combat_kind", mapgen.BATTLE)
     gold = GOLD_BY_KIND.get(kind, 15)
+    if reliclib.GREEDY_JAR in run.relics:
+        gold += 10
     run.gold += gold
     events.append(ev(GOLD, amount=gold))
     if reliclib.BURNING_BLOOD in run.relics:
@@ -140,6 +146,10 @@ def _choose_node(run, index: int, events: list) -> None:
         _grant_relic(run, events)
         _advance_floor(run, events)
         return
+    if kind == mapgen.SHOP:
+        run.screen = "shop"
+        run.pending = {"shop": shoplib.build(run)}
+        return
     run.pending = {"combat_kind": kind, "node": node}
     run.screen = "combat"
     start_combat(run, mapgen.encounter_for(run, kind, run.floor), events)
@@ -161,6 +171,59 @@ def _choose_reward(run, index: int, events: list) -> None:
         _advance_floor(run, events)
         return
     events.append(invalid("没有这个选项"))
+
+
+def _choose_shop(run, index: int, events: list) -> None:
+    shop = run.pending.get("shop") or {}
+    items = shoplib.offers(shop, run.gold, run.deck)
+    if index < 0 or index >= len(items):
+        events.append(invalid("没有这个选项"))
+        return
+    item = items[index]
+    slot = item["slot"]
+    if slot != "leave" and slot != "cancel" and not item["enabled"]:
+        events.append(invalid("金币不足"))
+        return
+    if slot == "card":
+        run.gold -= item["price"]
+        run.deck.append(CardInstance(run.next_uid(), item["card"]))
+        shop["cards"] = [card_id for card_id in shop.get("cards", []) if card_id != item["card"]]
+        events.append(ev("card_added", card=item["card"], name=cardlib.card_name(item["card"])))
+        events.append(ev(GOLD, amount=-item["price"]))
+        return
+    if slot == "relic":
+        run.gold -= item["price"]
+        run.relics.append(item["relic"])
+        if item["relic"] == reliclib.LEATHER_ARMOR:
+            run.max_hp += 10
+            heal(run, 10, events)
+        shop["relic"] = None
+        events.append(
+            ev(
+                RELIC,
+                relic=item["relic"],
+                name=reliclib.relic_name(item["relic"]),
+                desc=reliclib.relic_desc(item["relic"]),
+            )
+        )
+        events.append(ev(GOLD, amount=-item["price"]))
+        return
+    if slot == "remove":
+        shop["stage"] = "remove"
+        return
+    if slot == "cancel":
+        shop["stage"] = "menu"
+        return
+    if slot == "remove_card":
+        run.gold -= shoplib.REMOVE_PRICE
+        run.deck = [card for card in run.deck if card.uid != item["uid"]]
+        shop["removed"] = True
+        shop["stage"] = "menu"
+        events.append(ev("card_removed", name=item["label"]))
+        events.append(ev(GOLD, amount=-shoplib.REMOVE_PRICE))
+        return
+    if slot == "leave":
+        _advance_floor(run, events)
 
 
 def _choose_campfire(run, index: int, events: list) -> None:
@@ -211,6 +274,8 @@ def apply_command(run: RunState, command: dict) -> list:
             _choose_reward(run, index, events)
         elif run.screen == "campfire":
             _choose_campfire(run, index, events)
+        elif run.screen == "shop":
+            _choose_shop(run, index, events)
         elif run.screen == "treasure":
             _choose_treasure(run, index, events)
         elif run.screen in ("victory", "defeat"):
