@@ -3,6 +3,8 @@
 from shared.contract.api_version import API_VERSION
 
 from ..domain import cards as cardlib
+from ..domain import combat as combatus
+from ..domain import enemies as enemylib
 from ..domain import mapgen
 from ..domain import relics as reliclib
 from ..domain import shop as shoplib
@@ -78,7 +80,13 @@ def _combat_block(run, combat) -> dict:
     enemies = []
     for enemy in combat.enemies:
         intent = dict(enemy.intent or {})
-        intent["label"] = intent_label(intent) if enemy.alive else ""
+        if enemy.alive and intent.get("kind") in (enemylib.ATTACK, enemylib.ATTACK_MULTI):
+            hits = max(1, int(intent.get("hits", 1)))
+            per_hit = combatus.expected_damage(intent.get("value", 0), enemy.statuses, combat.player.statuses)
+            intent["label"] = f"攻击 {per_hit}" + (f"×{hits}" if hits > 1 else "")
+            intent["expected_damage"] = per_hit * hits
+        else:
+            intent["label"] = intent_label(intent) if enemy.alive else ""
         enemies.append(
             {
                 "id": enemy.eid,

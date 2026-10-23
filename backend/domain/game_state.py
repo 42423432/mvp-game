@@ -171,6 +171,9 @@ def _choose_node(run, index: int, events: list) -> None:
 
 def _choose_reward(run, index: int, events: list) -> None:
     cards = run.pending.get("reward_cards") or []
+    if index < 0:
+        events.append(invalid("没有这个选项"))
+        return
     if index < len(cards):
         card_id = cards[index]
         card = CardInstance(run.next_uid(), card_id)

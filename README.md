@@ -4,7 +4,7 @@
 
 > **后端换实现、换模式、换接口版本，前端一行不改照样跑；输入换成语音或手势，Presenter 一行不改照样跑。**
 
-逻辑层与两个 View **默认零第三方依赖**（纯 Python 3.12 标准库 + tkinter）；另有一个可选的 **pygame-ce 精美视图**，装了才有，没装则自动回退到 tkinter。目前 74 个自动化测试全绿，一局可从第 1 层打到 Boss 并结算。
+逻辑层与两个 View **默认零第三方依赖**（纯 Python 3.12 标准库 + tkinter）；另有一个可选的 **pygame-ce 精美视图**，装了才有，没装则自动回退到 tkinter。目前 104 个自动化测试全绿，一局可从第 1 层打到 Boss 并结算。
 
 **三套 UI，同一套 Presenter 与后端**：终端（textview）· tkinter（tkview）· pygame（pygameview）。
 

@@ -42,4 +42,6 @@ def validate(cmd) -> dict:
         index = payload.get("index")
         if not isinstance(index, int) or isinstance(index, bool):
             raise ContractError(ErrorCode.BAD_REQUEST, "ChooseOption requires integer index")
+        if index < 0:
+            raise ContractError(ErrorCode.BAD_REQUEST, "ChooseOption index must not be negative")
     return {"type": kind, "payload": payload}

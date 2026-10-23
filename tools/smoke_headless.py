@@ -146,9 +146,11 @@ def main(argv=None) -> int:
     for mode in modes.names():
         if args.mode != "all" and mode != args.mode:
             continue
+        # daily uses one fixed seed per day, so repeating it would just measure the same run
+        runs_for_mode = 1 if mode == "daily" else args.runs
         for policy in policies:
-            for index in range(args.runs):
-                seed = args.seed + index
+            for index in range(runs_for_mode):
+                seed = None if mode == "daily" else args.seed + index
                 try:
                     results.append(play_run(mode, seed, policy, args.max_steps))
                 except Exception as exc:  # noqa: BLE001 - a crash here is a real finding
@@ -170,11 +172,13 @@ def main(argv=None) -> int:
     else:
         for key in sorted(summary):
             bucket = summary[key]
-            rate = 100.0 * bucket["wins"] / max(1, bucket["runs"])
             avg_floor = sum(bucket["floors"]) / max(1, len(bucket["floors"]))
+            endless = key.startswith("endless")
+            # endless has no victory state by design, so a 0% winrate would be a misleading metric
+            rate_text = "     n/a" if endless else f"{100.0 * bucket['wins'] / max(1, bucket['runs']):5.1f}%"
             print(
-                f"{key:24s} runs={bucket['runs']:4d} wins={bucket['wins']:4d} "
-                f"winrate={rate:5.1f}% avg_floor={avg_floor:4.1f} crashes={bucket['crashes']}"
+                f"{key:24s} runs={bucket['runs']:4d} avg_floor={avg_floor:4.1f} "
+                f"winrate={rate_text} crashes={bucket['crashes']}"
             )
         print(f"total crashes: {crashes}")
     return 0 if crashes == 0 else 1

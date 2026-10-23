@@ -75,6 +75,7 @@ def choice_views(state: dict) -> list:
             detail=choice.get("detail", ""),
             enabled=bool(choice.get("enabled", True)),
             card=choice.get("card"),
+            kind=choice.get("kind", ""),
         )
         for choice in state.get("choices") or []
     ]
@@ -193,13 +194,23 @@ class BasePresenter:
 
         screen = (self.state or {}).get("screen")
         if intent.kind == intents.PLAY_CARD and screen == "combat":
-            return cmdlib.play_card(self._resolve_card(intent.payload.get("ref")), intent.payload.get("target"))
+            card_uid = self._resolve_card(intent.payload.get("ref"))
+            target = intent.payload.get("target")
+            if target is None and self._is_targeted(card_uid):
+                target = self._resolve_target((self.state or {}).get("combat") or {})
+            return cmdlib.play_card(card_uid, target)
         if intent.kind == intents.END_TURN and screen == "combat":
             return cmdlib.end_turn()
         if intent.kind == intents.CHOOSE_OPTION:
             index = intent.payload.get("index")
             return cmdlib.choose_option(int(index) - 1)
         return None
+
+    def _is_targeted(self, card_uid: str) -> bool:
+        for card in ((self.state or {}).get("combat") or {}).get("hand") or []:
+            if card.get("uid") == card_uid:
+                return bool(card.get("targeted"))
+        return False
 
     def _resolve_card(self, ref) -> str:
         hand = ((self.state or {}).get("combat") or {}).get("hand") or []

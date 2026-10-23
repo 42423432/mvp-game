@@ -65,8 +65,24 @@ def font_path() -> str:
     return ""
 
 
+def reset_caches() -> None:
+    """Font objects die with pygame.quit(); drop them so a second window can start clean."""
+    _cache.clear()
+
+
 def font(size: int, bold: bool = False) -> pygame.font.Font:
+    if not pygame.font.get_init():
+        # a previous PygameApp called pygame.quit(); cached Font objects are dead now
+        _cache.clear()
+        pygame.font.init()
     key = (size, bold)
+    cached = _cache.get(key)
+    if cached is not None:
+        try:
+            cached.size("a")
+            return cached
+        except Exception:  # noqa: BLE001 - font died with a previous pygame.quit()
+            _cache.clear()
     if key not in _cache:
         path = font_path()
         if path:

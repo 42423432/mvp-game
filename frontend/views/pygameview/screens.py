@@ -129,13 +129,19 @@ def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=Fa
 
 
 def enemy_layout(view_model) -> list:
+    """Keep the row between the orb/piles column and the log panel, shrinking for 3 foes."""
     enemies = view_model.enemies
     if not enemies:
         return []
-    total = len(enemies) * theme.ENEMY_W + (len(enemies) - 1) * theme.ENEMY_GAP
-    start_x = theme.FIELD_W // 2 - total // 2 + 40
+    count = len(enemies)
+    width = theme.ENEMY_W if count <= 2 else 176
+    gap = theme.ENEMY_GAP if count <= 2 else 10
+    left_edge = 232
+    right_edge = theme.LOG_RECT[0] - 12
+    total = count * width + (count - 1) * gap
+    start_x = left_edge + max(0, (right_edge - left_edge - total) // 2)
     return [
-        (pygame.Rect(start_x + index * (theme.ENEMY_W + theme.ENEMY_GAP), 178, theme.ENEMY_W, theme.ENEMY_H), enemy)
+        (pygame.Rect(start_x + index * (width + gap), 178, width, theme.ENEMY_H), enemy)
         for index, enemy in enumerate(enemies)
     ]
 
@@ -218,8 +224,7 @@ def card(surface, hand_card, rect, hovered, dragging, layout, lift=0.0):
     surface.blit(painted, draw_rect.topleft)
     if hovered or dragging:
         glow(surface, draw_rect, theme.ACCENT, radius=14, strength=3)
-    if not dragging:
-        layout.cards.append((rect, hand_card))
+    layout.cards.append((draw_rect, hand_card))
     return draw_rect
 
 
@@ -342,7 +347,10 @@ def choice_card(surface, choice, rect, hovered):
         text(surface, "买不起", (rect.centerx, rect.centery), theme.FONT_H2, theme.BAD, bold=True, anchor="center")
 
 
-def choices(surface, view_model) -> Layout:
+PER_PAGE = 6
+
+
+def choices(surface, view_model, page: int = 0) -> Layout:
     layout = Layout()
     background(surface)
     header(surface, view_model)
@@ -350,15 +358,19 @@ def choices(surface, view_model) -> Layout:
     card_choices = [choice for choice in view_model.choices if getattr(choice, "card", None)]
     action_choices = [choice for choice in view_model.choices if not getattr(choice, "card", None)]
 
+    pages = max(1, (len(card_choices) + PER_PAGE - 1) // PER_PAGE)
+    page = max(0, min(page, pages - 1))
+    visible_cards = card_choices[page * PER_PAGE:(page + 1) * PER_PAGE]
+
     actions_top = 150
-    if card_choices:
+    if visible_cards:
         width, height, gap = 176, 250, 22
-        columns = min(3, len(card_choices))
-        rows = (len(card_choices) + columns - 1) // columns
+        columns = min(3, len(visible_cards))
+        rows = (len(visible_cards) + columns - 1) // columns
         total = columns * width + (columns - 1) * gap
         start_x = (theme.FIELD_W - total) // 2 + 24
         top = 148
-        for position, choice in enumerate(card_choices):
+        for position, choice in enumerate(visible_cards):
             row, column = divmod(position, columns)
             rect = pygame.Rect(start_x + column * (width + gap), top + row * (height + 16), width, height)
             hovered = rect.collidepoint(pygame.mouse.get_pos()) and choice.enabled
@@ -368,25 +380,56 @@ def choices(surface, view_model) -> Layout:
                 layout.button(rect, ("choice", choice.index))
         actions_top = top + rows * (height + 16) + 14
 
-    y = actions_top
-    for choice in action_choices:
-        rect = pygame.Rect(48, y, min(660, theme.FIELD_W - 20), 58)
+    if pages > 1:
+        nav_y = top + (height + 16) * ((len(visible_cards) + min(3, len(visible_cards)) - 1) // min(3, len(visible_cards))) - height - 16
+        prev_rect = pygame.Rect(24, nav_y - 8, 34, 34)
+        next_rect = pygame.Rect(theme.FIELD_W - 2, nav_y - 8, 34, 34)
+        for rect, delta, symbol in ((prev_rect, -1, "<"), (next_rect, +1, ">")):
+            active = 0 <= page + delta < pages
+            panel(surface, rect, theme.PANEL_LIGHT if active else theme.PANEL, theme.PANEL_EDGE, radius=10)
+            text(surface, symbol, rect.center, theme.FONT_H2, theme.TEXT if active else theme.MUTED, anchor="center")
+            if active:
+                layout.button(rect, ("page", delta))
+        text(surface, f"{page + 1}/{pages}", ((prev_rect.centerx + next_rect.centerx) // 2, nav_y + 9),
+             theme.FONT_SMALL, theme.MUTED, anchor="center")
+
+    pinned_kinds = {"leave", "cancel", "skip", "continue", "restart"}
+    pinned = [choice for choice in action_choices if choice.kind in pinned_kinds]
+    flowing = [choice for choice in action_choices if choice.kind not in pinned_kinds]
+
+    def draw_action(choice, rect):
         hovered = rect.collidepoint(pygame.mouse.get_pos()) and choice.enabled
-        shadow(surface, rect, radius=14, spread=5, alpha=90 if hovered else 45)
+        shadow(surface, rect, radius=12, spread=5, alpha=90 if hovered else 45)
         panel(
             surface, rect,
             theme.PANEL_LIGHT if hovered else theme.PANEL,
             theme.ACCENT if hovered else theme.PANEL_EDGE,
-            radius=14, width=2 if hovered else 1,
+            radius=12, width=2 if hovered else 1,
         )
-        text(surface, f"[{choice.index}] {choice.label}", (rect.x + 20, rect.y + 8), theme.FONT_H2, theme.TEXT, bold=True)
-        text(surface, choice.detail[:56], (rect.x + 20, rect.y + 34), theme.FONT_SMALL, theme.MUTED)
+        text(surface, f"[{choice.index}] {choice.label}", (rect.x + 14, rect.y + 6), theme.FONT_BODY, theme.TEXT, bold=True)
+        text(surface, choice.detail[:38], (rect.x + 14, rect.y + 30), theme.FONT_SMALL, theme.MUTED)
         if choice.enabled:
             layout.button(rect, ("choice", choice.index))
-        y += 66
 
-    _draw_log(surface, view_model, pygame.Rect(*theme.LOG_RECT), "记录", 14)
-    text(surface, "点击卡牌或用数字键 1-9", (48, theme.HEIGHT - 56), theme.FONT_SMALL, theme.MUTED)
+    # flow list: two columns so 15 options (campfire upgrades / cards to remove) still fit
+    column_width, row_height, gap = 360, 54, 10
+    for position, choice in enumerate(flowing):
+        row, column = divmod(position, 2)
+        rect = pygame.Rect(48 + column * (column_width + gap), actions_top + row * (row_height + gap), column_width, row_height)
+        if rect.bottom > theme.HEIGHT - 74:
+            text(surface, f"还有 {len(flowing) - position} 项未显示", (48, rect.y), theme.FONT_SMALL, theme.BAD)
+            break
+        draw_action(choice, rect)
+
+    # pinned actions (cancel / leave / skip) always inside the window
+    pinned_top = theme.HEIGHT - 66 - len(pinned) * 60
+    for position, choice in enumerate(pinned):
+        rect = pygame.Rect(820, pinned_top + position * 60, 428, 52)
+        draw_action(choice, rect)
+
+    log_rect = pygame.Rect(theme.LOG_RECT[0], theme.LOG_RECT[1], theme.LOG_RECT[2], max(120, pinned_top - theme.LOG_RECT[1] - 12))
+    _draw_log(surface, view_model, log_rect, "记录", 12)
+    text(surface, "点击卡牌/选项，或用数字键 1-9", (48, theme.HEIGHT - 56), theme.FONT_SMALL, theme.MUTED)
     return layout
 
 

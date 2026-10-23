@@ -51,6 +51,11 @@ def _incoming(amount: int, statuses: dict) -> int:
     return max(0, amount)
 
 
+def expected_damage(base: int, attacker_statuses=None, target_statuses=None) -> int:
+    """Damage a hit will actually deal after strength/weak/vulnerable - used for intent labels."""
+    return _incoming(_outgoing(base, attacker_statuses or {}), target_statuses or {})
+
+
 def _absorb(block: int, amount: int) -> tuple:
     absorbed = min(block, amount)
     return absorbed, amount - absorbed

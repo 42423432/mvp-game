@@ -62,6 +62,9 @@ class PygameViewContractTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        from frontend.views.pygameview import theme
+
+        theme.reset_caches()
         cls.pygame.quit()
 
     def test_combat_screen_draws_and_returns_hit_areas(self):

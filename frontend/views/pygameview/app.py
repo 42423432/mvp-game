@@ -16,6 +16,7 @@ class PygameApp:
         import pygame
 
         self.pygame = pygame
+        theme.reset_caches()
         pygame.init()
         pygame.font.init()
         self.surface = pygame.display.set_mode(size)
@@ -46,6 +47,8 @@ class PygameApp:
         self.last_gold = None
         self.last_turn = 0
         self.last_outcome = ""
+        self.page = 0
+        self.last_screen = ""
         self.last_enemy_hp = {}
         self.fps = 0
 
@@ -165,7 +168,7 @@ class PygameApp:
         if char == "t":
             self._cycle_target()
             return
-        if char.isdigit():
+        if char.isdigit() and char != "0":
             number = int(char)
             view_model = self.presenter.view_model()
             if view_model.screen == "combat":
@@ -195,6 +198,8 @@ class PygameApp:
                     self._send(intentlib.end_turn())
                 elif kind == "choice":
                     self._send(intentlib.choose_option(value))
+                elif kind == "page":
+                    self.page = max(0, self.page + value)
                 return
         for rect, hand_card in self.layout.cards:
             if rect.collidepoint(pos):
@@ -217,7 +222,8 @@ class PygameApp:
                 if rect.collidepoint(pos):
                     self._play(hand_card, eid)
                     return
-        self._play(hand_card)
+        self.sfx.play("block")
+        self.presenter.message = "拖到敌人身上才会出牌"
 
     # ---------- frame ----------
     def render_once(self, dt: float = 0.016) -> None:
@@ -240,7 +246,10 @@ class PygameApp:
                 set(self.flash), shake_map,
             )
         else:
-            self.layout = screens.choices(self.canvas, view_model)
+            if view_model.screen != self.last_screen:
+                self.page = 0
+                self.last_screen = view_model.screen
+            self.layout = screens.choices(self.canvas, view_model, self.page)
         screens.hud(self.canvas, view_model, self.fps)
 
         if self.layout.enemies:
@@ -300,4 +309,5 @@ class PygameApp:
                 self.handle_event(event)
             self.fps = int(self.clock.get_fps())
             self.render_once(dt)
+        theme.reset_caches()
         pygame.quit()
