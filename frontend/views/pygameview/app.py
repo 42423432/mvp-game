@@ -267,7 +267,7 @@ class PygameApp:
             if not self.banner.update(dt):
                 self.banner = None
             else:
-                self.banner.draw(self.canvas, (theme.WIDTH // 2, 300))
+                self.banner.draw(self.canvas, (theme.WIDTH // 2, 452))
 
         for eid in list(self.flash):
             self.flash[eid] -= dt

@@ -5,7 +5,7 @@ import math
 import pygame
 
 from . import theme
-from .draw import bar, chip, glow, panel, shadow, text, text_width, vertical_gradient, wrap
+from .draw import bar, chip, glow, intent_icon, panel, shadow, text, text_width, vertical_gradient, wrap
 
 
 class Layout:
@@ -106,11 +106,18 @@ def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=Fa
 
     text(surface, f"{enemy.index}. {enemy.name}", (rect.x + 14, rect.y + 12), theme.FONT_H2, theme.TEXT, bold=True)
     text(surface, f"{enemy.hp}/{enemy.max_hp}", (rect.right - 14, rect.y + 14), theme.FONT_SMALL, theme.MUTED, anchor="topright")
-    bar(surface, pygame.Rect(rect.x + 14, rect.y + 42, rect.width - 28, 12), enemy.hp / max(1, enemy.max_hp), theme.HP)
+    hp_rect = pygame.Rect(rect.x + 14, rect.y + 42, rect.width - 28, 12)
+    bar(surface, hp_rect, enemy.hp / max(1, enemy.max_hp), theme.HP)
+    if flash:
+        highlight = pygame.Surface(hp_rect.size, pygame.SRCALPHA)
+        highlight.fill((255, 240, 240, 110))
+        surface.blit(highlight, hp_rect.topleft)
 
-    intent_rect = pygame.Rect(rect.x + 14, rect.y + 62, rect.width - 28, 30)
+    intent_rect = pygame.Rect(rect.x + 14, rect.y + 62, rect.width - 28, 32)
     panel(surface, intent_rect, (52, 38, 22), (132, 92, 44), radius=10)
-    text(surface, f"意图  {enemy.intent}", (intent_rect.x + 12, intent_rect.y + 7), theme.FONT_SMALL, theme.ACCENT)
+    kind = intent_icon(surface, (intent_rect.x + 20, intent_rect.centery), enemy.intent)
+    tint = {"attack": theme.BAD, "attack_multi": theme.BAD, "block": theme.BLOCK, "debuff": (216, 140, 232)}.get(kind, theme.ACCENT)
+    text(surface, enemy.intent, (intent_rect.x + 38, intent_rect.y + 8), theme.FONT_SMALL, tint, bold=True)
 
     cursor_x = rect.x + 14
     chip_y = rect.y + 104
@@ -154,37 +161,65 @@ def _card_body(size, kind):
     return body
 
 
-def card(surface, hand_card, rect, hovered, dragging, layout):
-    lift = 22 if hovered and not dragging else 0
-    draw_rect = rect.move(0, -lift)
+_painted_cache = {}
+
+
+def _paint_card(hand_card, size, hovered) -> pygame.Surface:
+    """Draw one card onto its own surface so it can be lifted, scaled and cached."""
+    key = (hand_card.uid, hand_card.cost, hand_card.name, hand_card.kind, hand_card.desc, hand_card.playable, size, hovered)
+    cached = _painted_cache.get(key)
+    if cached is not None:
+        return cached
+
+    surface = pygame.Surface(size, pygame.SRCALPHA)
+    rect = surface.get_rect()
+    surface.blit(_card_body(size, hand_card.kind), (0, 0))
+    edge = theme.ACCENT if hovered else theme.KIND_EDGE.get(hand_card.kind, theme.PANEL_EDGE)
+    pygame.draw.rect(surface, edge, rect, width=2 if hovered else 1, border_radius=14)
+
+    text(surface, str(hand_card.cost), (14, 6), 30, theme.ACCENT, bold=True)
+    text(surface, hand_card.name, (46, 12), theme.FONT_H2, theme.TEXT if hand_card.playable else theme.MUTED, bold=True)
+    text(surface, hand_card.kind, (14, 40), theme.FONT_SMALL, (222, 228, 240))
+    pygame.draw.line(surface, theme.PANEL_EDGE, (12, 62), (rect.width - 12, 62))
+
+    line_y = 74
+    for line in wrap(hand_card.desc, theme.FONT_SMALL, rect.width - 26)[:6]:
+        text(surface, line, (12, line_y), theme.FONT_SMALL, (238, 242, 250))
+        line_y += 17
+
+    if not hand_card.playable:
+        text(surface, "能量不足", (rect.centerx, rect.bottom - 42), theme.FONT_SMALL, theme.BAD, anchor="center")
+    text(surface, f"[{hand_card.index}]", (rect.centerx, rect.bottom - 20), theme.FONT_SMALL, (206, 214, 230), anchor="center")
+
+    if len(_painted_cache) > 80:
+        _painted_cache.clear()
+    _painted_cache[key] = surface
+    return surface
+
+
+def card(surface, hand_card, rect, hovered, dragging, layout, lift=0.0):
     if dragging:
         draw_rect = pygame.Rect(
             pygame.mouse.get_pos()[0] - rect.width // 2,
             pygame.mouse.get_pos()[1] - rect.height // 2,
             rect.width, rect.height,
         )
+        painted = _paint_card(hand_card, rect.size, True)
+    else:
+        draw_rect = rect.move(0, -int(lift))
+        painted = _paint_card(hand_card, rect.size, hovered)
+
+    if hovered and not dragging:
+        scale = 1.12
+        painted = pygame.transform.rotozoom(painted, 0, scale)
+        draw_rect = painted.get_rect(center=(rect.centerx, rect.centery + lift * 0.4))
+
     shadow(surface, draw_rect, radius=14, spread=8 if hovered or dragging else 5, alpha=120 if hovered else 70)
-    surface.blit(_card_body(draw_rect.size, hand_card.kind), draw_rect.topleft)
-    edge = theme.ACCENT if hovered or dragging else theme.KIND_EDGE.get(hand_card.kind, theme.PANEL_EDGE)
-    pygame.draw.rect(surface, edge, draw_rect, width=2 if hovered or dragging else 1, border_radius=14)
+    surface.blit(painted, draw_rect.topleft)
     if hovered or dragging:
         glow(surface, draw_rect, theme.ACCENT, radius=14, strength=3)
-
-    text(surface, str(hand_card.cost), (draw_rect.x + 14, draw_rect.y + 6), 30, theme.ACCENT, bold=True)
-    text(surface, hand_card.name, (draw_rect.x + 46, draw_rect.y + 12), theme.FONT_H2, theme.TEXT if hand_card.playable else theme.MUTED, bold=True)
-    text(surface, hand_card.kind, (draw_rect.x + 14, draw_rect.y + 40), theme.FONT_SMALL, (222, 228, 240))
-    pygame.draw.line(surface, (*theme.PANEL_EDGE, 255), (draw_rect.x + 12, draw_rect.y + 62), (draw_rect.right - 12, draw_rect.y + 62))
-
-    line_y = draw_rect.y + 74
-    for line in wrap(hand_card.desc, theme.FONT_SMALL, draw_rect.width - 26)[:6]:
-        text(surface, line, (draw_rect.x + 12, line_y), theme.FONT_SMALL, (238, 242, 250))
-        line_y += 17
-
-    if not hand_card.playable:
-        text(surface, "能量不足", (draw_rect.centerx, draw_rect.bottom - 42), theme.FONT_SMALL, theme.BAD, anchor="center")
-    text(surface, f"[{hand_card.index}]", (draw_rect.centerx, draw_rect.bottom - 20), theme.FONT_SMALL, (206, 214, 230), anchor="center")
     if not dragging:
-        layout.cards.append((draw_rect, hand_card))
+        layout.cards.append((rect, hand_card))
     return draw_rect
 
 
@@ -194,9 +229,18 @@ def hand(surface, view_model, hovered_index, dragging_index, layout):
         return
     total_width = len(cards) * theme.CARD_W + (len(cards) - 1) * theme.CARD_GAP
     start_x = (theme.WIDTH - total_width) // 2
+    middle = (len(cards) - 1) / 2
     for position, hand_card in enumerate(cards):
-        rect = pygame.Rect(start_x + position * (theme.CARD_W + theme.CARD_GAP), theme.HAND_Y, theme.CARD_W, theme.CARD_H)
-        card(surface, hand_card, rect, hovered_index == hand_card.index, dragging_index == hand_card.index, layout)
+        hovered = hovered_index == hand_card.index
+        arc = abs(position - middle) * 7
+        rect = pygame.Rect(
+            start_x + position * (theme.CARD_W + theme.CARD_GAP),
+            int(theme.HAND_Y + arc),
+            theme.CARD_W,
+            theme.CARD_H,
+        )
+        lift = 26 + (10 if hovered else 0)
+        card(surface, hand_card, rect, hovered, dragging_index == hand_card.index, layout, lift)
 
 
 def _draw_log(surface, view_model, rect, title="战斗记录", limit=11):

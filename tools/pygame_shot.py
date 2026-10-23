@@ -75,6 +75,8 @@ def main(argv=None) -> int:
 
     app = PygameApp(presenter, headless=True)
     app.render_once(0.016)
+    app.banner = None
+    app.floats.clear()
     app.render_once(0.016)
     pygame.image.save(app.canvas, args.out)
     print(f"saved {args.out}")

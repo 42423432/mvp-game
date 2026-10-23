@@ -104,6 +104,39 @@ def chip(surface, xy, label, colour=theme.TEXT, bg=(44, 52, 72)):
     return width
 
 
+def intent_icon(surface, center, label, colour=None) -> str:
+    """Geometric icon for an enemy intent; returns the kind so callers can colour text."""
+    colour = colour or theme.ACCENT
+    x, y = center
+    label = str(label or "")
+    if label.startswith("攻击"):
+        if "×" in label:
+            for offset in (-7, 0, 7):
+                pygame.draw.polygon(surface, colour, [(x - 10, y + offset - 5), (x + 4, y + offset), (x - 10, y + offset + 5)])
+            return "attack_multi"
+        pygame.draw.polygon(surface, colour, [(x - 10, y - 8), (x + 9, y), (x - 10, y + 8)])
+        pygame.draw.rect(surface, colour, pygame.Rect(x - 13, y - 2, 4, 4))
+        return "attack"
+    if label.startswith("防御"):
+        pygame.draw.polygon(
+            surface, colour,
+            [(x - 9, y - 8), (x + 9, y - 8), (x + 9, y + 1), (x, y + 10), (x - 9, y + 1)],
+            width=2,
+        )
+        return "block"
+    if label.startswith("削弱"):
+        pygame.draw.circle(surface, colour, (x, y), 8, 2)
+        pygame.draw.line(surface, colour, (x, y - 4), (x, y + 4), 2)
+        pygame.draw.circle(surface, colour, (x, y + 6), 2)
+        return "debuff"
+    if label.startswith("强化"):
+        pygame.draw.polygon(surface, colour, [(x, y - 9), (x + 8, y + 2), (x - 8, y + 2)], width=2)
+        pygame.draw.line(surface, colour, (x, y + 2), (x, y + 9), 2)
+        return "buff"
+    pygame.draw.circle(surface, colour, (x, y), 6, 2)
+    return "unknown"
+
+
 def wrap(value, size, max_width) -> list:
     words = []
     for chunk in str(value).replace("，", "， ").split(" "):
