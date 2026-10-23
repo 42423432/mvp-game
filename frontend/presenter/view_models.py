@@ -66,6 +66,7 @@ class ViewModel:
     target_prompt: str = ""
     outcome: str = ""
     turn: int = 0
+    story: dict = None
 
     @property
     def hp_label(self) -> str:

@@ -8,6 +8,7 @@ from ..domain import enemies as enemylib
 from ..domain import mapgen
 from ..domain import relics as reliclib
 from ..domain import shop as shoplib
+from ..domain import story as storylib
 from ..domain.entities import POISON, STATUS_LABELS, VULNERABLE, WEAK, STRENGTH
 from ..domain.enemies import intent_label
 
@@ -140,6 +141,15 @@ def _card_payload(card_id: str, upgraded: bool = False) -> dict:
 
 
 def _choices(run) -> list:
+    if run.screen == "event":
+        event = storylib.EVENTS.get(run.pending.get("event_id") or "") or {"options": []}
+        choices = []
+        for index, option in enumerate(event.get("options") or []):
+            cost = int(option.get("cost_gold") or 0)
+            choices.append(
+                _choice(index, "story", option["label"], option["detail"], not cost or run.gold >= cost)
+            )
+        return choices
     if run.screen == "map":
         nodes = run.pending.get("nodes") or []
         return [
@@ -224,4 +234,9 @@ def project(run) -> dict:
     }
     if run.screen == "combat" and run.combat is not None:
         state["combat"] = _combat_block(run, run.combat)
+    if run.screen == "event":
+        event_id = run.pending.get("event_id") or ""
+        state["story"] = (
+            {"name": storylib.name_of(event_id), "text": storylib.text_of(event_id)} if event_id else None
+        )
     return state

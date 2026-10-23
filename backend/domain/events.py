@@ -23,6 +23,8 @@ NODE_CHOSEN = "node_chosen"
 FLOOR_ADVANCE = "floor_advance"
 GOLD = "gold"
 UPGRADE = "upgrade"
+MAX_HP = "max_hp"
+CARD_ADDED = "card_added"
 
 MAX_EVENTS = 60
 

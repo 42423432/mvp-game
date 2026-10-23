@@ -12,6 +12,7 @@ SCREEN_TITLES = {
     "treasure": "宝箱",
     "shop": "商店",
     "relic_reward": "遗物抉择",
+    "event": "遭遇",
     "victory": "通关",
     "defeat": "阵亡",
 }
@@ -142,6 +143,8 @@ def render_event(event: dict) -> list:
         return [LogLine("跳过奖励", "info")]
     if kind == "upgrade":
         return [LogLine(f"{event.get('name')} 升级成功", "good")]
+    if kind == "max_hp":
+        return [LogLine(f"最大生命 {event.get('amount'):+d}", "bad")]
     if kind == "node_chosen":
         return [LogLine(f"进入节点：{event.get('node_kind')}", "info")]
     if kind == "floor_advance":

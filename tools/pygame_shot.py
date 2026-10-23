@@ -42,6 +42,9 @@ def screen_presenter(screen: str, seed: int):
     elif screen == "reward":
         run.pending = {"reward_cards": ["cleave", "inflame", "body_slam"]}
         run.screen = "reward"
+    elif screen == "event":
+        run.pending = {"event_id": "altar"}
+        run.screen = "event"
     elif screen == "map":
         run.screen = "map"
         run.pending = {"nodes": mapgen.node_choices(run, run.floor, 3)}
@@ -55,7 +58,7 @@ def screen_presenter(screen: str, seed: int):
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="var/pygame-combat.png")
-    parser.add_argument("--screen", default="combat", choices=("combat", "map", "shop", "reward"))
+    parser.add_argument("--screen", default="combat", choices=("combat", "map", "shop", "reward", "event"))
     parser.add_argument("--mode", default="classic")
     parser.add_argument("--seed", type=int, default=21)
     args = parser.parse_args(argv)
@@ -65,7 +68,7 @@ def main(argv=None) -> int:
     from frontend.views.pygameview.app import PygameApp
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    if args.screen in ("shop", "reward", "map"):
+    if args.screen in ("shop", "reward", "map", "event"):
         presenter = screen_presenter(args.screen, args.seed)
     else:
         presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))

@@ -9,6 +9,7 @@ SCREEN_CAMPFIRE = "campfire"
 SCREEN_TREASURE = "treasure"
 SCREEN_SHOP = "shop"
 SCREEN_RELIC_REWARD = "relic_reward"
+SCREEN_EVENT = "event"
 SCREEN_VICTORY = "victory"
 SCREEN_DEFEAT = "defeat"
 
@@ -20,6 +21,7 @@ SCREENS = (
     SCREEN_TREASURE,
     SCREEN_SHOP,
     SCREEN_RELIC_REWARD,
+    SCREEN_EVENT,
     SCREEN_VICTORY,
     SCREEN_DEFEAT,
 )

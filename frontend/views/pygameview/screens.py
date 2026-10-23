@@ -380,18 +380,30 @@ def choices(surface, view_model, page: int = 0) -> Layout:
     card_choices = [choice for choice in view_model.choices if getattr(choice, "card", None)]
     action_choices = [choice for choice in view_model.choices if not getattr(choice, "card", None)]
 
+    story = getattr(view_model, "story", None)
+    story_bottom = 150
+    if story:
+        story_rect = pygame.Rect(48, 120, theme.FIELD_W - 20, 116)
+        panel(surface, story_rect, theme.PANEL, theme.PANEL_EDGE, radius=14)
+        text(surface, story.get("name", ""), (story_rect.x + 18, story_rect.y + 12), theme.FONT_H2, theme.ACCENT, bold=True)
+        line_y = story_rect.y + 44
+        for line in wrap(story.get("text", ""), theme.FONT_BODY, story_rect.width - 36)[:3]:
+            text(surface, line, (story_rect.x + 18, line_y), theme.FONT_BODY, theme.TEXT)
+            line_y += 24
+        story_bottom = story_rect.bottom + 16
+
     pages = max(1, (len(card_choices) + PER_PAGE - 1) // PER_PAGE)
     page = max(0, min(page, pages - 1))
     visible_cards = card_choices[page * PER_PAGE:(page + 1) * PER_PAGE]
 
-    actions_top = 150
+    actions_top = story_bottom
     if visible_cards:
         width, height, gap = 176, 250, 22
         columns = min(3, len(visible_cards))
         rows = (len(visible_cards) + columns - 1) // columns
         total = columns * width + (columns - 1) * gap
         start_x = (theme.FIELD_W - total) // 2 + 24
-        top = 148
+        top = story_bottom
         for position, choice in enumerate(visible_cards):
             row, column = divmod(position, columns)
             rect = pygame.Rect(start_x + column * (width + gap), top + row * (height + 16), width, height)

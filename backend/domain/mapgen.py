@@ -8,19 +8,21 @@ ELITE = "elite"
 CAMPFIRE = "campfire"
 TREASURE = "treasure"
 SHOP = "shop"
+EVENT = "event"
 BOSS = "boss"
 
-KIND_LABELS = {BATTLE: "战斗", ELITE: "精英", CAMPFIRE: "篝火", TREASURE: "宝藏", SHOP: "商店", BOSS: "Boss"}
+KIND_LABELS = {BATTLE: "战斗", ELITE: "精英", CAMPFIRE: "篝火", TREASURE: "宝藏", SHOP: "商店", EVENT: "遭遇", BOSS: "Boss"}
 KIND_DETAILS = {
     BATTLE: "普通战斗，胜利后获得新卡",
-    ELITE: "精英战斗，胜利后额外获得遗物",
+    ELITE: "精英战斗，胜利后可选一件遗物",
     CAMPFIRE: "休息回复生命，或锻造升级一张卡",
     TREASURE: "打开宝箱，获得遗物",
     SHOP: "花金币买卡、买遗物，或删掉一张弱牌",
+    EVENT: "一个需要抉择的遭遇，有代价也有回报",
     BOSS: "本层首领，胜利即通关",
 }
 
-WEIGHTS = ((BATTLE, 0.52), (ELITE, 0.14), (CAMPFIRE, 0.14), (TREASURE, 0.10), (SHOP, 0.10))
+WEIGHTS = ((BATTLE, 0.46), (ELITE, 0.13), (CAMPFIRE, 0.13), (TREASURE, 0.09), (SHOP, 0.09), (EVENT, 0.10))
 
 
 def _roll_kind(run, floor: int) -> str:
