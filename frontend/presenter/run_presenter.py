@@ -127,4 +127,5 @@ class RunPresenter(BasePresenter):
             deck_size=session.get("deck_size", 0),
             target_prompt=target_prompt,
             outcome=state.get("outcome") or "",
+            turn=combat_section.get("turn", 0),
         )

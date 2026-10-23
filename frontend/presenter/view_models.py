@@ -63,6 +63,7 @@ class ViewModel:
     deck_size: int = 0
     target_prompt: str = ""
     outcome: str = ""
+    turn: int = 0
 
     @property
     def hp_label(self) -> str:

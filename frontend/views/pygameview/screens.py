@@ -89,7 +89,9 @@ def end_turn_button(surface, layout):
     layout.button(rect, ("end_turn", None))
 
 
-def enemy_card(surface, enemy, rect, selected, flash, layout):
+def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0):
+    if shake:
+        rect = rect.move(int(math.sin(pygame.time.get_ticks() / 24) * 7 * shake), 0)
     hovered = rect.collidepoint(pygame.mouse.get_pos())
     shadow(surface, rect, radius=16, spread=6, alpha=80 if hovered or selected else 60)
     panel(surface, rect, theme.PANEL_LIGHT, theme.ACCENT if selected else theme.PANEL_EDGE, radius=16, width=2 if selected else 1)
@@ -117,7 +119,7 @@ def enemy_card(surface, enemy, rect, selected, flash, layout):
     layout.enemies.append((rect, enemy.eid))
 
 
-def enemies_row(surface, view_model, flash_ids, layout):
+def enemies_row(surface, view_model, flash_ids, layout, shake_map=None):
     enemies = view_model.enemies
     if not enemies:
         return
@@ -125,7 +127,12 @@ def enemies_row(surface, view_model, flash_ids, layout):
     start_x = theme.FIELD_W // 2 - total // 2 + 40
     for position, enemy in enumerate(enemies):
         rect = pygame.Rect(start_x + position * (theme.ENEMY_W + theme.ENEMY_GAP), 178, theme.ENEMY_W, theme.ENEMY_H)
-        enemy_card(surface, enemy, rect, enemy.index == (view_model.hud or {}).get("target"), enemy.eid in flash_ids, layout)
+        enemy_card(
+            surface, enemy, rect,
+            enemy.index == (view_model.hud or {}).get("target"),
+            enemy.eid in flash_ids, layout,
+            (shake_map or {}).get(enemy.eid, 0.0),
+        )
 
 
 def _card_body(size, kind):
@@ -194,14 +201,14 @@ def _draw_log(surface, view_model, rect, title="战斗记录", limit=11):
         line_y += 19
 
 
-def combat(surface, view_model, hovered_index, dragging_index, flash_ids) -> Layout:
+def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_map=None) -> Layout:
     layout = Layout()
     background(surface)
     header(surface, view_model)
     energy_orb(surface, view_model)
     piles_panel(surface, view_model)
     end_turn_button(surface, layout)
-    enemies_row(surface, view_model, flash_ids, layout)
+    enemies_row(surface, view_model, flash_ids, layout, shake_map)
     _draw_log(surface, view_model, pygame.Rect(*theme.LOG_RECT))
     hand(surface, view_model, hovered_index, dragging_index, layout)
     status_rect = pygame.Rect(48, 404, 300, 76)
