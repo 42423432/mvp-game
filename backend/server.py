@@ -2,18 +2,13 @@
 
 import argparse
 import json
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
 
-from shared.contract import commands as cmdlib
 from shared.contract.errors import ContractError, ErrorCode
 
-from .api import compat_v1_on_v2, v1, v2
+from .api import router
 from .service.session import SessionRegistry
 from .service.stores import build_store
-
-HANDLERS = {"v1": v1, "v2": v2, "v1-on-v2": compat_v1_on_v2}
 
 STATUS_BY_CODE = {
     ErrorCode.BAD_REQUEST: 400,
@@ -23,8 +18,6 @@ STATUS_BY_CODE = {
     ErrorCode.INTERNAL: 500,
 }
 
-VERSION_PATH = {"v1": "v1", "v2": "v2", "v1-on-v2": "v2"}
-
 
 class ApiServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -32,8 +25,8 @@ class ApiServer(ThreadingHTTPServer):
     def __init__(self, address, registry, api_mode: str):
         self.registry = registry
         self.api_mode = api_mode
-        self.handler = HANDLERS[api_mode]
-        self.expected_path = VERSION_PATH[api_mode]
+        self.expected_path = router.api_path_for(api_mode)
+        self.quiet = True
         super().__init__(address, ApiHandler)
 
     def url(self) -> str:
@@ -80,49 +73,20 @@ class ApiHandler(BaseHTTPRequestHandler):
             self._send(STATUS_BY_CODE.get(exc.code, 400), exc.to_dict())
         except BrokenPipeError:
             pass
-        except Exception as exc:  # noqa: BLE001 - transport must never crash the server
+        except Exception as exc:  # noqa: BLE001 - the transport must never crash the server
             self._send(500, {"error": {"code": ErrorCode.INTERNAL, "message": f"{type(exc).__name__}: {exc}"}})
 
     def _dispatch(self, method: str):
-        server = self.server
-        parts = [part for part in urlparse(self.path).path.split("/") if part]
-        if len(parts) < 2 or parts[0] != "api":
-            raise ContractError(ErrorCode.BAD_REQUEST, "unknown path; expected /api/v1/...")
-        version, resource, *rest = parts[1:]
-        if version != server.expected_path:
-            raise ContractError(
-                ErrorCode.VERSION_MISMATCH,
-                f"server speaks /api/{server.expected_path}; client used /api/{version}",
-            )
-        handler = server.handler
-        registry = server.registry
-        if resource == "health" and method == "GET":
-            return 200, handler.health(registry)
-        if resource != "sessions":
-            raise ContractError(ErrorCode.BAD_REQUEST, f"unknown resource: {resource}")
-        if method == "POST" and not rest:
-            body = self._body()
-            mode = body.get("mode")
-            seed = body.get("seed")
-            if mode is not None and not isinstance(mode, str):
-                raise ContractError(ErrorCode.BAD_REQUEST, "mode must be a string")
-            return 200, handler.create(registry, mode, seed)
-        if not rest:
-            raise ContractError(ErrorCode.BAD_REQUEST, "missing session id")
-        session_id = rest[0]
-        action = rest[1] if len(rest) > 1 else None
-        if method == "GET" and action == "state":
-            return 200, handler.state(registry, session_id)
-        if method == "POST" and action == "commands":
-            return 200, handler.command(registry, session_id, self._body())
-        raise ContractError(ErrorCode.BAD_REQUEST, f"unknown action: {method} {self.path}")
+        body = self._body() if method == "POST" else None
+        result = router.dispatch(self.server.registry, self.server.api_mode, method, self.path, body)
+        return 200, result
 
 
 def build_registry(store_name: str, base_dir: str) -> SessionRegistry:
     return SessionRegistry(build_store(store_name, base_dir))
 
 
-def serve(host: str, port: int, store: str, base_dir: str, api_mode: str, quiet: bool = True):
+def serve(host: str, port: int, store: str, base_dir: str, api_mode: str, quiet: bool = True) -> ApiServer:
     registry = build_registry(store, base_dir)
     server = ApiServer((host, port), registry, api_mode)
     server.quiet = quiet
@@ -132,7 +96,7 @@ def serve(host: str, port: int, store: str, base_dir: str, api_mode: str, quiet:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Card game backend")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8765, help="0 picks a free port and prints it")
     parser.add_argument("--store", default="memory", choices=("memory", "json", "sqlite"))
     parser.add_argument("--base-dir", default="var")
     parser.add_argument("--api", default="v1", choices=("v1", "v2", "v1-on-v2"))

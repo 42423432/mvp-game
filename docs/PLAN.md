@@ -20,6 +20,8 @@
 | daily | 70% | 50% | 30% | 与 classic 同曲线 ✓ |
 | endless | 平均层数 8.8 | 6.8 | 5.8 | 无终局，用圈数衡量而非胜率 ✓ |
 
+| P5 前端骨架 | `frontend/transport`（HTTP / inproc / fake / v2 适配器）+ `frontend/presenter`（ViewModel + 事件中文渲染）+ `frontend/views/textview` + `frontend/cli.py` 组合根 | 实测：终端可玩；`test_transport_equivalence` 证明 HTTP 与 inproc 90 步状态快照逐字节相同 |
+
 ## 二、剩余阶段（按此顺序执行）
 
 ### P4b 接口与传输（下一步）
