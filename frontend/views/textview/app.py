@@ -1,47 +1,22 @@
 """Terminal view: reads lines, emits intents. Playable and scriptable."""
 
-from frontend.input import intents as intentlib
+from frontend.input.keyboard import intent_from_text
 from frontend.presenter.run_presenter import RunPresenter
-from frontend.transport.errors import TransportError
 
 from .render import render
 
-
-def parse_line(raw: str, view_model) -> object:
-    """Terminal key map: numbers pick a hand card or a choice, e ends the turn, t cycles target."""
-    text = (raw or "").strip().lower()
-    if not text:
-        return None
-    if text in ("q", "quit", "exit"):
-        return intentlib.pause()
-    if text in ("c", "cancel"):
-        return intentlib.cancel()
-    if text in ("y", "yes", "ok", "confirm"):
-        return intentlib.confirm()
-    if text in ("e", "end", "space"):
-        return intentlib.end_turn()
-    if text == "t":
-        enemies = [enemy for enemy in view_model.enemies if enemy.alive]
-        if not enemies:
-            return None
-        current = next((index for index, enemy in enumerate(enemies) if enemy.index == view_model.hud.get("target", 1)), 0)
-        return intentlib.select_target(enemies[(current + 1) % len(enemies)].eid)
-    if text.isdigit():
-        number = int(text)
-        if view_model.screen == "combat":
-            return intentlib.play_card(number)
-        return intentlib.choose_option(number)
-    return None
+parse_line = intent_from_text
 
 
 class TextView:
     name = "textview"
 
-    def __init__(self, presenter: RunPresenter, inputs=None, out=print, echo_prompt: bool = True):
+    def __init__(self, presenter: RunPresenter, inputs=None, out=print, echo_prompt: bool = True, line_to_intent=None):
         self.presenter = presenter
         self.inputs = list(inputs) if inputs is not None else None
         self.out = out
         self.echo_prompt = echo_prompt
+        self.line_to_intent = line_to_intent or parse_line
         self._pending_inputs = list(inputs) if inputs is not None else None
 
     def render(self, view_model=None) -> str:
@@ -66,7 +41,7 @@ class TextView:
             raw = self._next_line()
             if self._pending_inputs is not None:
                 self.out(f"> {raw}")
-            intent = parse_line(raw, view_model)
+            intent = self.line_to_intent(raw, view_model)
             if intent is None:
                 continue
             result = self.presenter.handle_intent(intent)

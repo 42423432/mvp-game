@@ -42,7 +42,10 @@ class Intent:
 
 
 def play_card(ref, target=None, **meta) -> Intent:
-    return Intent(PLAY_CARD, {"ref": str(ref), "target": target}, **meta)
+    payload = {"ref": str(ref)}
+    if target is not None:
+        payload["target"] = target
+    return Intent(PLAY_CARD, payload, **meta)
 
 
 def select_target(target, **meta) -> Intent:

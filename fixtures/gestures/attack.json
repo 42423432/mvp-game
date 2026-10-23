@@ -1,0 +1,48 @@
+{
+  "note": "录制回放：指向第 1 张牌捏合出牌，再外推结束回合",
+  "frames": [
+    {
+      "gesture": null,
+      "confidence": 0.4
+    },
+    {
+      "gesture": "pinch",
+      "confidence": 0.91,
+      "target": 1
+    },
+    {
+      "gesture": "pinch",
+      "confidence": 0.94,
+      "target": 1
+    },
+    {
+      "gesture": "pinch",
+      "confidence": 0.96,
+      "target": 1
+    },
+    {
+      "gesture": null,
+      "confidence": 0.3
+    },
+    {
+      "gesture": null,
+      "confidence": 0.3
+    },
+    {
+      "gesture": "palm_push",
+      "confidence": 0.88
+    },
+    {
+      "gesture": "palm_push",
+      "confidence": 0.92
+    },
+    {
+      "gesture": "palm_push",
+      "confidence": 0.95
+    },
+    {
+      "gesture": null,
+      "confidence": 0.3
+    }
+  ]
+}
