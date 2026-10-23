@@ -89,9 +89,11 @@ def end_turn_button(surface, layout):
     layout.button(rect, ("end_turn", None))
 
 
-def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0):
+def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=False):
     if shake:
         rect = rect.move(int(math.sin(pygame.time.get_ticks() / 24) * 7 * shake), 0)
+    if drop:
+        glow(surface, rect, theme.GOOD, radius=16, strength=4)
     hovered = rect.collidepoint(pygame.mouse.get_pos())
     shadow(surface, rect, radius=16, spread=6, alpha=80 if hovered or selected else 60)
     panel(surface, rect, theme.PANEL_LIGHT, theme.ACCENT if selected else theme.PANEL_EDGE, radius=16, width=2 if selected else 1)
@@ -119,19 +121,26 @@ def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0):
     layout.enemies.append((rect, enemy.eid))
 
 
-def enemies_row(surface, view_model, flash_ids, layout, shake_map=None):
+def enemy_layout(view_model) -> list:
     enemies = view_model.enemies
     if not enemies:
-        return
+        return []
     total = len(enemies) * theme.ENEMY_W + (len(enemies) - 1) * theme.ENEMY_GAP
     start_x = theme.FIELD_W // 2 - total // 2 + 40
-    for position, enemy in enumerate(enemies):
-        rect = pygame.Rect(start_x + position * (theme.ENEMY_W + theme.ENEMY_GAP), 178, theme.ENEMY_W, theme.ENEMY_H)
+    return [
+        (pygame.Rect(start_x + index * (theme.ENEMY_W + theme.ENEMY_GAP), 178, theme.ENEMY_W, theme.ENEMY_H), enemy)
+        for index, enemy in enumerate(enemies)
+    ]
+
+
+def enemies_row(surface, view_model, flash_ids, layout, shake_map=None, drop_eid=None):
+    for rect, enemy in enemy_layout(view_model):
         enemy_card(
             surface, enemy, rect,
             enemy.index == (view_model.hud or {}).get("target"),
             enemy.eid in flash_ids, layout,
             (shake_map or {}).get(enemy.eid, 0.0),
+            drop=enemy.eid == drop_eid,
         )
 
 
@@ -201,6 +210,23 @@ def _draw_log(surface, view_model, rect, title="战斗记录", limit=11):
         line_y += 19
 
 
+def _dashed_line(surface, start, end, colour, dash=9, gap=7, width=2):
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy)
+    if length < 1:
+        return
+    steps = int(length // (dash + gap)) + 1
+    for index in range(steps):
+        t0 = (index * (dash + gap)) / length
+        t1 = min(1.0, (index * (dash + gap) + dash) / length)
+        pygame.draw.line(
+            surface, colour,
+            (start[0] + dx * t0, start[1] + dy * t0),
+            (start[0] + dx * t1, start[1] + dy * t1),
+            width,
+        )
+
+
 def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_map=None) -> Layout:
     layout = Layout()
     background(surface)
@@ -208,9 +234,23 @@ def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_
     energy_orb(surface, view_model)
     piles_panel(surface, view_model)
     end_turn_button(surface, layout)
-    enemies_row(surface, view_model, flash_ids, layout, shake_map)
+
+    drop_eid = None
+    if dragging_index is not None:
+        mouse = pygame.mouse.get_pos()
+        for rect, enemy in enemy_layout(view_model):
+            if rect.collidepoint(mouse) and enemy.alive:
+                drop_eid = enemy.eid
+                break
+
+    enemies_row(surface, view_model, flash_ids, layout, shake_map, drop_eid)
     _draw_log(surface, view_model, pygame.Rect(*theme.LOG_RECT))
     hand(surface, view_model, hovered_index, dragging_index, layout)
+    if drop_eid:
+        for rect, enemy in enemy_layout(view_model):
+            if enemy.eid == drop_eid:
+                _dashed_line(surface, pygame.mouse.get_pos(), rect.center, theme.GOOD, width=3)
+                break
     status_rect = pygame.Rect(48, 404, 300, 76)
     panel(surface, status_rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
     text(surface, "你的状态", (status_rect.x + 14, status_rect.y + 10), theme.FONT_SMALL, theme.MUTED)
@@ -222,24 +262,87 @@ def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_
     return layout
 
 
+def _price_of(choice) -> str:
+    head = (choice.detail or "").split("·")[0].strip()
+    return head if "金币" in head else ""
+
+
+def choice_card(surface, choice, rect, hovered):
+    """A selection rendered as a real card, so reward/shop screens match the hand."""
+    payload = choice.card or {}
+    kind = payload.get("type", "技能")
+    surface.blit(_card_body(rect.size, kind), rect.topleft)
+    edge = theme.ACCENT if hovered else theme.KIND_EDGE.get(kind, theme.PANEL_EDGE)
+    pygame.draw.rect(surface, edge, rect, width=2 if hovered else 1, border_radius=14)
+    if hovered:
+        glow(surface, rect, theme.ACCENT, radius=14, strength=3)
+
+    text(surface, str(payload.get("cost", 0)), (rect.x + 16, rect.y + 8), 32, theme.ACCENT, bold=True)
+    text(surface, payload.get("name", choice.label), (rect.x + 56, rect.y + 16), theme.FONT_H2, theme.TEXT, bold=True)
+    text(surface, kind, (rect.x + 16, rect.y + 48), theme.FONT_SMALL, (222, 228, 240))
+    pygame.draw.line(surface, theme.PANEL_EDGE, (rect.x + 12, rect.y + 72), (rect.right - 12, rect.y + 72))
+
+    line_y = rect.y + 86
+    for line in wrap(payload.get("desc", choice.detail), theme.FONT_SMALL, rect.width - 28)[:8]:
+        text(surface, line, (rect.x + 14, line_y), theme.FONT_SMALL, (238, 242, 250))
+        line_y += 18
+
+    price = _price_of(choice)
+    if price:
+        chip(surface, (rect.x + 14, rect.bottom - 46), price, theme.GOLD, (58, 46, 18))
+    text(surface, f"[{choice.index}]", (rect.centerx, rect.bottom - 22), theme.FONT_SMALL, (206, 214, 230), anchor="center")
+    if not choice.enabled:
+        veil = pygame.Surface(rect.size, pygame.SRCALPHA)
+        veil.fill((8, 10, 16, 160))
+        surface.blit(veil, rect.topleft)
+        text(surface, "买不起", (rect.centerx, rect.centery), theme.FONT_H2, theme.BAD, bold=True, anchor="center")
+
+
 def choices(surface, view_model) -> Layout:
     layout = Layout()
     background(surface)
     header(surface, view_model)
-    y = 126
-    for choice in view_model.choices:
-        rect = pygame.Rect(48, y, min(660, theme.FIELD_W - 20), 76)
+
+    card_choices = [choice for choice in view_model.choices if getattr(choice, "card", None)]
+    action_choices = [choice for choice in view_model.choices if not getattr(choice, "card", None)]
+
+    actions_top = 150
+    if card_choices:
+        width, height, gap = 176, 250, 22
+        columns = min(3, len(card_choices))
+        rows = (len(card_choices) + columns - 1) // columns
+        total = columns * width + (columns - 1) * gap
+        start_x = (theme.FIELD_W - total) // 2 + 24
+        top = 148
+        for position, choice in enumerate(card_choices):
+            row, column = divmod(position, columns)
+            rect = pygame.Rect(start_x + column * (width + gap), top + row * (height + 16), width, height)
+            hovered = rect.collidepoint(pygame.mouse.get_pos()) and choice.enabled
+            shadow(surface, rect, radius=14, spread=6, alpha=115 if hovered else 60)
+            choice_card(surface, choice, rect, hovered)
+            if choice.enabled:
+                layout.button(rect, ("choice", choice.index))
+        actions_top = top + rows * (height + 16) + 14
+
+    y = actions_top
+    for choice in action_choices:
+        rect = pygame.Rect(48, y, min(660, theme.FIELD_W - 20), 58)
         hovered = rect.collidepoint(pygame.mouse.get_pos()) and choice.enabled
-        shadow(surface, rect, radius=14, spread=5, alpha=90 if hovered else 50)
-        panel(surface, rect, theme.PANEL_LIGHT if hovered else theme.PANEL, theme.ACCENT if hovered else theme.PANEL_EDGE, radius=14, width=2 if hovered else 1)
-        text(surface, f"[{choice.index}] {choice.label}", (rect.x + 20, rect.y + 14), theme.FONT_H2, theme.TEXT, bold=True)
-        text(surface, choice.detail[:50], (rect.x + 20, rect.y + 44), theme.FONT_SMALL, theme.MUTED)
+        shadow(surface, rect, radius=14, spread=5, alpha=90 if hovered else 45)
+        panel(
+            surface, rect,
+            theme.PANEL_LIGHT if hovered else theme.PANEL,
+            theme.ACCENT if hovered else theme.PANEL_EDGE,
+            radius=14, width=2 if hovered else 1,
+        )
+        text(surface, f"[{choice.index}] {choice.label}", (rect.x + 20, rect.y + 8), theme.FONT_H2, theme.TEXT, bold=True)
+        text(surface, choice.detail[:56], (rect.x + 20, rect.y + 34), theme.FONT_SMALL, theme.MUTED)
         if choice.enabled:
             layout.button(rect, ("choice", choice.index))
-        y += 88
+        y += 66
 
     _draw_log(surface, view_model, pygame.Rect(*theme.LOG_RECT), "记录", 14)
-    text(surface, "点击选项或用数字键 1-9", (48, theme.HEIGHT - 56), theme.FONT_SMALL, theme.MUTED)
+    text(surface, "点击卡牌或用数字键 1-9", (48, theme.HEIGHT - 56), theme.FONT_SMALL, theme.MUTED)
     return layout
 
 

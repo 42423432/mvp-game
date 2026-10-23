@@ -34,6 +34,7 @@ class ChoiceView:
     label: str
     detail: str
     enabled: bool = True
+    card: dict = None
 
 
 @dataclass

@@ -73,6 +73,7 @@ def choice_views(state: dict) -> list:
             label=choice["label"],
             detail=choice.get("detail", ""),
             enabled=bool(choice.get("enabled", True)),
+            card=choice.get("card"),
         )
         for choice in state.get("choices") or []
     ]

@@ -111,8 +111,24 @@ def _combat_block(run, combat) -> dict:
     }
 
 
-def _choice(index: int, kind: str, label: str, detail: str = "", enabled: bool = True) -> dict:
-    return {"index": index, "kind": kind, "label": label, "detail": detail, "enabled": bool(enabled)}
+def _choice(index: int, kind: str, label: str, detail: str = "", enabled: bool = True, card=None) -> dict:
+    choice = {"index": index, "kind": kind, "label": label, "detail": detail, "enabled": bool(enabled)}
+    if card:
+        choice["card"] = card
+    return choice
+
+
+def _card_payload(card_id: str, upgraded: bool = False) -> dict:
+    definition = cardlib.card_def(card_id)
+    return {
+        "card_id": card_id,
+        "name": cardlib.card_name(card_id),
+        "cost": cardlib.cost_of(card_id, upgraded),
+        "type": cardlib.TYPE_LABELS[definition["type"]],
+        "rarity": definition["rarity"],
+        "desc": cardlib.describe(card_id, upgraded),
+        "upgraded": upgraded,
+    }
 
 
 def _choices(run) -> list:
@@ -136,6 +152,7 @@ def _choices(run) -> list:
                 cardlib.card_name(card_id),
                 f"费用 {cardlib.cost_of(card_id, False)} · {cardlib.TYPE_LABELS[cardlib.card_def(card_id)['type']]} · "
                 + cardlib.describe(card_id, False),
+                card=_card_payload(card_id),
             )
             for index, card_id in enumerate(cards)
         ]
@@ -155,13 +172,21 @@ def _choices(run) -> list:
                 "upgrade_card",
                 cardlib.card_name(card.card_id),
                 cardlib.describe(card.card_id, True),
+                card=_card_payload(card.card_id, upgraded=True),
             )
             for index, card in enumerate(upgradable)
         ]
     if run.screen == "shop":
         items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
         return [
-            _choice(index, item["slot"], item["label"], item["detail"], item["enabled"])
+            _choice(
+                index,
+                item["slot"],
+                item["label"],
+                item["detail"],
+                item["enabled"],
+                card=_card_payload(item["card"]) if item.get("card") else None,
+            )
             for index, item in enumerate(items)
         ]
     if run.screen == "treasure":
