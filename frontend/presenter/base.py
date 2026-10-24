@@ -43,6 +43,7 @@ def hand_cards(combat: dict) -> list:
                 kind={"attack": "攻击", "skill": "技能", "power": "能力"}.get(card.get("type"), card.get("type")),
                 playable=bool(card.get("playable")),
                 targeted=bool(card.get("targeted")),
+                rarity=card.get("rarity", "starter"),
             )
         )
     return cards
@@ -63,6 +64,7 @@ def enemy_views(combat: dict) -> list:
                 intent=intent.get("label", "") if enemy.get("alive", True) else "已倒下",
                 statuses=statuses_text(enemy.get("statuses")),
                 alive=bool(enemy.get("alive", True)),
+                def_id=enemy.get("def_id", ""),
             )
         )
     return views

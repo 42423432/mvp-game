@@ -13,6 +13,7 @@ class HandCard:
     kind: str
     playable: bool
     targeted: bool
+    rarity: str = "starter"
 
 
 @dataclass
@@ -26,6 +27,7 @@ class EnemyView:
     intent: str
     statuses: str
     alive: bool
+    def_id: str = ""
 
 
 @dataclass

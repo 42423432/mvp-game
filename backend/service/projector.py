@@ -79,6 +79,7 @@ def _hand_block(run, combat) -> list:
                 "desc": cardlib.describe(card.card_id, card.upgraded),
                 "playable": combat.phase == "player" and cost <= combat.player.energy,
                 "targeted": targeted,
+                "rarity": cardlib.card_def(card.card_id)["rarity"],
             }
         )
     return hand
@@ -104,6 +105,7 @@ def _combat_block(run, combat) -> dict:
                 "block": enemy.block,
                 "statuses": _status_list(enemy.statuses),
                 "alive": enemy.alive,
+                "def_id": enemy.def_id,
                 "intent": intent,
             }
         )

@@ -5,7 +5,22 @@ import math
 import pygame
 
 from . import theme
-from .draw import bar, chip, glow, intent_icon, panel, shadow, text, text_width, vertical_gradient, wrap
+from .draw import (
+    bar,
+    chip,
+    glow,
+    gradient_rect,
+    icon,
+    intent_icon,
+    panel,
+    shadow,
+    text,
+    text_outlined,
+    top_highlight,
+    text_width,
+    vertical_gradient,
+    wrap,
+)
 
 
 _pointer_source = None
@@ -36,17 +51,43 @@ class Layout:
         self.buttons.append((rect, action))
 
 
+_ground_cache = {}
+
+
+def _ground_layer(size):
+    cached = _ground_cache.get(size)
+    if cached is not None:
+        return cached
+    width, height = size
+    layer = pygame.Surface(size, pygame.SRCALPHA)
+    horizon = int(height * 0.62)
+    for row in range(horizon, height):
+        ratio = (row - horizon) / max(1, height - horizon)
+        pygame.draw.line(layer, (8, 10, 18, int(120 * ratio)), (0, row), (width, row))
+    for index in range(-8, 9):
+        pygame.draw.line(
+            layer, (255, 255, 255, 12),
+            (width // 2 + index * 26, horizon), (width // 2 + index * 190, height), 2,
+        )
+    for step in range(6):
+        y = horizon + int((height - horizon) * (step / 6) ** 1.7)
+        pygame.draw.line(layer, (255, 255, 255, 10), (0, y), (width, y), 1)
+    _ground_cache[size] = layer
+    return layer
+
+
 def background(surface):
     surface.blit(vertical_gradient((theme.WIDTH, theme.HEIGHT), theme.BG_TOP, theme.BG_BOTTOM), (0, 0))
     layer = pygame.Surface((theme.WIDTH, theme.HEIGHT), pygame.SRCALPHA)
-    for radius, colour in ((560, (96, 62, 168, 22)), (380, (44, 96, 158, 18)), (250, (150, 96, 44, 12))):
+    for radius, colour in ((560, (96, 62, 168, 30)), (380, (44, 96, 158, 24)), (250, (150, 96, 44, 16))):
         pygame.draw.circle(layer, colour, (theme.WIDTH // 2, theme.HEIGHT + 80), radius)
-    pygame.draw.circle(layer, (78, 100, 150, 16), (theme.FIELD_W // 2, 300), 330)
+    pygame.draw.circle(layer, (78, 100, 150, 22), (theme.FIELD_W // 2, 300), 330)
     for x in range(0, theme.WIDTH, 56):
         pygame.draw.line(layer, (150, 180, 230, 8), (x, 100), (x, theme.HEIGHT))
     for y in range(100, theme.HEIGHT, 56):
         pygame.draw.line(layer, (150, 180, 230, 8), (0, y), (theme.WIDTH, y))
     surface.blit(layer, (0, 0))
+    surface.blit(_ground_layer((theme.WIDTH, theme.HEIGHT)), (0, 0))
 
 
 def header(surface, view_model):
@@ -136,42 +177,110 @@ def end_turn_button(surface, layout):
     layout.button(rect, ("end_turn", None))
 
 
+
+PORTRAIT_COLOURS = {
+    "slime": (122, 206, 148), "toad": (140, 198, 110), "spider": (158, 118, 214),
+    "thug": (198, 132, 108), "golem": (150, 142, 128), "shaman": (168, 128, 206),
+    "archer": (204, 176, 116), "warden": (216, 156, 96), "hound": (206, 116, 116),
+    "depth_lord": (196, 92, 140), "corrupted_bishop": (140, 120, 220),
+}
+PORTRAIT_SHAPE = {
+    "slime": "round", "toad": "round", "spider": "round", "hound": "round",
+    "thug": "block", "golem": "block", "warden": "block",
+    "shaman": "diamond", "corrupted_bishop": "diamond", "depth_lord": "diamond",
+    "archer": "triangle",
+}
+ELITE_IDS = {"warden", "hound"}
+BOSS_IDS = {"depth_lord", "corrupted_bishop"}
+
+
+def enemy_portrait(surface, center, def_id, radius=26, hurt=False) -> None:
+    """Programmatic enemy art: a shape family per archetype plus two eyes, so foes read at a glance."""
+    x, y = center
+    key = def_id or ""
+    body = PORTRAIT_COLOURS.get(key, (150, 160, 190))
+    if hurt:
+        body = tuple(min(255, channel + 60) for channel in body)
+    dark = tuple(max(0, channel - 70) for channel in body)
+    light = tuple(min(255, channel + 40) for channel in body)
+
+    if key in BOSS_IDS or key in ELITE_IDS:
+        ring = theme.BAD if key in BOSS_IDS else theme.ACCENT
+        for step in range(3, 0, -1):
+            layer = pygame.Surface((radius * 4, radius * 4), pygame.SRCALPHA)
+            pygame.draw.circle(layer, (*ring, 16), (radius * 2, radius * 2), radius + step * 5, width=step + 1)
+            surface.blit(layer, (x - radius * 2, y - radius * 2))
+
+    shape = PORTRAIT_SHAPE.get(key, "round")
+    if shape == "round":
+        pygame.draw.circle(surface, body, (x, y), radius)
+        pygame.draw.circle(surface, light, (x - radius // 3, y - radius // 3), radius // 2)
+        pygame.draw.circle(surface, dark, (x, y + radius // 2), radius // 2)
+    elif shape == "block":
+        pygame.draw.rect(surface, body, pygame.Rect(x - radius, y - radius, radius * 2, radius * 2), border_radius=6)
+        pygame.draw.rect(surface, light, pygame.Rect(x - radius + 3, y - radius + 3, radius * 2 - 6, radius // 2), border_radius=4)
+        pygame.draw.rect(surface, dark, pygame.Rect(x - radius, y + radius // 2, radius * 2, radius // 2), border_radius=4)
+    elif shape == "diamond":
+        pygame.draw.polygon(surface, body, [(x, y - radius), (x + radius, y), (x, y + radius), (x - radius, y)])
+        pygame.draw.polygon(surface, light, [(x, y - radius + 6), (x + radius - 8, y), (x, y - 4)])
+    else:
+        pygame.draw.polygon(surface, body, [(x, y - radius), (x + radius, y + radius), (x - radius, y + radius)])
+        pygame.draw.polygon(surface, light, [(x, y - radius + 6), (x + radius - 10, y + radius - 4), (x, y + 2)])
+
+    eye_y = y - radius // 4
+    for offset in (-radius // 3, radius // 3):
+        pygame.draw.circle(surface, (250, 250, 255), (x + offset, eye_y), max(3, radius // 5))
+        pygame.draw.circle(surface, (20, 20, 26), (x + offset, eye_y), max(1, radius // 10))
+    if key in BOSS_IDS:
+        for offset in (-radius, radius):
+            pygame.draw.line(surface, dark, (x + offset, y - radius // 2), (x + offset * 2, y - radius), 3)
+
+
 def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=False):
     if shake:
         rect = rect.move(int(math.sin(pygame.time.get_ticks() / 24) * 7 * shake), 0)
     if drop:
         glow(surface, rect, theme.GOOD, radius=16, strength=4)
+
     hovered = rect.collidepoint(pointer())
     shadow(surface, rect, radius=16, spread=6, alpha=80 if hovered or selected else 60)
-    panel(surface, rect, theme.PANEL_LIGHT, theme.ACCENT if selected else theme.PANEL_EDGE, radius=16, width=2 if selected else 1)
+    gradient_rect(surface, rect, theme.PANEL_LIGHT, (22, 26, 38), radius=16)
+    top_highlight(surface, rect, radius=16, alpha=26, height=22)
     if flash:
         layer = pygame.Surface(rect.size, pygame.SRCALPHA)
         layer.fill((255, 96, 96, 70))
         surface.blit(layer, rect.topleft)
+    rim = theme.ACCENT if selected else theme.PANEL_EDGE
+    pygame.draw.rect(surface, rim, rect, width=2 if selected else 1, border_radius=16)
     if hovered and not selected:
         glow(surface, rect, theme.ACCENT, radius=16, strength=2)
 
-    text(surface, f"{enemy.index}. {enemy.name}", (rect.x + 14, rect.y + 12), theme.FONT_H2, theme.TEXT, bold=True)
-    text(surface, f"{enemy.hp}/{enemy.max_hp}", (rect.right - 14, rect.y + 14), theme.FONT_SMALL, theme.MUTED, anchor="topright")
-    hp_rect = pygame.Rect(rect.x + 14, rect.y + 42, rect.width - 28, 12)
+    wide = rect.width >= 230
+    text_area = max(96, rect.width - (104 if wide else 84))
+    text_outlined(surface, f"{enemy.index}. {enemy.name}", (rect.x + 14, rect.y + 8), theme.FONT_H2, theme.TEXT)
+    hp_rect = pygame.Rect(rect.x + 14, rect.y + 42, text_area, 15)
     bar(surface, hp_rect, enemy.hp / max(1, enemy.max_hp), theme.HP)
     if flash:
         highlight = pygame.Surface(hp_rect.size, pygame.SRCALPHA)
         highlight.fill((255, 240, 240, 110))
         surface.blit(highlight, hp_rect.topleft)
+    text_outlined(surface, f"{enemy.hp}/{enemy.max_hp}", hp_rect.center, 11, (255, 255, 255), anchor="center")
 
-    intent_rect = pygame.Rect(rect.x + 14, rect.y + 62, rect.width - 28, 32)
+    intent_rect = pygame.Rect(rect.x + 14, rect.y + 62, text_area, 28)
     panel(surface, intent_rect, (52, 38, 22), (132, 92, 44), radius=10)
-    kind = intent_icon(surface, (intent_rect.x + 20, intent_rect.centery), enemy.intent)
+    kind = intent_icon(surface, (intent_rect.x + 18, intent_rect.centery), enemy.intent)
     tint = {"attack": theme.BAD, "attack_multi": theme.BAD, "block": theme.BLOCK, "debuff": (216, 140, 232)}.get(kind, theme.ACCENT)
-    text(surface, enemy.intent, (intent_rect.x + 38, intent_rect.y + 8), theme.FONT_SMALL, tint, bold=True)
+    text(surface, enemy.intent, (intent_rect.x + 34, intent_rect.y + 7), theme.FONT_SMALL, tint, bold=True)
 
     cursor_x = rect.x + 14
-    chip_y = rect.y + 104
+    chip_y = rect.y + 96
     if enemy.block:
-        cursor_x += chip(surface, (cursor_x, chip_y), f"格挡 {enemy.block}", theme.BLOCK, (30, 48, 78)) + 8
-    if enemy.statuses:
+        cursor_x += chip(surface, (cursor_x, chip_y), f"格挡 {enemy.block}", theme.BLOCK, (30, 48, 78)) + 6
+    if enemy.statuses and cursor_x < rect.x + 14 + text_area - 60:
         chip(surface, (cursor_x, chip_y), enemy.statuses, theme.TEXT, (64, 46, 84))
+
+    radius = 27 if wide else 20
+    enemy_portrait(surface, (rect.right - (radius + 18), rect.y + (60 if wide else 56)), enemy.def_id, radius=radius, hurt=flash)
     layout.enemies.append((rect, enemy.eid))
 
 
@@ -217,32 +326,80 @@ def _card_body(size, kind):
 _painted_cache = {}
 
 
+RARITY_EDGE = {
+    "starter": (150, 160, 180),
+    "common": (150, 160, 180),
+    "uncommon": (96, 165, 250),
+    "rare": (245, 181, 61),
+}
+KIND_ICON = {"攻击": "sword", "技能": "shield", "能力": "star"}
+KIND_WORD = {"攻击": "攻击", "技能": "技能", "能力": "能力"}
+
+
 def _paint_card(hand_card, size, hovered) -> pygame.Surface:
-    """Draw one card onto its own surface so it can be lifted, scaled and cached."""
-    key = (hand_card.uid, hand_card.cost, hand_card.name, hand_card.kind, hand_card.desc, hand_card.playable, size, hovered)
+    """Draw one card onto its own surface: rarity rim, cost gem, type glyph, gloss, description."""
+    key = (
+        hand_card.uid, hand_card.cost, hand_card.name, hand_card.kind, hand_card.desc,
+        hand_card.playable, getattr(hand_card, "rarity", "common"), size, hovered,
+    )
     cached = _painted_cache.get(key)
     if cached is not None:
         return cached
 
     surface = pygame.Surface(size, pygame.SRCALPHA)
     rect = surface.get_rect()
-    surface.blit(_card_body(size, hand_card.kind), (0, 0))
-    edge = theme.ACCENT if hovered else theme.KIND_EDGE.get(hand_card.kind, theme.PANEL_EDGE)
-    pygame.draw.rect(surface, edge, rect, width=2 if hovered else 1, border_radius=14)
+    kind = hand_card.kind
+    rarity = getattr(hand_card, "rarity", "common")
+    top = theme.KIND_TOP.get(kind, theme.PANEL)
+    bottom = theme.KIND_BOTTOM.get(kind, (20, 24, 36))
+    edge = RARITY_EDGE.get(rarity, theme.PANEL_EDGE)
 
-    text(surface, str(hand_card.cost), (14, 6), 30, theme.ACCENT, bold=True)
-    text(surface, hand_card.name, (46, 12), theme.FONT_H2, theme.TEXT if hand_card.playable else theme.MUTED, bold=True)
-    text(surface, hand_card.kind, (14, 40), theme.FONT_SMALL, (222, 228, 240))
-    pygame.draw.line(surface, theme.PANEL_EDGE, (12, 62), (rect.width - 12, 62))
+    gradient_rect(surface, rect, top, bottom, radius=14)
+    top_highlight(surface, rect, radius=14, alpha=42, height=30)
 
-    line_y = 74
-    for line in wrap(hand_card.desc, theme.FONT_SMALL, rect.width - 26)[:6]:
-        text(surface, line, (12, line_y), theme.FONT_SMALL, (238, 242, 250))
+    # name strip
+    strip = pygame.Surface((rect.width, 34), pygame.SRCALPHA)
+    strip.fill((0, 0, 0, 46))
+    surface.blit(strip, (0, 6))
+
+    # cost gem
+    gem_center = (20, 22)
+    pygame.draw.circle(surface, (18, 22, 34), gem_center, 15)
+    pygame.draw.circle(surface, theme.ACCENT, gem_center, 15, 2)
+    pygame.draw.circle(surface, (255, 255, 255, 30), (gem_center[0] - 4, gem_center[1] - 5), 5)
+    text_outlined(surface, str(hand_card.cost), gem_center, 22, theme.ACCENT, anchor="center")
+
+    # name
+    text_outlined(surface, hand_card.name, (40, 12), theme.FONT_H2, theme.TEXT, bold=True)
+    # type glyph top-right
+    icon(surface, (rect.width - 20, 22), KIND_ICON.get(kind, "orb"), edge, size=9)
+
+    # divider
+    for x in range(12, rect.width - 12):
+        alpha = int(120 * (1 - abs(x - rect.width / 2) / (rect.width / 2)))
+        pygame.draw.line(surface, (*edge, max(10, alpha)), (x, 46), (x, 47))
+
+    # description block
+    body = pygame.Rect(10, 54, rect.width - 20, rect.height - 96)
+    body_layer = pygame.Surface(body.size, pygame.SRCALPHA)
+    body_layer.fill((8, 10, 16, 68))
+    surface.blit(body_layer, body.topleft)
+    line_y = body.y + 8
+    for line in wrap(hand_card.desc, theme.FONT_SMALL, body.width - 8)[:7]:
+        text(surface, line, (body.x + 4, line_y), theme.FONT_SMALL, (240, 244, 252))
         line_y += 17
 
+    # footer: kind label + index
     if not hand_card.playable:
-        text(surface, "能量不足", (rect.centerx, rect.bottom - 42), theme.FONT_SMALL, theme.BAD, anchor="center")
-    text(surface, f"[{hand_card.index}]", (rect.centerx, rect.bottom - 20), theme.FONT_SMALL, (206, 214, 230), anchor="center")
+        text_outlined(surface, "能量不足", (rect.centerx, rect.height - 44), theme.FONT_SMALL, theme.BAD, anchor="center")
+    text(surface, KIND_WORD.get(kind, kind), (12, rect.height - 26), theme.FONT_SMALL, (206, 214, 230))
+    text_outlined(surface, f"[{hand_card.index}]", (rect.width - 12, rect.height - 26), theme.FONT_SMALL, (222, 228, 240), anchor="topright")
+
+    # rarity rim
+    pygame.draw.rect(surface, edge, rect, width=2 if rarity != "common" else 1, border_radius=14)
+    if rarity == "rare":
+        pygame.draw.rect(surface, (255, 220, 130), rect.inflate(-4, -4), width=1, border_radius=12)
+    pygame.draw.rect(surface, (255, 255, 255, 28), rect.inflate(-2, -2), width=1, border_radius=13)
 
     if len(_painted_cache) > 80:
         _painted_cache.clear()
