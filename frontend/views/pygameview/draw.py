@@ -188,6 +188,20 @@ def icon(surface, center, kind, colour=None, size=12, filled=True) -> None:
         pygame.draw.circle(surface, colour, (x, y), s, 2)
 
 
+def intent_kind(label) -> str:
+    """Classify an enemy intent label without drawing anything."""
+    text = str(label or "")
+    if text.startswith("攻击"):
+        return "attack_multi" if "×" in text else "attack"
+    if text.startswith("防御"):
+        return "block"
+    if text.startswith("削弱"):
+        return "debuff"
+    if text.startswith("强化"):
+        return "buff"
+    return "unknown"
+
+
 def intent_icon(surface, center, label, colour=None) -> str:
     colour = colour or theme.ACCENT
     x, y = center

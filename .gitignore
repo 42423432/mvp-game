@@ -4,3 +4,6 @@ var/
 .pylibs/
 .codex-inspect/
 .venv/
+assets/node_modules/
+assets/.npm-cache/
+.npm-cache/

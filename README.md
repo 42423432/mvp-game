@@ -102,6 +102,30 @@ transport ──────────────┘        backend  →  sha
 
 ![商店](docs/images/pygame-shop.png)
 
+
+## 美术资源（SVG 管线）
+
+界面不是"代码画方块"，而是**矢量美术 + 栅格化**：
+
+| 层 | 位置 | 说明 |
+|---|---|---|
+| 源文件 | `assets/svg/*.svg` | 卡面底图（3 类渐变）、稀有度边框（3 档＋金框四角）、费用宝石、12 个图标、11 个敌人形象、面板。手写 SVG：渐变、径向高光、投影、描边、纹理 |
+| 生成器 | `python tools/build_svg_assets.py` | 参数化模板批量产出 SVG（配色/尺寸集中一处，改一处即重生全部美术） |
+| 栅格化 | `node assets/render.mjs 2` | 用 `@resvg/resvg-js` 按 2 倍分辨率渲染成 PNG（抗锯齿、透明通道） |
+| 运行时 | `frontend/views/pygameview/assets.py` | 首次使用时加载并缓存缩放后的 PNG；**缺图自动回退**到矢量绘制，没跑资源管线也能玩 |
+
+卡片文字（名称、描述、费用、序号）不进图片，由 pygame 实时绘制，换语言/换字号不用重出美术。
+
+### 首次拿到代码后
+
+```powershell
+python tools/build_svg_assets.py     # 改美术时才跑（生成 assets/svg）
+cd assets && npm install             # 只装一次（resvg-js）
+node render.mjs 2                    # SVG -> assets/generated/*.png
+```
+
+`assets/generated/` 里已带渲染好的 PNG，克隆下来直接能跑；`node_modules` 与 npm 缓存已 gitignore。
+
 ## 文档
 
 - `docs/ARCHITECTURE.md` —— MVP 分层契约、依赖规则、扩展点（加一张卡/一个屏幕要改哪几处）

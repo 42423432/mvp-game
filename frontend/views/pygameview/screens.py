@@ -4,7 +4,7 @@ import math
 
 import pygame
 
-from . import theme
+from . import assets, theme
 from .draw import (
     bar,
     chip,
@@ -12,6 +12,7 @@ from .draw import (
     gradient_rect,
     icon,
     intent_icon,
+    intent_kind,
     panel,
     shadow,
     text,
@@ -103,9 +104,15 @@ def header(surface, view_model):
 
     hp_rect = pygame.Rect(rect.right - 470, rect.y + 22, 230, 16)
     bar(surface, hp_rect, view_model.hp / max(1, view_model.max_hp), theme.HP)
-    text(surface, f"生命 {view_model.hp}/{view_model.max_hp}", (hp_rect.x, hp_rect.y + 22), theme.FONT_SMALL, theme.MUTED)
+    heart = assets.icon("heart", (16, 16))
+    if heart is not None:
+        surface.blit(heart, (hp_rect.x, hp_rect.y + 21))
+    text(surface, f"生命 {view_model.hp}/{view_model.max_hp}", (hp_rect.x + (20 if heart else 0), hp_rect.y + 22), theme.FONT_SMALL, theme.MUTED)
 
-    text(surface, f"金币 {view_model.gold}", (rect.right - 190, rect.y + 18), theme.FONT_H2, theme.GOLD, bold=True)
+    coin = assets.icon("coin", (20, 20))
+    if coin is not None:
+        surface.blit(coin, (rect.right - 196, rect.y + 20))
+    text(surface, f"{view_model.gold}", (rect.right - 170, rect.y + 18), theme.FONT_H2, theme.GOLD, bold=True)
     if view_model.relics:
         names = "、".join(name for name, _ in view_model.relics)
         text(surface, names[:16], (rect.right - 190, rect.y + 48), theme.FONT_SMALL, theme.MUTED)
@@ -268,7 +275,12 @@ def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=Fa
 
     intent_rect = pygame.Rect(rect.x + 14, rect.y + 62, text_area, 28)
     panel(surface, intent_rect, (52, 38, 22), (132, 92, 44), radius=10)
-    kind = intent_icon(surface, (intent_rect.x + 18, intent_rect.centery), enemy.intent)
+    kind = intent_kind(enemy.intent)
+    intent_art = assets.icon(kind, (22, 22))
+    if intent_art is not None:
+        surface.blit(intent_art, (intent_rect.x + 8, intent_rect.centery - 11))
+    else:
+        intent_icon(surface, (intent_rect.x + 18, intent_rect.centery), enemy.intent)
     tint = {"attack": theme.BAD, "attack_multi": theme.BAD, "block": theme.BLOCK, "debuff": (216, 140, 232)}.get(kind, theme.ACCENT)
     text(surface, enemy.intent, (intent_rect.x + 34, intent_rect.y + 7), theme.FONT_SMALL, tint, bold=True)
 
@@ -280,7 +292,19 @@ def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=Fa
         chip(surface, (cursor_x, chip_y), enemy.statuses, theme.TEXT, (64, 46, 84))
 
     radius = 27 if wide else 20
-    enemy_portrait(surface, (rect.right - (radius + 18), rect.y + (60 if wide else 56)), enemy.def_id, radius=radius, hurt=flash)
+    portrait_size = (radius * 2 + 8, radius * 2 + 8)
+    art = assets.enemy(enemy.def_id, portrait_size)
+    art_center = (rect.right - (radius + 16), rect.y + (62 if wide else 56))
+    if art is not None:
+        blit_pos = (art_center[0] - portrait_size[0] // 2, art_center[1] - portrait_size[1] // 2)
+        if flash:
+            tinted = art.copy()
+            tinted.fill((90, 30, 30, 0), special_flags=pygame.BLEND_RGBA_ADD)
+            surface.blit(tinted, blit_pos)
+        else:
+            surface.blit(art, blit_pos)
+    else:
+        enemy_portrait(surface, art_center, enemy.def_id, radius=radius, hurt=flash)
     layout.enemies.append((rect, enemy.eid))
 
 
@@ -337,10 +361,11 @@ KIND_WORD = {"攻击": "攻击", "技能": "技能", "能力": "能力"}
 
 
 def _paint_card(hand_card, size, hovered) -> pygame.Surface:
-    """Draw one card onto its own surface: rarity rim, cost gem, type glyph, gloss, description."""
+    """SVG-derived body + rarity frame + rasterised cost gem and type glyph, text drawn live."""
+    rarity = getattr(hand_card, "rarity", "common")
     key = (
         hand_card.uid, hand_card.cost, hand_card.name, hand_card.kind, hand_card.desc,
-        hand_card.playable, getattr(hand_card, "rarity", "common"), size, hovered,
+        hand_card.playable, rarity, size, hovered,
     )
     cached = _painted_cache.get(key)
     if cached is not None:
@@ -349,57 +374,46 @@ def _paint_card(hand_card, size, hovered) -> pygame.Surface:
     surface = pygame.Surface(size, pygame.SRCALPHA)
     rect = surface.get_rect()
     kind = hand_card.kind
-    rarity = getattr(hand_card, "rarity", "common")
-    top = theme.KIND_TOP.get(kind, theme.PANEL)
-    bottom = theme.KIND_BOTTOM.get(kind, (20, 24, 36))
-    edge = RARITY_EDGE.get(rarity, theme.PANEL_EDGE)
 
-    gradient_rect(surface, rect, top, bottom, radius=14)
-    top_highlight(surface, rect, radius=14, alpha=42, height=30)
+    body = assets.card_body(kind, size)
+    if body is not None:
+        surface.blit(body, (0, 0))
+    else:
+        gradient_rect(surface, rect, theme.KIND_TOP.get(kind, theme.PANEL), theme.KIND_BOTTOM.get(kind, (20, 24, 36)), radius=14)
 
-    # name strip
-    strip = pygame.Surface((rect.width, 34), pygame.SRCALPHA)
-    strip.fill((0, 0, 0, 46))
-    surface.blit(strip, (0, 6))
+    frame = assets.card_frame(rarity, size)
+    if frame is not None:
+        surface.blit(frame, (0, 0))
+    else:
+        pygame.draw.rect(surface, RARITY_EDGE.get(rarity, theme.PANEL_EDGE), rect, width=2, border_radius=14)
 
     # cost gem
-    gem_center = (20, 22)
-    pygame.draw.circle(surface, (18, 22, 34), gem_center, 15)
-    pygame.draw.circle(surface, theme.ACCENT, gem_center, 15, 2)
-    pygame.draw.circle(surface, (255, 255, 255, 30), (gem_center[0] - 4, gem_center[1] - 5), 5)
-    text_outlined(surface, str(hand_card.cost), gem_center, 22, theme.ACCENT, anchor="center")
+    gem = assets.icon("cost_gem", (34, 34))
+    if gem is not None:
+        surface.blit(gem, (6, 4))
+    else:
+        pygame.draw.circle(surface, theme.ACCENT, (22, 21), 15, 2)
+    text_outlined(surface, str(hand_card.cost), (22, 22), 20, (255, 246, 214), anchor="center")
 
-    # name
-    text_outlined(surface, hand_card.name, (40, 12), theme.FONT_H2, theme.TEXT, bold=True)
-    # type glyph top-right
-    icon(surface, (rect.width - 20, 22), KIND_ICON.get(kind, "orb"), edge, size=9)
+    # name + type glyph
+    text_outlined(surface, hand_card.name, (44, 10), theme.FONT_H2, theme.TEXT, bold=True)
+    glyph_name = {"攻击": "sword", "技能": "shield", "能力": "star"}.get(kind, "star")
+    glyph = assets.icon(glyph_name, (26, 26))
+    if glyph is not None:
+        surface.blit(glyph, (rect.width - 34, 8))
+    else:
+        icon(surface, (rect.width - 21, 21), glyph_name, RARITY_EDGE.get(rarity, theme.TEXT), size=8)
 
-    # divider
-    for x in range(12, rect.width - 12):
-        alpha = int(120 * (1 - abs(x - rect.width / 2) / (rect.width / 2)))
-        pygame.draw.line(surface, (*edge, max(10, alpha)), (x, 46), (x, 47))
-
-    # description block
-    body = pygame.Rect(10, 54, rect.width - 20, rect.height - 96)
-    body_layer = pygame.Surface(body.size, pygame.SRCALPHA)
-    body_layer.fill((8, 10, 16, 68))
-    surface.blit(body_layer, body.topleft)
-    line_y = body.y + 8
-    for line in wrap(hand_card.desc, theme.FONT_SMALL, body.width - 8)[:7]:
-        text(surface, line, (body.x + 4, line_y), theme.FONT_SMALL, (240, 244, 252))
+    # description over the art's own plate (asset already provides the dark panel at y=76..226)
+    line_y = 84
+    for line in wrap(hand_card.desc, theme.FONT_SMALL, rect.width - 34)[:7]:
+        text(surface, line, (17, line_y), theme.FONT_SMALL, (240, 244, 252))
         line_y += 17
 
-    # footer: kind label + index
     if not hand_card.playable:
         text_outlined(surface, "能量不足", (rect.centerx, rect.height - 44), theme.FONT_SMALL, theme.BAD, anchor="center")
-    text(surface, KIND_WORD.get(kind, kind), (12, rect.height - 26), theme.FONT_SMALL, (206, 214, 230))
-    text_outlined(surface, f"[{hand_card.index}]", (rect.width - 12, rect.height - 26), theme.FONT_SMALL, (222, 228, 240), anchor="topright")
-
-    # rarity rim
-    pygame.draw.rect(surface, edge, rect, width=2 if rarity != "common" else 1, border_radius=14)
-    if rarity == "rare":
-        pygame.draw.rect(surface, (255, 220, 130), rect.inflate(-4, -4), width=1, border_radius=12)
-    pygame.draw.rect(surface, (255, 255, 255, 28), rect.inflate(-2, -2), width=1, border_radius=13)
+    text(surface, {"攻击": "攻击", "技能": "技能", "能力": "能力"}.get(kind, kind), (14, rect.height - 27), theme.FONT_SMALL, (214, 222, 238))
+    text_outlined(surface, f"[{hand_card.index}]", (rect.width - 14, rect.height - 27), theme.FONT_SMALL, (232, 238, 250), anchor="topright")
 
     if len(_painted_cache) > 80:
         _painted_cache.clear()

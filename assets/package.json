@@ -1,0 +1,10 @@
+{
+  "name": "mvp-game-assets",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SVG art pipeline: source svg -> rasterised png for the pygame view",
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

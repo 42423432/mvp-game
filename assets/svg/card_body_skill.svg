@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="280" viewBox="0 0 200 280">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6fb5"/>
+      <stop offset="0.45" stop-color="#1b3f6d"/>
+      <stop offset="1" stop-color="#0c1c33"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.10"/>
+    </linearGradient>
+    <pattern id="grain" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.7" fill="#ffffff" fill-opacity="0.05"/>
+      <circle cx="4" cy="4" r="0.6" fill="#000000" fill-opacity="0.06"/>
+    </pattern>
+  </defs>
+  <rect x="1.5" y="1.5" width="197" height="277" rx="15" fill="url(#body)"/>
+  <rect x="1.5" y="1.5" width="197" height="277" rx="15" fill="url(#grain)"/>
+  <rect x="4" y="4" width="192" height="62" rx="12" fill="url(#shade)"/>
+  <rect x="4" y="4" width="192" height="70" rx="12" fill="url(#gloss)"/>
+  <rect x="8" y="76" width="184" height="150" rx="9" fill="#080b12" fill-opacity="0.46"/>
+  <rect x="8" y="76" width="184" height="150" rx="9" fill="none" stroke="#ffffff" stroke-opacity="0.07"/>
+  <path d="M12 233 H188" stroke="#7fb6f0" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="6" y="258" width="188" height="14" rx="7" fill="#4a90d9" fill-opacity="0.55"/>
+  <rect x="1.5" y="1.5" width="197" height="277" rx="15" fill="none" stroke="#000000" stroke-opacity="0.45" stroke-width="3"/>
+</svg>

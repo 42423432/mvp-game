@@ -5,7 +5,7 @@ import random
 
 from frontend.input import intents as intentlib
 
-from . import animate, screens, sfx, theme
+from . import animate, assets, screens, sfx, theme
 from .draw import text
 
 
@@ -344,4 +344,5 @@ class PygameApp:
             self.fps = int(self.clock.get_fps())
             self.render_once(dt)
         theme.reset_caches()
+        assets.reset()
         pygame.quit()
