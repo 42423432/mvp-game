@@ -193,7 +193,7 @@ def enemy_svg(def_id: str) -> str:
     if def_id == "archer":
         extra += f'<path d="M30 74 C22 64 22 52 30 42" fill="none" stroke="{dark}" stroke-width="4"/><path d="M30 42 L34 74" stroke="#e8e2cf" stroke-width="2"/>'
 
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 128 128">
   <defs>
     <linearGradient id="b" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="{body}"/>
@@ -228,6 +228,59 @@ def panel_svg(name: str, width: int, height: int, radius: int, tint: str) -> str
 '''
 
 
+GLOW_COLOURS = {
+    "uncommon": "#5aa9f0",
+    "rare": "#f0b429",
+    "power": "#9a6ee0",
+}
+
+
+def card_glow(name: str) -> str:
+    colour = GLOW_COLOURS[name]
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{CARD_W}" height="{CARD_H}" viewBox="0 0 {CARD_W} {CARD_H}">
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <rect x="5" y="5" width="{CARD_W - 10}" height="{CARD_H - 10}" rx="14" fill="none"
+        stroke="{colour}" stroke-width="7" stroke-opacity="0.55" filter="url(#soft)"/>
+  <rect x="4" y="4" width="{CARD_W - 8}" height="{CARD_H - 8}" rx="15" fill="none"
+        stroke="{colour}" stroke-width="2.5" stroke-opacity="0.85"/>
+</svg>
+'''
+
+
+def panel_frame() -> str:
+    return '''<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="p" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232b3d"/>
+      <stop offset="1" stop-color="#161b27"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="94" height="94" rx="12" fill="url(#p)" stroke="#3f4a63" stroke-width="2"/>
+  <rect x="3" y="3" width="90" height="22" rx="10" fill="#ffffff" fill-opacity="0.055"/>
+  <rect x="6" y="88" width="84" height="3" rx="1.5" fill="#000000" fill-opacity="0.35"/>
+</svg>
+'''
+
+
+def button_svg(state: str) -> str:
+    styles = {
+        "normal": ("#2a3346", "#6b7a99", "0.06"),
+        "hover": ("#4a3c18", "#f0b429", "0.12"),
+        "disabled": ("#1b2130", "#333c4f", "0.02"),
+    }
+    fill, stroke, opacity = styles[state]
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <rect x="2" y="2" width="92" height="92" rx="18" fill="{fill}" stroke="{stroke}" stroke-width="2.5"/>
+  <rect x="5" y="5" width="86" height="30" rx="15" fill="#ffffff" fill-opacity="{opacity}"/>
+  <rect x="8" y="86" width="80" height="3" rx="1.5" fill="#000000" fill-opacity="0.32"/>
+</svg>
+'''
+
+
 def main() -> int:
     SVG_DIR.mkdir(parents=True, exist_ok=True)
     written = []
@@ -256,6 +309,16 @@ def main() -> int:
 
     (SVG_DIR / "panel_log.svg").write_text(panel_svg("panel_log", 304, 380, 16, "#1b2030"), encoding="utf-8")
     written.append("panel_log.svg")
+
+    for name in GLOW_COLOURS:
+        (SVG_DIR / f"card_glow_{name}.svg").write_text(card_glow(name), encoding="utf-8")
+        written.append(f"card_glow_{name}.svg")
+
+    (SVG_DIR / "panel_frame.svg").write_text(panel_frame(), encoding="utf-8")
+    written.append("panel_frame.svg")
+    for state in ("normal", "hover", "disabled"):
+        (SVG_DIR / f"btn_{state}.svg").write_text(button_svg(state), encoding="utf-8")
+        written.append(f"btn_{state}.svg")
 
     probe = SVG_DIR / "probe.svg"
     if probe.exists():

@@ -77,6 +77,55 @@ def text_outlined(surface, value, xy, size=theme.FONT_BODY, color=theme.TEXT, ou
     return rect
 
 
+_nine_cache = {}
+
+
+def nine_patch(size, asset, corner_ratio=0.13):
+    """Scale one panel/button sprite to any size by stretching only its middle slices."""
+    if asset is None:
+        return None
+    key = (size, id(asset), corner_ratio)
+    cached = _nine_cache.get(key)
+    if cached is not None:
+        return cached
+
+    width, height = size
+    sw, sh = asset.get_size()
+    c = max(4, min(int(min(sw, sh) * corner_ratio), sw // 2, sh // 2, width // 2, height // 2))
+    out = pygame.Surface(size, pygame.SRCALPHA)
+
+    src_x = ((0, c), (c, sw - 2 * c), (sw - c, c))
+    src_y = ((0, c), (c, sh - 2 * c), (sh - c, c))
+    dst_x = ((0, c), (c, width - 2 * c), (width - c, c))
+    dst_y = ((0, c), (c, height - 2 * c), (height - c, c))
+
+    for row, (sy, sh_src) in enumerate(src_y):
+        dy, dh = dst_y[row]
+        if sh_src <= 0 or dh <= 0:
+            continue
+        for col, (sx, sw_src) in enumerate(src_x):
+            dx, dw = dst_x[col]
+            if sw_src <= 0 or dw <= 0:
+                continue
+            piece = asset.subsurface(pygame.Rect(sx, sy, sw_src, sh_src))
+            if piece.get_size() != (dw, dh):
+                piece = pygame.transform.smoothscale(piece, (dw, dh))
+            out.blit(piece, (dx, dy))
+
+    if len(_nine_cache) > 40:
+        _nine_cache.clear()
+    _nine_cache[key] = out
+    return out
+
+
+def draw_nine(surface, rect, asset, corner_ratio=0.13):
+    panel_surface = nine_patch(rect.size, asset, corner_ratio)
+    if panel_surface is not None:
+        surface.blit(panel_surface, rect.topleft)
+        return True
+    return False
+
+
 def panel(surface, rect, fill=theme.PANEL, edge=theme.PANEL_EDGE, radius=14, width=1, alpha=None):
     if alpha is not None:
         layer = pygame.Surface(rect.size, pygame.SRCALPHA)

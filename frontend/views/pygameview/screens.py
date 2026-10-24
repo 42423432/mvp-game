@@ -8,6 +8,7 @@ from . import assets, theme
 from .draw import (
     bar,
     chip,
+    draw_nine,
     glow,
     gradient_rect,
     icon,
@@ -95,6 +96,7 @@ def header(surface, view_model):
     rect = pygame.Rect(24, 16, theme.WIDTH - 48, 82)
     shadow(surface, rect, radius=16, spread=6, alpha=70)
     panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=16)
+    top_highlight(surface, rect, radius=16, alpha=22, height=26)
     text(surface, view_model.title, (rect.x + 22, rect.y + 12), theme.FONT_TITLE, theme.TEXT, bold=True)
     subtitle = view_model.subtitle
     extras = [value for value in (view_model.statuses, f"牌组 {view_model.deck_size}") if value]
@@ -139,7 +141,8 @@ def piles_panel(surface, view_model):
     if not piles:
         return
     rect = pygame.Rect(48, 252, 168, 108)
-    panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
+    if not draw_nine(surface, rect, assets.load("panel_frame"), 0.07):
+        panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
     text(surface, "牌堆", (rect.x + 14, rect.y + 10), theme.FONT_SMALL, theme.MUTED)
     rows = (("抽牌堆", piles.get("draw", 0), theme.ENERGY),
             ("弃牌堆", piles.get("discard", 0), theme.MUTED),
@@ -160,12 +163,15 @@ def potion_slots(surface, view_model, layout):
         potion = potions[slot] if slot < len(potions) else None
         usable = bool(potion) and potion.get("usable", True)
         hovered = usable and rect.collidepoint(pointer())
-        panel(
-            surface, rect,
-            (44, 34, 58) if potion else theme.PANEL,
-            theme.ACCENT if hovered else theme.PANEL_EDGE,
-            radius=12, width=2 if hovered else 1,
-        )
+        if not draw_nine(surface, rect, assets.load("panel_frame"), 0.07):
+            panel(
+                surface, rect,
+                (44, 34, 58) if potion else theme.PANEL,
+                theme.ACCENT if hovered else theme.PANEL_EDGE,
+                radius=12, width=2 if hovered else 1,
+            )
+        if hovered:
+            pygame.draw.rect(surface, theme.ACCENT, rect, width=2, border_radius=12)
         if potion:
             text(surface, f"p{slot + 1} {potion.get('name', '')}", (rect.x + 12, rect.y + 8), theme.FONT_SMALL, theme.TEXT, bold=True)
             text(surface, (potion.get("desc") or "")[:12], (rect.x + 12, rect.y + 28), theme.FONT_SMALL, theme.MUTED)
@@ -178,8 +184,11 @@ def potion_slots(surface, view_model, layout):
 def end_turn_button(surface, layout):
     rect = pygame.Rect(theme.WIDTH - 214, theme.HEIGHT - 92, 190, 54)
     hovered = rect.collidepoint(pointer())
-    glow(surface, rect, theme.ACCENT if hovered else (110, 130, 190), radius=14, strength=3 if hovered else 2)
-    panel(surface, rect, (62, 50, 24) if hovered else (34, 40, 58), theme.ACCENT if hovered else theme.PANEL_EDGE, radius=14)
+    button_art = assets.load("btn_hover" if hovered else "btn_normal")
+    if not draw_nine(surface, rect, button_art, 0.07):
+        panel(surface, rect, (62, 50, 24) if hovered else (34, 40, 58), theme.ACCENT if hovered else theme.PANEL_EDGE, radius=14)
+    if hovered:
+        glow(surface, rect, theme.ACCENT, radius=14, strength=3)
     text(surface, "结束回合  [E]", rect.center, theme.FONT_H2, theme.ACCENT if hovered else theme.TEXT, bold=True, anchor="center")
     layout.button(rect, ("end_turn", None))
 
@@ -292,9 +301,11 @@ def enemy_card(surface, enemy, rect, selected, flash, layout, shake=0.0, drop=Fa
         chip(surface, (cursor_x, chip_y), enemy.statuses, theme.TEXT, (64, 46, 84))
 
     radius = 27 if wide else 20
-    portrait_size = (radius * 2 + 8, radius * 2 + 8)
+    base_size = 104 if wide else 84
+    breath = base_size + (0, 2, 4, 2)[(pygame.time.get_ticks() // 240) % 4]
+    portrait_size = (breath, breath)
     art = assets.enemy(enemy.def_id, portrait_size)
-    art_center = (rect.right - (radius + 16), rect.y + (62 if wide else 56))
+    art_center = (rect.centerx + (24 if wide else 6), rect.bottom - (radius + 18))
     if art is not None:
         blit_pos = (art_center[0] - portrait_size[0] // 2, art_center[1] - portrait_size[1] // 2)
         if flash:
@@ -421,7 +432,28 @@ def _paint_card(hand_card, size, hovered) -> pygame.Surface:
     return surface
 
 
+_glow_cache = {}
+
+
+def _glow_variant(name, size, level):
+    """4 pre-tinted copies instead of per-frame set_alpha on a shared surface."""
+    key = (name, size, level)
+    cached = _glow_cache.get(key)
+    if cached is not None:
+        return cached
+    base = assets.scaled(name, size)
+    if base is None:
+        return None
+    variant = base.copy()
+    variant.set_alpha(80 + level * 30)
+    if len(_glow_cache) > 120:
+        _glow_cache.clear()
+    _glow_cache[key] = variant
+    return variant
+
+
 def card(surface, hand_card, rect, hovered, dragging, layout, lift=0.0):
+
     if dragging:
         draw_rect = pygame.Rect(
             pointer()[0] - rect.width // 2,
@@ -442,6 +474,15 @@ def card(surface, hand_card, rect, hovered, dragging, layout, lift=0.0):
     surface.blit(painted, draw_rect.topleft)
     if hovered or dragging:
         glow(surface, draw_rect, theme.ACCENT, radius=14, strength=3)
+    rarity = getattr(hand_card, "rarity", "common")
+    glow_name = {"rare": "card_glow_rare", "uncommon": "card_glow_uncommon"}.get(rarity)
+    if glow_name is None and hand_card.kind == "能力":
+        glow_name = "card_glow_power"
+    if glow_name is not None:
+        level = (pygame.time.get_ticks() // 260) % 4
+        glow_art = _glow_variant(glow_name, draw_rect.size, level)
+        if glow_art is not None:
+            surface.blit(glow_art, draw_rect.topleft)
     layout.cards.append((draw_rect, hand_card))
     return draw_rect
 
@@ -472,7 +513,8 @@ def hand(surface, view_model, hovered_index, dragging_index, layout):
 
 
 def _draw_log(surface, view_model, rect, title="战斗记录", limit=11):
-    panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=14)
+    if not draw_nine(surface, rect, assets.load("panel_frame"), 0.10):
+        panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=14)
     text(surface, title, (rect.x + 16, rect.y + 12), theme.FONT_SMALL, theme.MUTED)
     pygame.draw.line(surface, theme.PANEL_EDGE, (rect.x + 14, rect.y + 34), (rect.right - 14, rect.y + 34))
     colours = {"good": theme.GOOD, "bad": theme.BAD, "enemy": theme.ACCENT, "info": theme.TEXT}
