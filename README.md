@@ -1,93 +1,108 @@
 # Card Depths · 前后端分离的 MVP 卡牌 Roguelike
 
-一个用 **MVP（Model-View-Presenter）** 架构写的回合制卡牌 Roguelike。它要证明的事情只有一个：
+回合制卡牌 Roguelike，Python 实现，**MVP（Model-View-Presenter）** 架构。它要证明的事情只有一件：
 
-> **后端换实现、换模式、换接口版本，前端一行不改照样跑；输入换成语音或手势，Presenter 一行不改照样跑。**
+> **后端换存储、换玩法模式、换接口版本，前端一行不改照样跑；输入换成语音或手势，Presenter 一行不改照样跑。**
 
-逻辑层与两个 View **默认零第三方依赖**（纯 Python 3.12 标准库 + tkinter）；另有一个可选的 **pygame-ce 精美视图**，装了才有，没装则自动回退到 tkinter。目前 132 个自动化测试全绿，一局可从第 1 层打到 Boss 并结算。
-
-**三套 UI，同一套 Presenter 与后端**：终端（textview）· tkinter（tkview）· pygame（pygameview）。
-
-## 快速开始
-
-```powershell
-# 1) 直接开窗口玩（单机模式，进程内直连后端）
-python -m frontend.gui
-
-# 2) 前后端分成两个进程（真正的前后端分离）
-python -m backend.server --port 8765 --store json
-python -m frontend.gui --api http://127.0.0.1:8765
-
-# 3) 终端版（和窗口版共用同一个 Presenter）
-python -m frontend.cli --api inproc --mode classic --seed 21
-
-# 4) 语音模式（把转写稿当说话，低置信度会二次确认）
-python -m frontend.cli --input voice --transcript fixtures/voice/demo.txt
-
-# 5) 手势模式（回放录制的手势片段，走真实的手势映射与稳定判定）
-python -m frontend.gui --input gesture
-
-# 6) 精美版（pygame，可选）：先装依赖，再开窗口
-python tools/install_pylib.py pygame-ce
-python -m frontend.pygame_gui
-
-# 7) 测试与平衡
-python -m unittest discover -s tests -t .
-python tools/smoke_headless.py --runs 20 --mode all
-```
-
-> 依赖装到工作区内的 `.pylibs/`（不入库）。沙箱里 pip 的临时目录操作会被拒，所以 `tools/install_pylib.py` 用"下载 wheel + 解压"的方式安装。
-
-本机自带的 Python 是：`C:\Users\lhm27\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（如果 `python` 不在 PATH 就用它）。
-
-## 界面
-
-**pygame 版（1280×760，60fps，拖拽出牌 + 伤害飘字 + 震屏）**
+逻辑层与两个 View 默认**零第三方依赖**（Python 3.12 标准库 + tkinter）；另有可选的 **pygame-ce 精美视图**，装了才有，没装自动回退 tkinter。当前 **141 个自动化测试**、0 崩溃，一局可从第 1 层打到 Boss 并结算。
 
 ![pygame 战斗界面](docs/images/pygame-combat.png)
 
-**tkinter 版（零依赖保底 UI）**
+## 5 分钟上手
 
-![战斗界面](docs/images/combat.png)
+```powershell
+# 依赖：只需要 Python 3.12（本机路径见下）
+python -m frontend.gui                                  # tkinter 版，单进程直连后端
+python -m frontend.cli --api inproc --mode classic       # 终端版，同一套 Presenter
+python tools/install_pylib.py pygame-ce                  # 可选：装 pygame 到工作区 .pylibs/
+python -m frontend.pygame_gui                            # 精美版
 
-**路线选择**
+# 真正的前后端分离（两个进程）
+python -m backend.server --port 8765 --store json
+python -m frontend.gui --api http://127.0.0.1:8765
+```
 
-![路线选择](docs/images/map.png)
+本机 Python：`C:\Users\lhm27\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（不在 PATH 时用它）。
 
-两套窗口共用同一个 Presenter、同一个后端契约；换的只是 `frontend/views/` 下的一个目录（见 `docs/VIEWS.md`）。
+## 协作约定（提 PR 前必读）
 
-## 操作
+### 1. 分支与 PR
 
-| 场景 | 键位 |
+| 项 | 约定 |
 |---|---|
-| 出牌 | `1`-`9`（手牌序号）或鼠标点卡牌 |
-| 换目标 | `t`（或点敌人面板） |
-| 结束回合 | `e` |
-| 使用药水 | 点左侧药水槽；终端按 `p1`-`p3` |
-| 选择节点/奖励 | `1`-`9` 或鼠标点选项 |
-| 确认/取消识别结果 | `y` / `c` |
-| 退出 | `q` |
+| 主干 | `main` 保持可运行，**只通过 PR 合入** |
+| 分支名 | `feature/<主题>`、`fix/<主题>`、`docs/<主题>` |
+| 提交信息 | `type(scope): summary`，英文；type ∈ feat/fix/refactor/test/docs/balance/chore |
+| PR 必须包含 | ① 测试结果 ② UI 改动附截图 ③ 影响面与回退方式 |
+| 审查 | 至少一轮；定量问题（数值/性能）要求给数据，不接受"感觉" |
 
-## 架构一览
+### 2. 硬约束（有测试强制，别绕）
+
+1. **依赖方向**：`frontend/*` 不得 import `backend`（组合根 `cli.py`/`gui.py`/`pygame_gui.py` 除外）；`backend/*` 不得 import `frontend`/`tkinter`；`shared/*` 不依赖任何人。由 `tests/architecture/test_import_direction.py` 强制。
+2. **状态改动只走契约命令**：所有状态变更经 `shared/contract/commands.py`。新增命令/字段要同步四处——命令定义、`backend/service/projector.py` 投影、`shared/contract/dto.py` 校验、测试。
+3. **零第三方依赖基线**：核心逻辑与 tk/终端视图只能用标准库。可选依赖只能装进 `.pylibs/`，且必须有回退路径（pygame 缺失→tkinter；美术 PNG 缺失→矢量绘制）。
+4. **测试门槛**：`python -m unittest discover -s tests -t .` 必须全绿；涉及数值改动还要跑 `tools/smoke_headless.py` 确认 0 崩溃、胜率在 35–55%。
+5. **文案与数值同步**：事件/商店/卡面的 `label`/`detail` 字符串直接渲染到 UI，改数值必须同步改文案，否则 UI 会说谎。
+6. **美术**：SVG 是源（`assets/svg/`），PNG 入库（`assets/generated/`），文字不进图片。
+
+### 3. 常见坑
+
+| 现象 | 原因/解法 |
+|---|---|
+| pip 装包报 `Permission denied ... whl` | 沙箱禁止 pip 临时目录；用 `python tools/install_pylib.py <包名>`（下载 wheel + 解压到 `.pylibs/`） |
+| `ModuleNotFoundError: pygame` | 需要 `tools/install_pylib.py pygame-ce`；没装会自动回退 tkinter |
+| 美术图缺失 | 跑 `python tools/build_svg_assets.py` 再 `cd assets; node render.mjs 2`；缺图会自动回退矢量绘制，但观感会退化 |
+| `node render.mjs` 报找不到模块 | `cd assets; npm install`（resvg-js，约 4.4MB，已 gitignore） |
+| 本机没声音/没摄像头 | 该环境下音频与真实语音/手势不可验证，用 `fixtures/` 里的回放数据走同一条链路 |
+
+## 目录与职责
 
 ```
-shared/contract/    前后端唯一共享物：DTO、命令、错误码、版本、编解码
-backend/            Model 侧：domain(规则) → service(用例/投影/存储) → api(v1/v2/兼容层) → server(HTTP)
-frontend/           View+Presenter 侧：transport(端口) → presenter → views(tkview/textview)，input(四路适配器)
-tools/              smoke_headless(平衡机器人)、screenshot(截图核对)
+shared/contract/   前后端唯一共享物：DTO、命令、错误码、版本、编解码
+backend/           Model 侧：domain(规则) → service(用例/投影/存储) → api(v1/v2/兼容层) → server(HTTP)
+frontend/          View+Presenter 侧：transport(端口) → presenter → views(终端/tk/pygame)；input(四路适配器)
+assets/            SVG 美术源 + 栅格产物 + 渲染脚本（node）
+tools/             平衡机器人、截图、资源生成、依赖安装、推送脚本
+tests/             backend / contract / presenter / input / architecture 五组
+docs/              ARCHITECTURE / VIEWS / INPUT / DEMO / BALANCE / PLAN / ART
 ```
-
-依赖方向是单向的，并且由 `tests/architecture/test_import_direction.py` 强制：
 
 ```
 views → presenter → (shared/contract + input.intents)
-                        ↑
-transport ──────────────┘        backend  →  shared/contract      （永不反向）
+                       ↑
+transport ─────────────┘        backend → shared/contract   （永不反向）
 ```
 
-## 可替换的四个轴
+## 常用命令
 
-| 轴 | 数量 | 怎么证明 |
+| 目的 | 命令 |
+|---|---|
+| 全量测试 | `python -m unittest discover -s tests -t .` |
+| 单个测试 | `python -m unittest tests.backend.test_potions -v` |
+| 平衡烟雾 | `python tools/smoke_headless.py --runs 20 --mode all` |
+| 截图 | `python tools/pygame_shot.py --screen combat`（可选 combat/map/shop/reward/event/rare_hand） |
+| 生成美术源 | `python tools/build_svg_assets.py` |
+| 栅格化美术 | `cd assets; node render.mjs 2` |
+| 装可选依赖 | `python tools/install_pylib.py pygame-ce` |
+
+## 怎么加内容（改哪里）
+
+| 想加 | 改这里 | 要动契约吗 |
+|---|---|---|
+| 一张卡牌 | `backend/domain/cards.py` 的 `CARD_DEFS` | 否（`kind`/`rarity` 复用现有枚举值） |
+| 一种敌人 | `backend/domain/enemies.py` + `assets/svg/enemy_<id>.svg`（重跑资源管线） | 否 |
+| 一件遗物 | `backend/domain/relics.py` | 否 |
+| 一个遭遇事件 | `backend/domain/story.py`（代价/门槛走 `require_hp`/`cost_gold`/`require_relic`） | 否 |
+| 一种药水 | `backend/domain/potions.py`（heal/block/status_self/damage 四种 op） | 否 |
+| 节点权重 | `backend/domain/mapgen.py` 的 `WEIGHTS`（总和必须 = 1.00） | 否 |
+| 新命令/字段 | `shared/contract/commands.py` + `dto.py` + `projector.py` + 测试 | **是** |
+| 新界面 | `frontend/views/<name>/` + `docs/VIEWS.md` 登记 | 否 |
+| 新输入模态 | `frontend/input/<name>.py` 映射到 8 个意图之一 | 否 |
+| 新接口版本 | `backend/api/`（v3 + 兼容层），并加 `tests/contract/test_api_version.py` 用例 | **是** |
+
+## 可替换的轴（架构卖点，均有测试）
+
+| 轴 | 取值 | 证明 |
 |---|---|---|
 | 存储 | memory / json / sqlite | `tests/backend/test_persistence.py` 三实现同结果 |
 | 传输 | HTTP / inproc | `tests/contract/test_transport_equivalence.py` 90 步状态快照逐字节相同 |
@@ -98,49 +113,49 @@ transport ──────────────┘        backend  →  sha
 
 ## 内容规模
 
-30 张卡（含 10 张第二梯队）· 10 个遗物 · 8 种普通敌人 + 2 精英 + 2 Boss · 5 层地图（战斗/精英/篝火/宝藏/商店/遭遇/Boss）· 第 4 层起 3 敌人战 · 奖励三选一 · 精英战后**遗物三选一** · 篝火休息或升级 · **商店**（买卡/买遗物/删牌）· **4 个遭遇事件**（祭坛/商队遗骸/苦修者/毒沼，各有代价与回报）· **药水槽 3 格**（治疗/力量/火焰/铁壁，战斗中用、商店可买、战斗 25% 掉落）。
+30 张卡（含 10 张第二梯队）· 10 个遗物 · 4 种药水（3 格槽）· 8 种普通敌人 + 2 精英 + 2 Boss · 5 层地图（战斗/精英/篝火/宝藏/商店/遭遇/Boss）· 第 4 层起 3 敌人战 · 奖励三选一 · 精英战后遗物三选一 · 商店（买卡/买遗物/删牌/买药水）· 4 个遭遇事件 · 药水战斗中一次性使用。
 
 ![商店](docs/images/pygame-shop.png)
 
-
-## 美术资源（SVG 管线）
-
-界面不是"代码画方块"，而是**矢量美术 + 栅格化**：
+## 美术（SVG 管线）
 
 | 层 | 位置 | 说明 |
 |---|---|---|
-| 源文件 | `assets/svg/*.svg` | 卡面底图（3 类渐变）、稀有度边框（3 档＋金框四角）、费用宝石、12 个图标、11 个敌人形象、面板。手写 SVG：渐变、径向高光、投影、描边、纹理 |
-| 生成器 | `python tools/build_svg_assets.py` | 参数化模板批量产出 SVG（配色/尺寸集中一处，改一处即重生全部美术） |
-| 栅格化 | `node assets/render.mjs 2` | 用 `@resvg/resvg-js` 按 2 倍分辨率渲染成 PNG（抗锯齿、透明通道） |
-| 运行时 | `frontend/views/pygameview/assets.py` | 首次使用时加载并缓存缩放后的 PNG；**缺图自动回退**到矢量绘制，没跑资源管线也能玩 |
+| 源文件 | `assets/svg/*.svg` | 卡面底图（3 类渐变）、稀有度边框（3 档＋金框四角）、费用宝石、12 个图标、11 个敌人形象、面板与按钮三态 |
+| 生成器 | `tools/build_svg_assets.py` | 参数化模板，配色/尺寸集中一处 |
+| 栅格化 | `assets/render.mjs`（resvg-js） | 2 倍分辨率 PNG，抗锯齿 + 透明通道 |
+| 运行时 | `frontend/views/pygameview/assets.py` | 加载并缓存；**缺图自动回退**矢量绘制 |
 
-卡片文字（名称、描述、费用、序号）不进图片，由 pygame 实时绘制，换语言/换字号不用重出美术。
+卡牌文字由 pygame 实时绘制，换语言/字号不用重出美术。设计与路线见 `docs/ART.md`。
 
-### 首次拿到代码后
+## 已知限制（有意为之，勿当 bug）
 
-```powershell
-python tools/build_svg_assets.py     # 改美术时才跑（生成 assets/svg）
-cd assets && npm install             # 只装一次（resvg-js）
-node render.mjs 2                    # SVG -> assets/generated/*.png
-```
-
-`assets/generated/` 里已带渲染好的 PNG，克隆下来直接能跑；`node_modules` 与 npm 缓存已 gitignore。
+- 导入守卫是**字符串匹配**，拼接名字可绕过；要彻底封死需要 import hook。
+- 接口 v2 的适配器只做字段重命名，不做语义迁移。
+- 无存档迁移、无断线重连；一局状态保存在进程内或单文件。
+- 本机沙箱：pip 临时目录受限、无音频设备、无摄像头/麦克风。
 
 ## 文档
 
-- `docs/ARCHITECTURE.md` —— MVP 分层契约、依赖规则、扩展点（加一张卡/一个屏幕要改哪几处）
-- `docs/INPUT.md` —— 意图词表、键盘/语音/手势三套映射、如何接真实麦克风与摄像头
-- `docs/DEMO.md` —— 6 分钟演示脚本（换存储、换模式、换接口、换输入，前端不动）
-- `docs/BALANCE.md` —— 平衡实测数据与调参记录
+- `docs/ARCHITECTURE.md` —— 分层契约、依赖规则、扩展点
+- `docs/VIEWS.md` —— 三套视图的绘制与坐标约定
+- `docs/INPUT.md` —— 意图词表、四路输入映射、接真实麦克风/摄像头的做法
+- `docs/DEMO.md` —— 6 分钟演示脚本（换存储/模式/接口/输入，前端不动）
+- `docs/BALANCE.md` —— 平衡实测数据、资源汇率、调参记录
+- `docs/ART.md` —— 美术方向、P0/P1/P2 优化路线、性能与内存预算
 - `docs/PLAN.md` —— 分阶段计划与完成情况
 
 ## 当前状态
 
-| 阶段 | 状态 |
+| 模块 | 状态 |
 |---|---|
 | 契约层 / 战斗内核 / 三种玩法模式 | ✅ |
 | 接口 v1+v2+兼容层 / HTTP 传输 / 三种存储 | ✅ |
-| 前端 transport / presenter / 终端前端 | ✅ |
+| 前端 transport / presenter / 三种视图 | ✅ |
 | 四路输入（键盘/剧本/语音/手势） | ✅ |
-| tkinter 图形前端 | ✅ |
-| 测试与文档 | ✅ 74 tests, 0 crashes |
+| 商店 / 事件 / 药水 / 遗物三选一 | ✅ |
+| SVG 美术管线 + 九宫格面板 + 光效 | ✅ |
+| 验收基建（资产契约、帧预算） | ✅ |
+| 真实语音/手势传感器接入 | ⏳ 需要带摄像头/麦克风的机器 |
+| 第二个 Boss 的独特机制 | ⏳ |
+
