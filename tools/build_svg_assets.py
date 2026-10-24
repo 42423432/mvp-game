@@ -294,8 +294,8 @@ def main() -> int:
         path.write_text(card_frame(rarity), encoding="utf-8")
         written.append(path.name)
 
-    (SVG_DIR / "cost_gem.svg").write_text(cost_gem(), encoding="utf-8")
-    written.append("cost_gem.svg")
+    (SVG_DIR / "icon_cost_gem.svg").write_text(cost_gem(), encoding="utf-8")
+    written.append("icon_cost_gem.svg")
 
     for name in ICONS:
         path = SVG_DIR / f"icon_{name}.svg"
