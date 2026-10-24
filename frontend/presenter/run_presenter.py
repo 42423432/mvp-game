@@ -133,4 +133,5 @@ class RunPresenter(BasePresenter):
             outcome=state.get("outcome") or "",
             turn=combat_section.get("turn", 0),
             story=(state or {}).get("story"),
+            potions=session.get("potions") or [],
         )

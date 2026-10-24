@@ -67,6 +67,7 @@ class ViewModel:
     outcome: str = ""
     turn: int = 0
     story: dict = None
+    potions: list = field(default_factory=list)
 
     @property
     def hp_label(self) -> str:

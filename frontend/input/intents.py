@@ -5,13 +5,14 @@ from dataclasses import dataclass, field
 PLAY_CARD = "PlayCard"
 SELECT_TARGET = "SelectTarget"
 END_TURN = "EndTurn"
+USE_POTION = "UsePotion"
 CHOOSE_OPTION = "ChooseOption"
 CONFIRM = "Confirm"
 CANCEL = "Cancel"
 NAVIGATE = "Navigate"
 PAUSE = "Pause"
 
-KINDS = (PLAY_CARD, SELECT_TARGET, END_TURN, CHOOSE_OPTION, CONFIRM, CANCEL, NAVIGATE, PAUSE)
+KINDS = (PLAY_CARD, SELECT_TARGET, END_TURN, USE_POTION, CHOOSE_OPTION, CONFIRM, CANCEL, NAVIGATE, PAUSE)
 
 LOW_CONFIDENCE = 0.6
 
@@ -54,6 +55,13 @@ def select_target(target, **meta) -> Intent:
 
 def end_turn(**meta) -> Intent:
     return Intent(END_TURN, {}, **meta)
+
+
+def use_potion(index, target=None, **meta) -> Intent:
+    payload = {"index": int(index)}
+    if target is not None:
+        payload["target"] = target
+    return Intent(USE_POTION, payload, **meta)
 
 
 def choose_option(index, **meta) -> Intent:

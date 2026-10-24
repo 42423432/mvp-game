@@ -22,6 +22,7 @@ class RunState:
     gold: int = 0
     deck: list = field(default_factory=list)
     relics: list = field(default_factory=list)
+    potions: list = field(default_factory=list)
     rng: Rng = field(default_factory=lambda: Rng(0))
     screen: str = "map"
     combat: object = None
@@ -63,6 +64,7 @@ class RunState:
             "gold": self.gold,
             "deck": [card.to_dict() for card in self.deck],
             "relics": list(self.relics),
+            "potions": list(self.potions),
             "rng": self.rng.to_dict(),
             "screen": self.screen,
             "combat": self.combat.to_dict() if self.combat is not None else None,
@@ -85,6 +87,7 @@ class RunState:
             gold=int(data.get("gold", 0)),
             deck=[CardInstance.from_dict(item) for item in data.get("deck") or []],
             relics=list(data.get("relics") or []),
+            potions=list(data.get("potions") or []),
             rng=Rng.from_dict(data.get("rng")),
             screen=data.get("screen", "map"),
             pending=dict(data.get("pending") or {}),

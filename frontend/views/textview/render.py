@@ -56,7 +56,9 @@ def _combat(vm) -> list:
             lines.append(f"  [{card.index}] {card.name:<8s} {card.cost}费 {card.kind}  {card.desc}  {mark}")
     if vm.target_prompt:
         lines.append(vm.target_prompt)
-    lines.append("  [1-9] 出牌   t 换目标   e 结束回合   q 退出")
+    if getattr(vm, "potions", None):
+        lines.append("药水：" + "、".join(f"p{item['index'] + 1} {item['name']}" for item in vm.potions))
+    lines.append("  [1-9] 出牌   p1-p3 用药水   t 换目标   e 结束回合   q 退出")
     return lines
 
 

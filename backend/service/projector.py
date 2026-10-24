@@ -6,6 +6,7 @@ from ..domain import cards as cardlib
 from ..domain import combat as combatus
 from ..domain import enemies as enemylib
 from ..domain import mapgen
+from ..domain import potions as potionlib
 from ..domain import relics as reliclib
 from ..domain import shop as shoplib
 from ..domain import story as storylib
@@ -36,6 +37,10 @@ def _session_block(run) -> dict:
         "relics": [
             {"id": relic, "name": reliclib.relic_name(relic), "desc": reliclib.relic_desc(relic)}
             for relic in run.relics
+        ],
+        "potions": [
+            {"index": index, "id": potion, "name": potionlib.name_of(potion), "desc": potionlib.desc_of(potion)}
+            for index, potion in enumerate(run.potions)
         ],
         "deck_size": len(run.deck),
         "deck": [
@@ -202,7 +207,7 @@ def _choices(run) -> list:
         choices.append(_choice(len(options), "skip", "跳过", "不拿遗物，继续选牌"))
         return choices
     if run.screen == "shop":
-        items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
+        items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck, run.potions)
         return [
             _choice(
                 index,

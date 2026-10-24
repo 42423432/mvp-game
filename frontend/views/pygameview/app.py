@@ -205,6 +205,8 @@ class PygameApp:
                     self._send(intentlib.end_turn())
                 elif kind == "choice":
                     self._send(intentlib.choose_option(value))
+                elif kind == "potion":
+                    self._send(intentlib.use_potion(value))
                 elif kind == "page":
                     self.page = max(0, self.page + value)
                 return

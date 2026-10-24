@@ -7,6 +7,7 @@ from . import cards as cardlib
 from . import mapgen
 from . import modes as modelib
 from . import relics as reliclib
+from . import potions as potionlib
 from . import shop as shoplib
 from . import story as storylib
 from .combat import heal, start_combat
@@ -40,6 +41,7 @@ def new_run(session_id: str, mode: str = modelib.DEFAULT_MODE, seed=None) -> Run
     run.rng = Rng(seed_value)
     run.deck = [CardInstance(run.next_uid(), card_id) for card_id in cardlib.STARTER_DECK]
     run.relics = [reliclib.STARTER_RELIC]
+    run.potions = [potionlib.random_id(run.rng, "start_potion")]
     _enter_map(run, [])
     return run
 
@@ -105,6 +107,10 @@ def _finish_combat(run, events: list) -> None:
     events.append(ev(GOLD, amount=gold))
     if reliclib.BURNING_BLOOD in run.relics:
         heal(run, 6, events)
+    if len(run.potions) < potionlib.MAX_SLOTS and run.rng.randint(1, 100, "potion_drop") <= 25:
+        dropped = potionlib.random_id(run.rng, "drop_potion")
+        run.potions.append(dropped)
+        events.append(ev("potion_gained", name=potionlib.name_of(dropped)))
     run.combat = None
     if kind == mapgen.ELITE:
         options = _relic_options(run)
@@ -191,6 +197,21 @@ def _choose_reward(run, index: int, events: list) -> None:
         _advance_floor(run, events)
         return
     events.append(invalid("没有这个选项"))
+
+
+def _use_potion(run, index: int, target_id, events: list) -> None:
+    if run.combat is None or run.screen != "combat":
+        events.append(invalid("只能在战斗中使用药水"))
+        return
+    if index < 0 or index >= len(run.potions):
+        events.append(invalid("没有这瓶药水"))
+        return
+    if run.combat.phase != "player":
+        events.append(invalid("现在不是你的回合"))
+        return
+    potion_id = run.potions.pop(index)
+    events.append(ev("potion_used", potion=potion_id, name=potionlib.name_of(potion_id)))
+    potionlib.apply(run, potion_id, target_id, events)
 
 
 def _apply_story_effects(run, effects: list, events: list) -> None:
@@ -282,7 +303,7 @@ def _choose_relic_reward(run, index: int, events: list) -> None:
 
 def _choose_shop(run, index: int, events: list) -> None:
     shop = run.pending.get("shop") or {}
-    items = shoplib.offers(shop, run.gold, run.deck)
+    items = shoplib.offers(shop, run.gold, run.deck, run.potions)
     if index < 0 or index >= len(items):
         events.append(invalid("没有这个选项"))
         return
@@ -313,6 +334,16 @@ def _choose_shop(run, index: int, events: list) -> None:
                 desc=reliclib.relic_desc(item["relic"]),
             )
         )
+        events.append(ev(GOLD, amount=-item["price"]))
+        return
+    if slot == "potion":
+        if len(run.potions) >= potionlib.MAX_SLOTS:
+            events.append(invalid("药水槽已满"))
+            return
+        run.gold -= item["price"]
+        run.potions.append(item["potion"])
+        shop["potion"] = None
+        events.append(ev("potion_gained", name=potionlib.name_of(item["potion"])))
         events.append(ev(GOLD, amount=-item["price"]))
         return
     if slot == "remove":
@@ -369,6 +400,8 @@ def apply_command(run: RunState, command: dict) -> list:
         from . import combat as combatus
 
         events = combatus.play_card(run, payload["card_uid"], payload.get("target_id"))
+    elif kind == cmdlib.USE_POTION:
+        _use_potion(run, payload.get("index", -1), payload.get("target_id"), events)
     elif kind == cmdlib.END_TURN:
         from . import combat as combatus
 

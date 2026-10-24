@@ -36,6 +36,8 @@ def intent_from_text(raw: str, view_model):
         return intentlib.end_turn()
     if text in TARGET_KEYS:
         return cycle_target(view_model)
+    if text.startswith("p") and text[1:].isdigit() and int(text[1:]) > 0:
+        return intentlib.use_potion(int(text[1:]))
     if text.isdigit() and int(text) > 0:
         number = int(text)
         if view_model.screen == "combat":

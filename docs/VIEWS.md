@@ -27,7 +27,8 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 | 拖拽出牌（拖到敌人=指定目标） | `app._on_press/_on_release` → `intent.play_card(uid, target)` |
 | 伤害飘字 | `animate.FloatText` + 状态差分（`app._sync_feedback`） |
 | 受击闪红、屏幕震动 | `shake.kick` / `flash` |
-| 能量球呼吸、牌堆面板、状态面板 | `screens.energy_orb / piles_panel` |
+| 药水槽（点击使用） | `screens.potion_slots` → `("potion", slot)` → `intents.use_potion` |
+| 能量球呼吸、牌堆面板 | `screens.energy_orb / piles_panel` |
 
 ## 加第四套 View 的最小成本
 

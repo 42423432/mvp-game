@@ -146,6 +146,10 @@ def render_event(event: dict) -> list:
         return [LogLine("跳过奖励", "info")]
     if kind == "upgrade":
         return [LogLine(f"{event.get('name')} 升级成功", "good")]
+    if kind == "potion_used":
+        return [LogLine(f"使用 {event.get('name')}", "good")]
+    if kind == "potion_gained":
+        return [LogLine(f"获得药水：{event.get('name')}", "good")]
     if kind == "max_hp":
         return [LogLine(f"最大生命 {event.get('amount'):+d}", "bad")]
     if kind == "node_chosen":
@@ -207,6 +211,10 @@ class BasePresenter:
             return cmdlib.play_card(card_uid, target)
         if intent.kind == intents.END_TURN and screen == "combat":
             return cmdlib.end_turn()
+        if intent.kind == intents.USE_POTION and screen == "combat":
+            combat_state = (self.state or {}).get("combat") or {}
+            target = intent.payload.get("target") or self._resolve_target(combat_state)
+            return cmdlib.use_potion(int(intent.payload.get("index", 1)) - 1, target)
         if intent.kind == intents.CHOOSE_OPTION:
             index = intent.payload.get("index")
             return cmdlib.choose_option(int(index) - 1)

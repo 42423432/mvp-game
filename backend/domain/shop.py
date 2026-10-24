@@ -5,6 +5,7 @@ about what index N means.
 """
 
 from . import cards as cardlib
+from . import potions as potionlib
 from . import relics as reliclib
 
 CARD_PRICE = {cardlib.COMMON: 35, cardlib.UNCOMMON: 50, cardlib.RARE: 70}
@@ -28,7 +29,8 @@ def build(run) -> dict:
         cards.append(run.rng.choice(candidates, "shop_card"))
     relics = [relic for relic in reliclib.RELIC_POOL if relic not in run.relics]
     relic = run.rng.choice(relics, "shop_relic") if relics else None
-    return {"cards": cards, "relic": relic, "removed": False, "stage": "menu"}
+    potion = potionlib.random_id(run.rng, "shop_potion")
+    return {"cards": cards, "relic": relic, "potion": potion, "removed": False, "stage": "menu"}
 
 
 def _removal_offers(deck) -> list:
@@ -47,7 +49,7 @@ def _removal_offers(deck) -> list:
     return offers
 
 
-def offers(shop: dict, gold: int, deck) -> list:
+def offers(shop: dict, gold: int, deck, potions=()) -> list:
     """Ordered shop slots; the list index is the ChooseOption index."""
     shop = shop or {}
     if shop.get("stage") == "remove":
@@ -77,6 +79,20 @@ def offers(shop: dict, gold: int, deck) -> list:
                 "label": f"遗物 {reliclib.relic_name(relic)}",
                 "detail": f"{RELIC_PRICE} 金币 · " + reliclib.relic_desc(relic),
                 "enabled": gold >= RELIC_PRICE,
+            }
+        )
+    potion = shop.get("potion")
+    if potion:
+        price = potionlib.SHOP_PRICE
+        full = len(list(potions or [])) >= potionlib.MAX_SLOTS
+        items.append(
+            {
+                "slot": "potion",
+                "potion": potion,
+                "price": price,
+                "label": f"药水 {potionlib.name_of(potion)}",
+                "detail": f"{price} 金币 · " + potionlib.desc_of(potion) + ("（药水槽已满）" if full else ""),
+                "enabled": gold >= price and not full,
             }
         )
     if not shop.get("removed"):

@@ -54,11 +54,16 @@ def header(surface, view_model):
     shadow(surface, rect, radius=16, spread=6, alpha=70)
     panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=16)
     text(surface, view_model.title, (rect.x + 22, rect.y + 12), theme.FONT_TITLE, theme.TEXT, bold=True)
-    text(surface, view_model.subtitle, (rect.x + 22, rect.y + 50), theme.FONT_SMALL, theme.MUTED)
+    subtitle = view_model.subtitle
+    extras = [value for value in (view_model.statuses, f"牌组 {view_model.deck_size}") if value]
+    if extras:
+        subtitle += "   ·   " + "   ·   ".join(extras)
+    text(surface, subtitle, (rect.x + 22, rect.y + 50), theme.FONT_SMALL, theme.MUTED)
 
     hp_rect = pygame.Rect(rect.right - 470, rect.y + 22, 230, 16)
     bar(surface, hp_rect, view_model.hp / max(1, view_model.max_hp), theme.HP)
     text(surface, f"生命 {view_model.hp}/{view_model.max_hp}", (hp_rect.x, hp_rect.y + 22), theme.FONT_SMALL, theme.MUTED)
+
     text(surface, f"金币 {view_model.gold}", (rect.right - 190, rect.y + 18), theme.FONT_H2, theme.GOLD, bold=True)
     if view_model.relics:
         names = "、".join(name for name, _ in view_model.relics)
@@ -66,8 +71,8 @@ def header(surface, view_model):
 
 
 def energy_orb(surface, view_model):
-    center = (96, 190)
-    radius = 46
+    center = (96, 178)
+    radius = 44
     pulse = 1 + 0.015 * math.sin(pygame.time.get_ticks() / 300)
     for step in range(4, 0, -1):
         layer = pygame.Surface((radius * 3, radius * 3), pygame.SRCALPHA)
@@ -85,7 +90,7 @@ def piles_panel(surface, view_model):
     piles = view_model.piles or {}
     if not piles:
         return
-    rect = pygame.Rect(48, 280, 168, 112)
+    rect = pygame.Rect(48, 252, 168, 108)
     panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
     text(surface, "牌堆", (rect.x + 14, rect.y + 10), theme.FONT_SMALL, theme.MUTED)
     rows = (("抽牌堆", piles.get("draw", 0), theme.ENERGY),
@@ -96,6 +101,27 @@ def piles_panel(surface, view_model):
         text(surface, label, (rect.x + 14, row_y), theme.FONT_SMALL, theme.MUTED)
         text(surface, str(value), (rect.right - 16, row_y), theme.FONT_H2, colour, bold=True, anchor="topright")
         row_y += 26
+
+
+def potion_slots(surface, view_model, layout):
+    potions = getattr(view_model, "potions", None) or []
+    top = 372
+    for slot in range(3):
+        rect = pygame.Rect(48, top + slot * 58, 168, 50)
+        potion = potions[slot] if slot < len(potions) else None
+        hovered = bool(potion) and rect.collidepoint(pointer())
+        panel(
+            surface, rect,
+            (44, 34, 58) if potion else theme.PANEL,
+            theme.ACCENT if hovered else theme.PANEL_EDGE,
+            radius=12, width=2 if hovered else 1,
+        )
+        if potion:
+            text(surface, f"p{slot + 1} {potion.get('name', '')}", (rect.x + 12, rect.y + 8), theme.FONT_SMALL, theme.TEXT, bold=True)
+            text(surface, (potion.get("desc") or "")[:12], (rect.x + 12, rect.y + 28), theme.FONT_SMALL, theme.MUTED)
+            layout.button(rect, ("potion", slot + 1))
+        else:
+            text(surface, "空药水槽", (rect.x + 12, rect.y + 16), theme.FONT_SMALL, (86, 96, 122))
 
 
 def end_turn_button(surface, layout):
@@ -305,6 +331,7 @@ def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_
     header(surface, view_model)
     energy_orb(surface, view_model)
     piles_panel(surface, view_model)
+    potion_slots(surface, view_model, layout)
     end_turn_button(surface, layout)
 
     drop_eid = None
@@ -323,13 +350,8 @@ def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_
             if enemy.eid == drop_eid:
                 _dashed_line(surface, pointer(), rect.center, theme.GOOD, width=3)
                 break
-    status_rect = pygame.Rect(48, 404, 300, 76)
-    panel(surface, status_rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
-    text(surface, "你的状态", (status_rect.x + 14, status_rect.y + 10), theme.FONT_SMALL, theme.MUTED)
-    text(surface, view_model.statuses or "无状态效果", (status_rect.x + 14, status_rect.y + 32), theme.FONT_BODY, theme.TEXT)
-    text(surface, f"牌组 {view_model.deck_size} 张 · 第 {len(view_model.enemies)} 个敌人", (status_rect.x + 14, status_rect.y + 52), theme.FONT_SMALL, theme.MUTED)
     if view_model.target_prompt:
-        text(surface, view_model.target_prompt, (44, theme.HAND_Y - 24), theme.FONT_SMALL, theme.ACCENT)
+        text(surface, view_model.target_prompt, (48, 540), theme.FONT_SMALL, theme.ACCENT)
 
     return layout
 

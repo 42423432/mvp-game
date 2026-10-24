@@ -27,7 +27,10 @@ SCREENS = (
 )
 
 REQUIRED_TOP = ("api_version", "session", "screen", "choices")
-REQUIRED_SESSION = ("session_id", "mode", "seed", "floor", "floors_total", "hp", "max_hp", "gold", "relics", "deck_size")
+REQUIRED_SESSION = (
+    "session_id", "mode", "seed", "floor", "floors_total",
+    "hp", "max_hp", "gold", "relics", "potions", "deck_size",
+)
 REQUIRED_COMBAT = ("turn", "phase", "energy", "max_energy", "block", "statuses", "hp", "max_hp", "hand", "piles", "enemies", "events")
 REQUIRED_ENEMY = ("id", "name", "hp", "max_hp", "block", "statuses", "intent")
 REQUIRED_CARD = ("uid", "card_id", "name", "cost", "type", "upgraded", "desc", "playable")

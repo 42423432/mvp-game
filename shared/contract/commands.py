@@ -4,10 +4,11 @@ from .errors import ContractError, ErrorCode
 
 PLAY_CARD = "PlayCard"
 END_TURN = "EndTurn"
+USE_POTION = "UsePotion"
 CHOOSE_OPTION = "ChooseOption"
 RESTART = "Restart"
 
-COMMAND_TYPES = (PLAY_CARD, END_TURN, CHOOSE_OPTION, RESTART)
+COMMAND_TYPES = (PLAY_CARD, END_TURN, USE_POTION, CHOOSE_OPTION, RESTART)
 
 
 def play_card(card_uid: str, target_id=None) -> dict:
@@ -16,6 +17,10 @@ def play_card(card_uid: str, target_id=None) -> dict:
 
 def end_turn() -> dict:
     return {"type": END_TURN, "payload": {}}
+
+
+def use_potion(index: int, target_id=None) -> dict:
+    return {"type": USE_POTION, "payload": {"index": int(index), "target_id": target_id}}
 
 
 def choose_option(index: int) -> dict:
@@ -38,6 +43,10 @@ def validate(cmd) -> dict:
         raise ContractError(ErrorCode.BAD_REQUEST, "payload must be an object")
     if kind == PLAY_CARD and not payload.get("card_uid"):
         raise ContractError(ErrorCode.BAD_REQUEST, "PlayCard requires card_uid")
+    if kind == USE_POTION:
+        index = payload.get("index")
+        if not isinstance(index, int) or isinstance(index, bool) or index < 0:
+            raise ContractError(ErrorCode.BAD_REQUEST, "UsePotion requires a non-negative integer index")
     if kind == CHOOSE_OPTION:
         index = payload.get("index")
         if not isinstance(index, int) or isinstance(index, bool):
