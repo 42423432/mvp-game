@@ -39,7 +39,9 @@ def _session_block(run) -> dict:
             for relic in run.relics
         ],
         "potions": [
-            {"index": index, "id": potion, "name": potionlib.name_of(potion), "desc": potionlib.desc_of(potion)}
+            {"index": index, "id": potion, "name": potionlib.name_of(potion), "desc": potionlib.desc_of(potion),
+                "usable": run.combat is not None and run.combat.phase == "player",
+            }
             for index, potion in enumerate(run.potions)
         ],
         "deck_size": len(run.deck),

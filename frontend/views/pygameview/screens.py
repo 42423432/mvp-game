@@ -105,11 +105,13 @@ def piles_panel(surface, view_model):
 
 def potion_slots(surface, view_model, layout):
     potions = getattr(view_model, "potions", None) or []
+    slots = max(3, len(potions))
     top = 372
-    for slot in range(3):
+    for slot in range(slots):
         rect = pygame.Rect(48, top + slot * 58, 168, 50)
         potion = potions[slot] if slot < len(potions) else None
-        hovered = bool(potion) and rect.collidepoint(pointer())
+        usable = bool(potion) and potion.get("usable", True)
+        hovered = usable and rect.collidepoint(pointer())
         panel(
             surface, rect,
             (44, 34, 58) if potion else theme.PANEL,
@@ -119,7 +121,8 @@ def potion_slots(surface, view_model, layout):
         if potion:
             text(surface, f"p{slot + 1} {potion.get('name', '')}", (rect.x + 12, rect.y + 8), theme.FONT_SMALL, theme.TEXT, bold=True)
             text(surface, (potion.get("desc") or "")[:12], (rect.x + 12, rect.y + 28), theme.FONT_SMALL, theme.MUTED)
-            layout.button(rect, ("potion", slot + 1))
+            if usable:
+                layout.button(rect, ("potion", slot + 1))
         else:
             text(surface, "空药水槽", (rect.x + 12, rect.y + 16), theme.FONT_SMALL, (86, 96, 122))
 

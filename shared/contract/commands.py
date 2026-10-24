@@ -19,8 +19,11 @@ def end_turn() -> dict:
     return {"type": END_TURN, "payload": {}}
 
 
-def use_potion(index: int, target_id=None) -> dict:
-    return {"type": USE_POTION, "payload": {"index": int(index), "target_id": target_id}}
+def use_potion(index: int, target_id=None, potion_id=None) -> dict:
+    payload = {"index": int(index), "target_id": target_id}
+    if potion_id is not None:
+        payload["potion_id"] = str(potion_id)
+    return {"type": USE_POTION, "payload": payload}
 
 
 def choose_option(index: int) -> dict:

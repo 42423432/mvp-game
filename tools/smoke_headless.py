@@ -65,7 +65,7 @@ def _visit_shop(run, policy: str) -> None:
     from backend.domain import shop as shoplib
 
     for _ in range(4):
-        items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck)
+        items = shoplib.offers(run.pending.get("shop") or {}, run.gold, run.deck, run.potions)
         if not items:
             break
         choices = [index for index, item in enumerate(items) if item["enabled"] and item["slot"] != "leave"]
@@ -91,12 +91,48 @@ def _visit_shop(run, policy: str) -> None:
         game_state.apply_command(run, cmdlib.choose_option(len(items) - 1))
 
 
+def _use_potion(run, policy: str) -> bool:
+    """Bot potion policy: heal when hurt, fire to finish, guard when a big hit is coming."""
+    combat = run.combat
+    if combat is None or combat.phase != "player":
+        return False
+    if "heal" in run.potions and run.hp < run.max_hp * 0.45:
+        game_state.apply_command(run, cmdlib.use_potion(run.potions.index("heal"), potion_id="heal"))
+        return True
+    if "fire" in run.potions:
+        alive = combat.alive_enemies()
+        if alive and alive[0].hp <= 12:
+            game_state.apply_command(
+                run, cmdlib.use_potion(run.potions.index("fire"), alive[0].eid, "fire")
+            )
+            return True
+    if policy == "defensive" and "guard" in run.potions:
+        incoming = _incoming_damage(combat)
+        if incoming >= run.hp * 0.4:
+            game_state.apply_command(run, cmdlib.use_potion(run.potions.index("guard"), potion_id="guard"))
+            return True
+    return False
+
+
+def _visit_event(run) -> None:
+    """Pick the first affordable option instead of blindly pressing 1 (which can stall)."""
+    from backend.domain import story as storylib
+
+    event = storylib.EVENTS.get(run.pending.get("event_id") or "") or {"options": []}
+    options = event.get("options") or []
+    affordable = [index for index, option in enumerate(options) if storylib.affordable(option, run)]
+    index = affordable[0] if affordable else max(0, len(options) - 1)
+    game_state.apply_command(run, cmdlib.choose_option(index))
+
+
 def play_run(mode: str, seed: int, policy: str, max_steps: int = 4000) -> dict:
     run = game_state.new_run(f"bot-{mode}-{seed}", mode, seed)
     steps = 0
     while steps < max_steps:
         steps += 1
         if run.screen == "combat":
+            if _use_potion(run, policy):
+                continue
             card = _pick_card(run, policy)
             if card is not None:
                 game_state.apply_command(run, cmdlib.play_card(card.uid))
@@ -113,6 +149,8 @@ def play_run(mode: str, seed: int, policy: str, max_steps: int = 4000) -> dict:
             game_state.apply_command(run, cmdlib.choose_option(0))
         elif run.screen == "shop":
             _visit_shop(run, policy)
+        elif run.screen == "event":
+            _visit_event(run)
         else:
             game_state.apply_command(run, cmdlib.choose_option(0))
     return {

@@ -50,7 +50,7 @@ class EventEffectTest(unittest.TestCase):
         run = event_run("altar", hp=60, floor=4)
         deck_before = len(run.deck)
         game_state.apply_command(run, cmdlib.choose_option(0))
-        self.assertEqual(48, run.hp, "price is 12 hp, paid in full")
+        self.assertEqual(52, run.hp, "price is 8 hp, paid in full")
         self.assertEqual(deck_before + 1, len(run.deck))
         self.assertEqual(cardlib.RARE, cardlib.card_def(run.deck[-1].card_id)["rarity"])
         self.assertEqual("map", run.screen)
@@ -109,7 +109,7 @@ class EventEffectTest(unittest.TestCase):
         run = event_run("bog", hp=40)
         game_state.apply_command(run, cmdlib.choose_option(0))
         self.assertEqual(35, run.hp)
-        self.assertEqual(130, run.gold)
+        self.assertEqual(118, run.gold)
 
     def test_cannot_pay_with_the_last_hit_point(self):
         run = event_run("bog", hp=3)

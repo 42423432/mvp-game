@@ -206,7 +206,10 @@ class PygameApp:
                 elif kind == "choice":
                     self._send(intentlib.choose_option(value))
                 elif kind == "potion":
-                    self._send(intentlib.use_potion(value))
+                    view_model = self.presenter.view_model()
+                    potion = next((item for item in view_model.potions if item.get("index") == value - 1), None)
+                    if potion is not None:
+                        self._send(intentlib.use_potion(value, potion_id=potion.get("id")))
                 elif kind == "page":
                     self.page = max(0, self.page + value)
                 return

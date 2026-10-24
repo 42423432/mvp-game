@@ -57,10 +57,12 @@ def end_turn(**meta) -> Intent:
     return Intent(END_TURN, {}, **meta)
 
 
-def use_potion(index, target=None, **meta) -> Intent:
+def use_potion(index, target=None, potion_id=None, **meta) -> Intent:
     payload = {"index": int(index)}
     if target is not None:
         payload["target"] = target
+    if potion_id is not None:
+        payload["potion_id"] = str(potion_id)
     return Intent(USE_POTION, payload, **meta)
 
 

@@ -37,7 +37,7 @@ class PotionBasicsTest(unittest.TestCase):
         run = combat_run(["heal"])
         run.hp = 40
         events = game_state.apply_command(run, cmdlib.use_potion(0))
-        self.assertEqual(60, run.hp)
+        self.assertEqual(50, run.hp)
         self.assertEqual([], run.potions)
         self.assertTrue(any(event.get("kind") == "potion_used" for event in events))
 
@@ -58,7 +58,7 @@ class PotionBasicsTest(unittest.TestCase):
     def test_guard_potion_grants_block(self):
         run = combat_run(["guard"])
         game_state.apply_command(run, cmdlib.use_potion(0))
-        self.assertEqual(12, run.combat.player.block)
+        self.assertEqual(10, run.combat.player.block)
 
 
 class PotionGuardsTest(unittest.TestCase):

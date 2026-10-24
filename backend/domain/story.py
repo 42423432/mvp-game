@@ -20,12 +20,12 @@ EVENTS = {
         "text": "石台上刻着看不懂的咒文，凹槽里还有干涸的血迹。它似乎在等一个代价。",
         "options": [
             {
-                "label": "献祭 12 点生命",
+                "label": "献祭 8 点生命",
                 "detail": "祭坛回赠一张强力卡（按当前层解锁范围）",
-                "require_hp": 12,
-                "effects": [{"op": OP_LOSE_HP, "value": 12}, {"op": OP_GRANT_CARD, "rarity": "rare"}],
+                "require_hp": 8,
+                "effects": [{"op": OP_LOSE_HP, "value": 8}, {"op": OP_GRANT_CARD, "rarity": "rare"}],
             },
-            {"label": "转身离开", "detail": "不冒险", "effects": []},
+            {"label": "收起供品离开", "detail": "+5 金币，不冒险", "effects": [{"op": OP_GAIN_GOLD, "value": 5}]},
         ],
     },
     "caravan": {
@@ -59,7 +59,7 @@ EVENTS = {
                     {"op": OP_UPGRADE_RANDOM},
                 ],
             },
-            {"label": "谢绝", "detail": "保持现状", "effects": []},
+            {"label": "谢绝", "detail": "+5 金币，保持现状", "effects": [{"op": OP_GAIN_GOLD, "value": 5}]},
         ],
     },
     "bog": {
@@ -68,11 +68,11 @@ EVENTS = {
         "options": [
             {
                 "label": "涉水而过",
-                "detail": "失去 5 点生命，获得 30 金币",
+                "detail": "失去 5 点生命，获得 18 金币",
                 "require_hp": 5,
-                "effects": [{"op": OP_LOSE_HP, "value": 5}, {"op": OP_GAIN_GOLD, "value": 30}],
+                "effects": [{"op": OP_LOSE_HP, "value": 5}, {"op": OP_GAIN_GOLD, "value": 18}],
             },
-            {"label": "绕路", "detail": "安全但一无所获", "effects": []},
+            {"label": "绕路", "detail": "+5 金币，安全绕行", "effects": [{"op": OP_GAIN_GOLD, "value": 5}]},
         ],
     },
 }

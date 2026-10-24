@@ -2,6 +2,9 @@
 
 Content plus a single applier. Potions are the "I need an answer right now" layer: they do not
 scale with the deck, so they stay a limited resource (3 slots, bought or dropped).
+
+Pricing is calibrated against the measured win-rate value of resources (~50 gold per hit point):
+a potion must be a small, situational answer, never a free half-turn.
 """
 
 from . import combat as combatus
@@ -9,17 +12,17 @@ from .entities import bump
 from .events import COMBAT_WON, DEFEAT, STATUS, ev
 
 MAX_SLOTS = 3
-SHOP_PRICE = 50
+SHOP_PRICE = 30
 
 POTION_DEFS = {
-    "heal": {"name": "治疗药水", "desc": "回复 20 点生命", "effect": {"op": "heal", "value": 20}},
+    "heal": {"name": "治疗药水", "desc": "回复 10 点生命", "effect": {"op": "heal", "value": 10}},
     "strength": {
         "name": "力量药水",
         "desc": "本场战斗获得 2 层力量",
         "effect": {"op": "status_self", "status": "strength", "value": 2},
     },
-    "fire": {"name": "火焰药水", "desc": "对目标造成 15 点伤害", "effect": {"op": "damage", "value": 15}},
-    "guard": {"name": "铁壁药水", "desc": "获得 12 点格挡", "effect": {"op": "block", "value": 12}},
+    "fire": {"name": "火焰药水", "desc": "对目标造成 10 点伤害", "effect": {"op": "damage", "value": 10}},
+    "guard": {"name": "铁壁药水", "desc": "获得 10 点格挡", "effect": {"op": "block", "value": 10}},
 }
 
 POTION_IDS = tuple(sorted(POTION_DEFS))
@@ -31,6 +34,10 @@ def name_of(potion_id: str) -> str:
 
 def desc_of(potion_id: str) -> str:
     return POTION_DEFS.get(potion_id, {"desc": ""})["desc"]
+
+
+def is_known(potion_id) -> bool:
+    return isinstance(potion_id, str) and potion_id in POTION_DEFS
 
 
 def random_id(rng, salt: str = "potion") -> str:

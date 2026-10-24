@@ -214,7 +214,9 @@ class BasePresenter:
         if intent.kind == intents.USE_POTION and screen == "combat":
             combat_state = (self.state or {}).get("combat") or {}
             target = intent.payload.get("target") or self._resolve_target(combat_state)
-            return cmdlib.use_potion(int(intent.payload.get("index", 1)) - 1, target)
+            return cmdlib.use_potion(
+                int(intent.payload.get("index", 1)) - 1, target, intent.payload.get("potion_id")
+            )
         if intent.kind == intents.CHOOSE_OPTION:
             index = intent.payload.get("index")
             return cmdlib.choose_option(int(index) - 1)

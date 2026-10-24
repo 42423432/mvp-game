@@ -7,7 +7,7 @@ from .entities import CardInstance, CombatState
 from .events import trim
 from .rng import Rng
 
-START_HP = 78
+START_HP = 64
 
 
 @dataclass
@@ -87,7 +87,7 @@ class RunState:
             gold=int(data.get("gold", 0)),
             deck=[CardInstance.from_dict(item) for item in data.get("deck") or []],
             relics=list(data.get("relics") or []),
-            potions=list(data.get("potions") or []),
+            potions=[p for p in (data.get("potions") or []) if isinstance(p, str)],
             rng=Rng.from_dict(data.get("rng")),
             screen=data.get("screen", "map"),
             pending=dict(data.get("pending") or {}),

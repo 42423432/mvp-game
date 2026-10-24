@@ -22,7 +22,7 @@ KIND_DETAILS = {
     BOSS: "本层首领，胜利即通关",
 }
 
-WEIGHTS = ((BATTLE, 0.46), (ELITE, 0.13), (CAMPFIRE, 0.13), (TREASURE, 0.09), (SHOP, 0.09), (EVENT, 0.10))
+WEIGHTS = ((BATTLE, 0.43), (ELITE, 0.13), (CAMPFIRE, 0.13), (TREASURE, 0.09), (SHOP, 0.12), (EVENT, 0.10))
 
 
 def _roll_kind(run, floor: int) -> str:

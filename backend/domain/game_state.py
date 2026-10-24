@@ -107,7 +107,10 @@ def _finish_combat(run, events: list) -> None:
     events.append(ev(GOLD, amount=gold))
     if reliclib.BURNING_BLOOD in run.relics:
         heal(run, 6, events)
-    if len(run.potions) < potionlib.MAX_SLOTS and run.rng.randint(1, 100, "potion_drop") <= 25:
+    boss_fight = kind == mapgen.BOSS and not run.config.endless
+    if boss_fight:
+        pass  # a drop after the last fight can never be used
+    elif len(run.potions) < potionlib.MAX_SLOTS and run.rng.randint(1, 100, "potion_drop") <= 10:
         dropped = potionlib.random_id(run.rng, "drop_potion")
         run.potions.append(dropped)
         events.append(ev("potion_gained", name=potionlib.name_of(dropped)))
@@ -199,15 +202,18 @@ def _choose_reward(run, index: int, events: list) -> None:
     events.append(invalid("没有这个选项"))
 
 
-def _use_potion(run, index: int, target_id, events: list) -> None:
-    if run.combat is None or run.screen != "combat":
-        events.append(invalid("只能在战斗中使用药水"))
+def _use_potion(run, index: int, target_id, events: list, potion_id=None) -> None:
+    if run.combat is None or run.screen != "combat" or run.combat.phase != "player":
+        events.append(invalid("只能在你的回合使用药水"))
         return
     if index < 0 or index >= len(run.potions):
         events.append(invalid("没有这瓶药水"))
         return
-    if run.combat.phase != "player":
-        events.append(invalid("现在不是你的回合"))
+    if potion_id is not None and run.potions[index] != potion_id:
+        events.append(invalid("这瓶药水已经变了，请刷新"))
+        return
+    if not potionlib.is_known(run.potions[index]):
+        events.append(invalid("未知药水"))
         return
     potion_id = run.potions.pop(index)
     events.append(ev("potion_used", potion=potion_id, name=potionlib.name_of(potion_id)))
@@ -401,7 +407,7 @@ def apply_command(run: RunState, command: dict) -> list:
 
         events = combatus.play_card(run, payload["card_uid"], payload.get("target_id"))
     elif kind == cmdlib.USE_POTION:
-        _use_potion(run, payload.get("index", -1), payload.get("target_id"), events)
+        _use_potion(run, payload.get("index", -1), payload.get("target_id"), events, payload.get("potion_id"))
     elif kind == cmdlib.END_TURN:
         from . import combat as combatus
 
