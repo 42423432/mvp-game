@@ -11,6 +11,7 @@ state machine: every action still travels as a contract command.
 import argparse
 import os
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -150,6 +151,14 @@ def run_headless(args) -> int:
     return 0
 
 
+def describe_result(presenter) -> str:
+    view_model = presenter.view_model()
+    return (
+        f"result: {view_model.screen}  floor {view_model.subtitle}  hp {view_model.hp}/{view_model.max_hp}  "
+        f"gold {view_model.gold}  deck {view_model.deck_size}  relics {len(view_model.relics)}"
+    )
+
+
 def run_window(args) -> int:
     import pygame
 
@@ -164,6 +173,7 @@ def run_window(args) -> int:
     clock = pygame.time.Clock()
     auto = not args.manual
     accumulator = 0.0
+    finished_at = None
     running = True
 
     while running:
@@ -188,6 +198,13 @@ def run_window(args) -> int:
         app.render_once(dt)
         pygame.display.flip()
 
+        if args.exit_on_finish and bot.done:
+            if finished_at is None:
+                finished_at = time.monotonic()
+                print(describe_result(presenter))
+            elif time.monotonic() - finished_at >= args.finish_hold:
+                running = False
+
     theme.reset_caches()
     pygame.quit()
     return 0
@@ -202,6 +219,8 @@ def main(argv=None) -> int:
     parser.add_argument("--headless", action="store_true", help="render frames instead of opening a window")
     parser.add_argument("--frames", default="var/demo_frames")
     parser.add_argument("--max-steps", type=int, default=40)
+    parser.add_argument("--exit-on-finish", action="store_true", help="close the window a few seconds after the run ends")
+    parser.add_argument("--finish-hold", type=float, default=3.0, help="seconds to keep the final screen visible")
     args = parser.parse_args(argv)
 
     return run_headless(args) if args.headless else run_window(args)
