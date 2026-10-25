@@ -28,6 +28,10 @@ OP_POISON = "poison_enemy"
 OP_SELF_DAMAGE = "self_damage"
 OP_HEAL = "heal"
 OP_DAMAGE_FROM_BLOCK = "damage_from_block"
+OP_DETONATE = "detonate_poison"
+OP_THORNS = "thorns"
+OP_ENERGY_NEXT = "energy_next"
+OP_STUN = "stun"
 
 CARD_DEFS = {
     "strike": {
@@ -130,6 +134,66 @@ CARD_DEFS = {
         "effects": [{"op": OP_AOE, "value": 6}, {"op": OP_AOE, "value": 6}],
         "upgrade": {"effects": [{"op": OP_AOE, "value": 8}, {"op": OP_AOE, "value": 8}]},
     },
+    "poison_blade": {
+        "name": "毒刃", "cost": 1, "type": TYPE_ATTACK, "rarity": COMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_DAMAGE, "value": 4}, {"op": OP_POISON, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 6}, {"op": OP_POISON, "value": 3}]},
+    },
+    "flurry": {
+        "name": "乱舞", "cost": 1, "type": TYPE_ATTACK, "rarity": COMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_DAMAGE_MULTI, "value": 4, "hits": 3}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE_MULTI, "value": 5, "hits": 3}]},
+    },
+    "charge_up": {
+        "name": "蓄能", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 0,
+        "effects": [{"op": OP_ENERGY_NEXT, "value": 1}, {"op": OP_DRAW, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_ENERGY_NEXT, "value": 2}, {"op": OP_DRAW, "value": 1}]},
+    },
+    "rend": {
+        "name": "撕裂", "cost": 1, "type": TYPE_ATTACK, "rarity": COMMON, "unlock_floor": 1,
+        "effects": [{"op": OP_DAMAGE, "value": 5}, {"op": OP_STATUS_ENEMY, "status": VULNERABLE, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 7}, {"op": OP_STATUS_ENEMY, "status": VULNERABLE, "value": 2}]},
+    },
+    "detonate": {
+        "name": "引爆", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 1,
+        "effects": [{"op": OP_DETONATE}],
+        "upgrade": {"effects": [{"op": OP_DETONATE, "multiplier": 2}]},
+    },
+    "thorn_armor": {
+        "name": "荆棘甲", "cost": 2, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 1,
+        "effects": [{"op": OP_BLOCK, "value": 6}, {"op": OP_THORNS, "value": 3}],
+        "upgrade": {"effects": [{"op": OP_BLOCK, "value": 9}, {"op": OP_THORNS, "value": 4}]},
+    },
+    "meditate": {
+        "name": "冥想", "cost": 0, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 1,
+        "effects": [{"op": OP_ENERGY_NEXT, "value": 2}], "exhaust": True,
+        "upgrade": {"effects": [{"op": OP_ENERGY_NEXT, "value": 3}]},
+    },
+    "toxic_cloud": {
+        "name": "毒云", "cost": 2, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 2,
+        "effects": [{"op": OP_STATUS_ALL_ENEMIES, "status": POISON, "value": 3}],
+        "upgrade": {"effects": [{"op": OP_STATUS_ALL_ENEMIES, "status": POISON, "value": 4}]},
+    },
+    "skull_bash": {
+        "name": "重击", "cost": 2, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
+        "effects": [{"op": OP_DAMAGE, "value": 8}, {"op": OP_STUN, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 11}, {"op": OP_STUN, "value": 1}]},
+    },
+    "blood_rage": {
+        "name": "血怒", "cost": 1, "type": TYPE_SKILL, "rarity": RARE, "unlock_floor": 3,
+        "effects": [{"op": OP_SELF_DAMAGE, "value": 3}, {"op": OP_STATUS_SELF, "status": STRENGTH, "value": 3}],
+        "upgrade": {"effects": [{"op": OP_SELF_DAMAGE, "value": 3}, {"op": OP_STATUS_SELF, "status": STRENGTH, "value": 4}]},
+    },
+    "finisher": {
+        "name": "终结技", "cost": 3, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
+        "effects": [{"op": OP_DAMAGE, "value": 20}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 26}]},
+    },
+    "thorn_field": {
+        "name": "荆棘领域", "cost": 2, "type": TYPE_POWER, "rarity": RARE, "unlock_floor": 4,
+        "effects": [{"op": OP_THORNS, "value": 5}, {"op": OP_BLOCK, "value": 10}],
+        "upgrade": {"effects": [{"op": OP_THORNS, "value": 6}, {"op": OP_BLOCK, "value": 14}]},
+    },
 }
 
 EXPANSION_CARDS = {
@@ -204,6 +268,10 @@ OP_HINTS = {
     OP_SELF_DAMAGE: "失去 {value} 点生命",
     OP_HEAL: "回复 {value} 点生命",
     OP_DAMAGE_FROM_BLOCK: "造成等同于当前格挡的伤害",
+    OP_DETONATE: "引爆目标的中毒（按层数造成伤害）",
+    OP_THORNS: "获得 {value} 层荆棘（被攻击时反弹）",
+    OP_ENERGY_NEXT: "下回合获得 {value} 点能量",
+    OP_STUN: "使目标眩晕 {value} 回合",
 }
 
 
