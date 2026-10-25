@@ -112,7 +112,11 @@ def render_event(event: dict) -> list:
         whose = "你" if event.get("target") == "player" else _name_of(event)
         return [LogLine(f"{whose} 中毒失去 {event.get('amount')} 点生命", "bad")]
     if kind == "heal":
-        return [LogLine(f"回复 {event.get('amount')} 点生命", "good")]
+        who = event.get("name")
+        amount = event.get("amount")
+        if who:
+            return [LogLine(f"{who} 回复 {amount} 点生命", "enemy")]
+        return [LogLine(f"回复 {amount} 点生命", "good")]
     if kind == "draw":
         return [LogLine(f"抽 {event.get('amount')} 张牌", "info")]
     if kind == "reshuffle":

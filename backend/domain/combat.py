@@ -268,9 +268,19 @@ def play_card(run, card_uid: str, target_id=None) -> list:
     return events
 
 
-def _enemy_act(run, enemy: EnemyState, events: list) -> None:
-    intent = enemy.intent or {}
+def _enemy_act(run, enemy: EnemyState, events: list, intent=None) -> None:
+    intent = (enemy.intent or {}) if intent is None else intent
     kind = intent.get("kind")
+    if kind == enemylib.COMPOSITE:
+        for sub in intent.get("actions") or []:
+            _enemy_act(run, enemy, events, sub)
+        return
+    if kind == enemylib.HEAL:
+        amount = int(intent.get("value", 0))
+        before = enemy.hp
+        enemy.hp = min(enemy.max_hp, enemy.hp + amount)
+        events.append(ev("heal", target=enemy.eid, name=enemy.name, amount=enemy.hp - before))
+        return
     if kind == enemylib.ATTACK:
         damage_player(run, intent.get("value", 0), events, enemy.statuses, enemy.name)
     elif kind == enemylib.ATTACK_MULTI:
