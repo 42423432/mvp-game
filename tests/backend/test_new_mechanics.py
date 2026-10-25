@@ -8,7 +8,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 sys.path.insert(0, PROJECT_ROOT)
 
 from backend.domain import combat as combatus, game_state, mapgen  # noqa: E402
-from backend.domain.entities import POISON, STUN, THORNS, CardInstance  # noqa: E402
+from backend.domain.entities import POISON, STUN, THORNS, STRENGTH, CardInstance  # noqa: E402
 from shared.contract import commands as cmdlib  # noqa: E402
 
 
@@ -134,9 +134,64 @@ class CardPoolTest(unittest.TestCase):
     def test_every_card_hint_resolves(self):
         from backend.domain import cards
 
-        for card_id, definition in cards.CARD_DEFS.items():
-            text = cards.card_text(definition, False) if hasattr(cards, "card_text") else ""
-            self.assertNotIn("未知", text or "", f"{card_id} has an unresolved effect hint")
+        for card_id in cards.CARD_DEFS:
+            for upgraded in (False, True):
+                with self.subTest(card=card_id, upgraded=upgraded):
+                    text = cards.describe(card_id, upgraded)
+                    self.assertTrue(text, "no description")
+                    self.assertNotIn("{", text, "unresolved placeholder in the hint")
+                    self.assertNotIn("未知", text)
+
+
+class AuditRegressionTest(unittest.TestCase):
+    """Regressions found by the red-team audit; each one was a real behaviour bug."""
+
+    def test_thorns_kill_settles_the_win_before_the_poison_tick(self):
+        """Killing the last enemy with thorns must not let its poison finish the player off."""
+        run = make_run(("slime",))
+        enemy = run.combat.enemies[0]
+        enemy.hp = 3
+        enemy.pattern_index = 0
+        combatus.set_intents(run)
+        run.hp = 10
+        run.combat.player.statuses[POISON] = 5
+        run.combat.player.statuses[THORNS] = 9
+
+        events = game_state.apply_command(run, cmdlib.end_turn())
+
+        self.assertEqual(0, enemy.hp, "the enemy died to thorns")
+        self.assertNotIn("defeat", [event.get("kind") for event in events])
+        self.assertGreater(run.hp, 0, "the player survives the fight it just won")
+
+    def test_detonate_ignores_player_strength(self):
+        """Poison stacks are the damage; strength must not inflate the detonation."""
+        run = make_run()
+        enemy = run.combat.enemies[0]
+        enemy.statuses[POISON] = 1
+        run.combat.player.statuses[STRENGTH] = 10
+        before = enemy.hp
+        card = give_card(run, "detonate")
+
+        game_state.apply_command(run, cmdlib.play_card(card.uid, enemy.eid))
+
+        self.assertEqual(before - 1, enemy.hp, "1 poison -> 1 damage, not 11")
+
+    def test_dead_attacker_stops_multi_hit(self):
+        """A multi-hit enemy killed by thorns on the first hit must not land the second."""
+        run = make_run(("archer",))
+        enemy = run.combat.enemies[0]
+        enemy.hp = 1
+        enemy.pattern_index = 0
+        combatus.set_intents(run)
+        if enemy.intent.get("kind") != "attack_multi":
+            enemy.intent = {"kind": "attack_multi", "value": 5, "hits": 2}
+        run.combat.player.statuses[THORNS] = 5
+        hp_before = run.hp
+
+        game_state.apply_command(run, cmdlib.end_turn())
+
+        self.assertEqual(0, enemy.hp, "first hit killed it via thorns")
+        self.assertGreaterEqual(run.hp, hp_before - 5, "at most one hit landed")
 
 
 if __name__ == "__main__":

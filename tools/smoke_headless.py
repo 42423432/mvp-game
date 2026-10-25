@@ -13,10 +13,24 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.domain import cards as cardlib  # noqa: E402
+from backend.domain import combat as combatus  # noqa: E402
 from backend.domain import game_state, modes  # noqa: E402
 from shared.contract import commands as cmdlib  # noqa: E402
 
 ATTACK_OPS = (cardlib.OP_DAMAGE, cardlib.OP_DAMAGE_MULTI, cardlib.OP_AOE, cardlib.OP_DAMAGE_FROM_BLOCK)
+
+
+def _intent_damage(enemy, intent, combat) -> int:
+    """Expected damage of one intent, composite included and buffs/debuffs applied."""
+    kind = (intent or {}).get("kind")
+    if kind == "composite":
+        return sum(_intent_damage(enemy, sub, combat) for sub in intent.get("actions") or [])
+    if kind == "attack":
+        return combatus.expected_damage(int(intent.get("value", 0)), enemy.statuses, combat.player.statuses)
+    if kind == "attack_multi":
+        per_hit = combatus.expected_damage(int(intent.get("value", 0)), enemy.statuses, combat.player.statuses)
+        return per_hit * int(intent.get("hits", 1))
+    return 0
 
 
 def _incoming_damage(combat) -> int:
@@ -24,12 +38,7 @@ def _incoming_damage(combat) -> int:
     for enemy in combat.enemies:
         if not enemy.alive:
             continue
-        intent = enemy.intent or {}
-        kind = intent.get("kind")
-        if kind == "attack":
-            total += int(intent.get("value", 0))
-        elif kind == "attack_multi":
-            total += int(intent.get("value", 0)) * int(intent.get("hits", 1))
+        total += _intent_damage(enemy, enemy.intent or {}, combat)
     return total
 
 

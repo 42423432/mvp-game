@@ -93,17 +93,17 @@ ENEMY_DEFS = {
         "name": "深渊之主", "tier": TIER_BOSS, "hp": (62, 62),
         "patterns": [
             {"kind": ATTACK, "value": 13},
+            {"kind": ATTACK, "value": 18},
             {"kind": COMPOSITE, "actions": [{"kind": DEBUFF, "status": "vulnerable", "value": 2}, {"kind": BLOCK, "value": 15}]},
-            {"kind": ATTACK, "value": 26},
-            {"kind": COMPOSITE, "actions": [{"kind": BUFF, "value": 2}, {"kind": ATTACK, "value": 10}]},
+            {"kind": COMPOSITE, "actions": [{"kind": BUFF, "value": 1}, {"kind": ATTACK, "value": 10}]},
         ],
     },
     "corrupted_bishop": {
         # 腐化主教：自愈+爆发。强化与自愈同回合、虚弱与攻击同回合、双击与护甲同回合，拖久了会被回血拖死。
-        "name": "腐化主教", "tier": TIER_BOSS, "hp": (58, 64),
+        "name": "腐化主教", "tier": TIER_BOSS, "hp": (70, 76),
         "patterns": [
             {"kind": ATTACK, "value": 10},
-            {"kind": COMPOSITE, "actions": [{"kind": BUFF, "value": 3}, {"kind": HEAL, "value": 6}]},
+            {"kind": COMPOSITE, "actions": [{"kind": BUFF, "value": 3}, {"kind": HEAL, "value": 8}]},
             {"kind": COMPOSITE, "actions": [{"kind": DEBUFF, "status": "weak", "value": 2}, {"kind": ATTACK, "value": 9}]},
             {"kind": COMPOSITE, "actions": [{"kind": ATTACK_MULTI, "value": 9, "hits": 2}, {"kind": BLOCK, "value": 10}]},
         ],

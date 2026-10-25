@@ -27,6 +27,14 @@ def advance_to(run, enemy, index: int):
     return enemy.intent
 
 
+def composite_index(boss_id: str) -> int:
+    """Find the composite turn instead of hard-coding a position (patterns get reordered when tuning)."""
+    for index, action in enumerate(enemies.ENEMY_DEFS[boss_id]["patterns"]):
+        if action.get("kind") == enemies.COMPOSITE:
+            return index
+    raise AssertionError(f"{boss_id} has no composite turn")
+
+
 def boss_heal_value(boss_id: str = "corrupted_bishop") -> int:
     """Read the heal amount from the definition so tuning never breaks the test."""
     for action in enemies.ENEMY_DEFS[boss_id]["patterns"]:
@@ -41,7 +49,7 @@ def boss_heal_value(boss_id: str = "corrupted_bishop") -> int:
 class CompositeActionTest(unittest.TestCase):
     def test_depth_lord_applies_vulnerable_and_block_in_one_turn(self):
         run, enemy = boss_run("depth_lord")
-        intent = advance_to(run, enemy, 1)
+        intent = advance_to(run, enemy, composite_index("depth_lord"))
         self.assertEqual(enemies.COMPOSITE, intent["kind"])
         self.assertEqual(2, len(intent["actions"]))
 
@@ -54,7 +62,7 @@ class CompositeActionTest(unittest.TestCase):
     def test_bishop_buffs_and_heals_in_one_turn(self):
         run, enemy = boss_run("corrupted_bishop", hp_ratio=0.5)
         before = enemy.hp
-        advance_to(run, enemy, 1)
+        advance_to(run, enemy, composite_index("corrupted_bishop"))
 
         game_state.apply_command(run, cmdlib.end_turn())
 
@@ -63,7 +71,7 @@ class CompositeActionTest(unittest.TestCase):
 
     def test_bishop_heal_does_not_exceed_max_hp(self):
         run, enemy = boss_run("corrupted_bishop", hp_ratio=1.0)
-        advance_to(run, enemy, 1)
+        advance_to(run, enemy, composite_index("corrupted_bishop"))
 
         game_state.apply_command(run, cmdlib.end_turn())
 
@@ -71,7 +79,7 @@ class CompositeActionTest(unittest.TestCase):
 
     def test_composite_attack_still_resolves_each_attack(self):
         run, enemy = boss_run("corrupted_bishop")
-        advance_to(run, enemy, 2)
+        advance_to(run, enemy, 2)  # bishop: debuff + attack
         hp_before = run.hp
 
         game_state.apply_command(run, cmdlib.end_turn())
@@ -82,13 +90,13 @@ class CompositeActionTest(unittest.TestCase):
 
 class IntentLabelTest(unittest.TestCase):
     def test_composite_label_joins_sub_actions(self):
-        label = enemies.intent_label(enemies.ENEMY_DEFS["depth_lord"]["patterns"][1])
+        label = enemies.intent_label(enemies.ENEMY_DEFS["depth_lord"]["patterns"][composite_index("depth_lord")])
         self.assertIn("削弱", label)
         self.assertIn("防御 15", label)
         self.assertIn("+", label)
 
     def test_heal_label_is_honest(self):
-        label = enemies.intent_label(enemies.ENEMY_DEFS["corrupted_bishop"]["patterns"][1])
+        label = enemies.intent_label(enemies.ENEMY_DEFS["corrupted_bishop"]["patterns"][composite_index("corrupted_bishop")])
         self.assertIn(f"自愈 {boss_heal_value()}", label)
 
     def test_plain_actions_keep_their_old_labels(self):

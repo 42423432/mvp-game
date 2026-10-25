@@ -141,8 +141,8 @@ CARD_DEFS = {
     },
     "flurry": {
         "name": "乱舞", "cost": 1, "type": TYPE_ATTACK, "rarity": COMMON, "unlock_floor": 0,
-        "effects": [{"op": OP_DAMAGE_MULTI, "value": 4, "hits": 3}],
-        "upgrade": {"effects": [{"op": OP_DAMAGE_MULTI, "value": 5, "hits": 3}]},
+        "effects": [{"op": OP_DAMAGE_MULTI, "value": 3, "hits": 3}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE_MULTI, "value": 4, "hits": 3}]},
     },
     "charge_up": {
         "name": "蓄能", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 0,
@@ -156,7 +156,7 @@ CARD_DEFS = {
     },
     "detonate": {
         "name": "引爆", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 1,
-        "effects": [{"op": OP_DETONATE}],
+        "effects": [{"op": OP_DETONATE, "multiplier": 1}],
         "upgrade": {"effects": [{"op": OP_DETONATE, "multiplier": 2}]},
     },
     "thorn_armor": {
@@ -175,9 +175,9 @@ CARD_DEFS = {
         "upgrade": {"effects": [{"op": OP_STATUS_ALL_ENEMIES, "status": POISON, "value": 4}]},
     },
     "skull_bash": {
-        "name": "重击", "cost": 2, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
-        "effects": [{"op": OP_DAMAGE, "value": 8}, {"op": OP_STUN, "value": 1}],
-        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 11}, {"op": OP_STUN, "value": 1}]},
+        "name": "重击", "cost": 3, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
+        "effects": [{"op": OP_DAMAGE, "value": 10}, {"op": OP_STUN, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 13}, {"op": OP_STUN, "value": 1}]},
     },
     "blood_rage": {
         "name": "血怒", "cost": 1, "type": TYPE_SKILL, "rarity": RARE, "unlock_floor": 3,
@@ -186,8 +186,8 @@ CARD_DEFS = {
     },
     "finisher": {
         "name": "终结技", "cost": 3, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
-        "effects": [{"op": OP_DAMAGE, "value": 20}],
-        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 26}]},
+        "effects": [{"op": OP_DAMAGE, "value": 24}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 30}]},
     },
     "thorn_field": {
         "name": "荆棘领域", "cost": 2, "type": TYPE_POWER, "rarity": RARE, "unlock_floor": 4,
@@ -268,7 +268,7 @@ OP_HINTS = {
     OP_SELF_DAMAGE: "失去 {value} 点生命",
     OP_HEAL: "回复 {value} 点生命",
     OP_DAMAGE_FROM_BLOCK: "造成等同于当前格挡的伤害",
-    OP_DETONATE: "引爆目标的中毒（按层数造成伤害）",
+    OP_DETONATE: "引爆中毒，造成 {multiplier} 倍层数的伤害",
     OP_THORNS: "获得 {value} 层荆棘（被攻击时反弹）",
     OP_ENERGY_NEXT: "下回合获得 {value} 点能量",
     OP_STUN: "使目标眩晕 {value} 回合",

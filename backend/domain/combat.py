@@ -72,8 +72,11 @@ def damage_player(run, base: int, events: list, source_statuses=None, source: st
 
     thorns = int(run.combat.player.statuses.get(THORNS, 0))
     if attacker is not None and thorns > 0 and attacker.alive:
-        attacker.hp = max(0, attacker.hp - thorns)
-        events.append(ev(DAMAGE, target=attacker.eid, name=attacker.name, source="荆棘", amount=thorns, blocked=0, hp_loss=thorns))
+        amount = _incoming(thorns, attacker.statuses)
+        absorbed, loss = _absorb(attacker.block, amount)
+        attacker.block -= absorbed
+        attacker.hp = max(0, attacker.hp - loss)
+        events.append(ev(DAMAGE, target=attacker.eid, name=attacker.name, source="荆棘", amount=amount, blocked=absorbed, hp_loss=loss))
         if attacker.hp == 0:
             events.append(ev(ENEMY_DIED, target=attacker.eid, name=attacker.name))
 
@@ -81,7 +84,8 @@ def damage_player(run, base: int, events: list, source_statuses=None, source: st
 def damage_enemy(run, enemy: EnemyState, base: int, events: list, attacker_statuses=None) -> None:
     if enemy is None or not enemy.alive:
         return
-    amount = _incoming(_outgoing(base, attacker_statuses or run.combat.player.statuses), enemy.statuses)
+    statuses = run.combat.player.statuses if attacker_statuses is None else attacker_statuses
+    amount = _incoming(_outgoing(base, statuses), enemy.statuses)
     absorbed, loss = _absorb(enemy.block, amount)
     enemy.block -= absorbed
     enemy.hp = max(0, enemy.hp - loss)
@@ -229,11 +233,11 @@ def _apply_effects(run, card: CardInstance, target, effects: list, events: list)
             heal(run, effect["value"], events)
         elif op == cardlib.OP_DETONATE:
             enemy = target
-            if enemy is not None and enemy.alive:
-                stacks = int(enemy.statuses.get(POISON, 0))
-                if stacks > 0:
-                    enemy.statuses.pop(POISON, None)
-                    damage_enemy(run, enemy, stacks * int(effect.get("multiplier", 1)), events, {})
+            stacks = int(enemy.statuses.get(POISON, 0)) if enemy is not None and enemy.alive else 0
+            if stacks > 0:
+                enemy.statuses.pop(POISON, None)
+                damage_enemy(run, enemy, stacks * int(effect.get("multiplier", 1)), events, {})
+            events.append(ev("detonate", target=enemy.eid if enemy is not None else None, stacks=stacks))
         elif op == cardlib.OP_THORNS:
             bump(combat.player.statuses, THORNS, int(effect.get("value", 0)))
             events.append(ev(STATUS, target="player", status=THORNS, amount=int(effect.get("value", 0))))
@@ -299,6 +303,8 @@ def _enemy_act(run, enemy: EnemyState, events: list, intent=None) -> None:
     kind = intent.get("kind")
     if kind == enemylib.COMPOSITE:
         for sub in intent.get("actions") or []:
+            if not enemy.alive:
+                return
             _enemy_act(run, enemy, events, sub)
         return
     if kind == enemylib.HEAL:
@@ -311,6 +317,8 @@ def _enemy_act(run, enemy: EnemyState, events: list, intent=None) -> None:
         damage_player(run, intent.get("value", 0), events, enemy.statuses, enemy.name, attacker=enemy)
     elif kind == enemylib.ATTACK_MULTI:
         for _ in range(int(intent.get("hits", 1))):
+            if not enemy.alive:
+                break
             damage_player(run, intent.get("value", 0), events, enemy.statuses, enemy.name, attacker=enemy)
     elif kind == enemylib.BLOCK:
         enemy.block += int(intent.get("value", 0))
@@ -370,6 +378,10 @@ def end_turn(run) -> list:
             combat.phase = "lost"
             events.append(ev(DEFEAT))
             return events
+    if not combat.alive_enemies():
+        combat.phase = "won"
+        events.append(ev(COMBAT_WON))
+        return events
     _tick_poison(run, combat.player, events, True)
     if run.hp <= 0:
         combat.phase = "lost"
