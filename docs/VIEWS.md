@@ -4,7 +4,7 @@
 |---|---|---|---|
 | `views/textview` | `python -m frontend.cli` | 无 | 终端可玩，可脚本化喂输入（测试主力） |
 | `views/tkview` | `python -m frontend.gui` | tkinter（Python 自带） | 零依赖保底窗口 |
-| `views/pygameview` | `python -m frontend.pygame_gui` | pygame-ce（可选，装到 `.pylibs/`） | 精美版：60fps、拖拽出牌、飘字、震屏、悬停上浮 |
+| `views/pygameview` | `python -m frontend.pygame_gui` | pygame-ce（可选，装到 `.pylibs/`） | 精美版：60fps、开始界面、拖拽出牌、飘字、震屏、悬停上浮 |
 
 三者都只做两件事：**把 `ViewModel` 画出来**、**把玩家操作变成 `Intent`**。规则、命令、状态全在 Presenter 与后端，View 里没有一句判断"能不能出牌"。
 
@@ -29,6 +29,8 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 | 受击闪红、屏幕震动 | `shake.kick` / `flash` |
 | 药水槽（点击使用） | `screens.potion_slots` → `("potion", slot)` → `intents.use_potion` |
 | 能量球呼吸、牌堆面板 | `screens.energy_orb / piles_panel` |
+| 开始界面（标题 + 模式选择 + 开始） | `menu.menu` + `app.in_menu`（presenter 未开局时显示，点「开始游戏」才 `presenter.start`） |
+| 存档并退出 / 继续（3 槽位） | `app._save_and_quit` + `saveload` + `presenter.resume`（json 存储每次操作自动落盘，槽位只是指向 session 的索引） |
 
 ## 加第四套 View 的最小成本
 

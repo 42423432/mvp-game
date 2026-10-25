@@ -128,15 +128,29 @@ class Banner:
 
     def draw(self, surface, center) -> None:
         from . import theme
-        from .draw import text
 
         stage = self.age / self.length
-        alpha = int(255 * (1 - abs(stage - 0.5) * 2))
-        layer_text = theme.font(theme.FONT_TITLE, True).render(self.value, True, self.colour)
-        layer = pygame_surface(layer_text.get_width() + 48, layer_text.get_height() + 20)
-        layer.blit(layer_text, (24, 10))
-        layer.set_alpha(max(0, alpha))
-        surface.blit(layer, (center[0] - layer.get_width() // 2, center[1] - layer.get_height() // 2 - 18 * stage))
+        fade = max(0.0, 1.0 - abs(stage - 0.5) * 2)
+        alpha = int(255 * fade)
+        label = theme.font(theme.FONT_TITLE, True).render(self.value, True, self.colour)
+        pad_x, pad_y = 44, 14
+        width, height = label.get_width() + pad_x * 2, label.get_height() + pad_y * 2
+        layer = pygame_surface(width, height)
+        pygame.draw.rect(layer, (22, 26, 38), layer.get_rect(), border_radius=12)
+        pygame.draw.rect(layer, (*self.colour, 200), layer.get_rect(), width=2, border_radius=12)
+        for side in (-1, 1):
+            tick_x = pad_x - 16 if side < 0 else width - pad_x + 8
+            pygame.draw.line(layer, (*self.colour, 220), (tick_x, height // 2), (tick_x + 10 * side, height // 2), 2)
+        layer.blit(label, (pad_x, pad_y))
+        halo = pygame_surface(width + 56, height + 56)
+        for step in range(6, 0, -1):
+            pygame.draw.rect(halo, (*self.colour, int(7 * fade)), halo.get_rect().inflate(-step * 5, -step * 5), border_radius=14 + step)
+        layer.set_alpha(alpha)
+        halo.set_alpha(alpha)
+        x = center[0] - width // 2
+        y = center[1] - height // 2 - 20 * stage
+        surface.blit(halo, (x - 28, y - 28))
+        surface.blit(layer, (x, y))
 
 
 def pygame_surface(width, height):
