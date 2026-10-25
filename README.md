@@ -6,6 +6,10 @@
 
 逻辑层与两个 View 默认**零第三方依赖**（Python 3.12 标准库 + tkinter）；另有可选的 **pygame-ce 精美视图**，装了才有，没装自动回退 tkinter。当前 **141 个自动化测试**、0 崩溃，一局可从第 1 层打到 Boss 并结算。
 
+![自动演示](docs/images/demo.gif)
+
+*机器人自动打完一段（战斗 → 路线选择 → 精英 → 三敌战）。跑 `python tools/demo.py` 可亲自看，任意键接管。*
+
 ![pygame 战斗界面](docs/images/pygame-combat.png)
 
 ## 5 分钟上手

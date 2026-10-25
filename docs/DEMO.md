@@ -95,3 +95,16 @@ python -m unittest discover -s tests -t .
 - `tests.backend.test_persistence` —— 三种存储同结果
 - `tests.contract.test_api_version` —— v1 前端跑 v2 后端（两种方式）
 - `tests.contract.test_input_equivalence` —— 同一个意图，键盘/语音/手势/剧本四种编码解出同一结果
+
+## 一键自动演示（不需要操作）
+
+```powershell
+python tools/demo.py                        # 窗口自动对局，任意键暂停机器人并接管
+python tools/demo.py --mode endless --seed 7 # 无尽模式
+python tools/demo.py --manual                # 一开始就由你操作
+python tools/demo.py --headless --max-steps 30 --frames var/demo_frames
+python tools/make_gif.py                     # 帧序列 -> docs/images/demo.gif
+```
+
+机器人通过**同一个 Presenter** 发意图（和键盘完全同一条路径），所以接管不会改变任何状态机行为。
+想把它放进 PR 或文档：`tools/demo.py --headless` 出帧，`tools/make_gif.py` 合成 GIF（默认 720 宽、600ms/帧、约 1.8MB）。
