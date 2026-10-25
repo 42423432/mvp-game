@@ -55,10 +55,28 @@ def screen_presenter(screen: str, seed: int):
     return presenter
 
 
+def rare_hand_presenter(seed: int):
+    """Park a run in combat with rare/uncommon cards so the rarity glow shows up in the shot."""
+    from backend.domain import combat as combatus, game_state, mapgen
+    from backend.domain.entities import CardInstance
+    from backend.service import projector
+    from frontend.transport.fake_transport import FakeTransport
+
+    run = game_state.new_run("shot", "classic", seed)
+    deck_ids = ("body_slam", "inflame", "whirlwind", "heavy_blade", "strike")
+    run.deck = [CardInstance(run.next_uid(), card_id) for card_id in deck_ids]
+    run.pending = {"combat_kind": mapgen.BATTLE}
+    run.screen = "combat"
+    combatus.start_combat(run, ["slime"], [])
+    presenter = RunPresenter(FakeTransport(states=[projector.project(run)]))
+    presenter.start("classic", seed)
+    return presenter
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="var/pygame-combat.png")
-    parser.add_argument("--screen", default="combat", choices=("combat", "map", "shop", "reward", "event"))
+    parser.add_argument("--screen", default="combat", choices=("combat", "map", "shop", "reward", "event", "rare_hand"))
     parser.add_argument("--mode", default="classic")
     parser.add_argument("--seed", type=int, default=21)
     args = parser.parse_args(argv)
@@ -68,7 +86,9 @@ def main(argv=None) -> int:
     from frontend.views.pygameview.app import PygameApp
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    if args.screen in ("shop", "reward", "map", "event"):
+    if args.screen == "rare_hand":
+        presenter = rare_hand_presenter(args.seed)
+    elif args.screen in ("shop", "reward", "map", "event"):
         presenter = screen_presenter(args.screen, args.seed)
     else:
         presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))
