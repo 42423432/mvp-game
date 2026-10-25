@@ -26,7 +26,16 @@ python -m backend.server --port 8765 --store json
 python -m frontend.gui --api http://127.0.0.1:8765
 ```
 
-本机 Python：`C:\Users\lhm27\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（不在 PATH 时用它）。
+
+需要 **Python 3.12+**，且 `python` 在 PATH 上。推荐用虚拟环境：
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1      # Windows；macOS/Linux 用 source .venv/bin/activate
+python -m pip install pygame-ce  # 只有想跑精美视图时才需要
+```
+
+核心逻辑与 tk/终端视图**不需要任何第三方包**，克隆下来即可运行。
 
 ## 协作约定（提 PR 前必读）
 
@@ -53,7 +62,7 @@ python -m frontend.gui --api http://127.0.0.1:8765
 
 | 现象 | 原因/解法 |
 |---|---|
-| pip 装包报 `Permission denied ... whl` | 沙箱禁止 pip 临时目录；用 `python tools/install_pylib.py <包名>`（下载 wheel + 解压到 `.pylibs/`） |
+| 没有 pip 权限 / pip 报 `Permission denied ... whl`（受限容器、公司镜像等） | 用 `python tools/install_pylib.py <包名>`：下载 wheel 并解压到 `.pylibs/`，不改动系统环境 |
 | `ModuleNotFoundError: pygame` | 需要 `tools/install_pylib.py pygame-ce`；没装会自动回退 tkinter |
 | 美术图缺失 | 跑 `python tools/build_svg_assets.py` 再 `cd assets; node render.mjs 2`；缺图会自动回退矢量绘制，但观感会退化 |
 | `node render.mjs` 报找不到模块 | `cd assets; npm install`（resvg-js，约 4.4MB，已 gitignore） |
@@ -137,7 +146,7 @@ transport ─────────────┘        backend → shared/c
 - 导入守卫是**字符串匹配**，拼接名字可绕过；要彻底封死需要 import hook。
 - 接口 v2 的适配器只做字段重命名，不做语义迁移。
 - 无存档迁移、无断线重连；一局状态保存在进程内或单文件。
-- 本机沙箱：pip 临时目录受限、无音频设备、无摄像头/麦克风。
+- 开发容器里没有音频设备与摄像头/麦克风，所以语音与手势用 `fixtures/` 的回放数据验证；换成有设备的机器即可跑真实传感器。
 
 ## 文档
 

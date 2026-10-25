@@ -1,7 +1,15 @@
-# 一键起后端 + 图形前端（Windows PowerShell）
-$python = "python"
-if (-not (Get-Command $python -ErrorAction SilentlyContinue)) {
-    $python = "C:\Users\lhm27\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
+# One-command dev launch: backend + graphical frontend (Windows PowerShell).
+# The interpreter is discovered, never hard-coded, so this works on any machine.
+
+$python = $null
+foreach ($candidate in @($env:CARDDEPTHS_PYTHON, "python", "python3", "py")) {
+    if (-not $candidate) { continue }
+    $found = Get-Command $candidate -ErrorAction SilentlyContinue
+    if ($found) { $python = $found.Source; break }
+}
+if (-not $python) {
+    Write-Error "No Python found on PATH. Install Python 3.12+, or set CARDDEPTHS_PYTHON to its full path."
+    exit 1
 }
 
 $port = 8765
