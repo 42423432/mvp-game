@@ -24,14 +24,80 @@ STEP_SECONDS = 0.55
 
 
 class DemoBot:
-    """A tiny view-model-driven policy: good enough to show the game, honest about the API."""
+    """A small but sensible policy: heal at campfires, buy what it can afford, kill the weakest enemy first.
+
+    It reads only the ViewModel, which is the point: anything a player can see, a bot can act on,
+    and every action still travels through the same intent pipeline as the keyboard.
+    """
 
     def __init__(self, presenter):
         self.presenter = presenter
         self.done = False
 
-    def _first_alive(self, view_model):
-        return next((enemy.eid for enemy in view_model.enemies if enemy.alive), None)
+    def _act(self, intent) -> bool:
+        self.presenter.handle_intent(intent)
+        return True
+
+    @staticmethod
+    def _weakest(view_model):
+        alive = [enemy for enemy in view_model.enemies if enemy.alive]
+        if not alive:
+            return None
+        return min(alive, key=lambda enemy: enemy.hp)
+
+    @staticmethod
+    def _hybrid(view_model):
+        return view_model.hp / max(1, view_model.max_hp)
+
+    def _combat(self, view_model) -> bool:
+        target = self._weakest(view_model)
+        if target is None:
+            return False
+
+        # potions before committing to a losing turn
+        if self._hybrid(view_model) < 0.5 and view_model.potions:
+            usable = next((item for item in view_model.potions if item.get("usable", True)), None)
+            if usable is not None and usable.get("id") in ("heal", "guard"):
+                return self._act(intentlib.use_potion(usable["index"] + 1, target.eid, usable["id"]))
+
+        playable = [item for item in view_model.hand if item.playable]
+        if playable:
+            # attacks first so the weakest enemy dies before it acts again
+            playable.sort(key=lambda item: (0 if item.kind == "攻击" else 1, item.cost))
+            card = playable[0]
+            if getattr(card, "targeted", False):
+                self.presenter.handle_intent(intentlib.select_target(target.eid))
+            return self._act(intentlib.play_card(card.uid, target.eid))
+
+        return self._act(intentlib.end_turn())
+
+    def _choices(self, view_model) -> bool:
+        options = [item for item in view_model.choices if getattr(item, "enabled", True)]
+        if not options:
+            return False
+        screen = view_model.screen
+
+        if screen == "campfire":
+            low = self._hybrid(view_model) < 0.75
+            for option in options:
+                label = option.label or ""
+                if low and ("休息" in label or "回" in label):
+                    return self._act(intentlib.choose_option(option.index))
+                if not low and ("升级" in label or "锻造" in label):
+                    return self._act(intentlib.choose_option(option.index))
+            return self._act(intentlib.choose_option(options[0].index))
+
+        if screen == "shop":
+            buyable = [item for item in options if item.kind not in ("leave", "skip") and item.kind != "remove"]
+            if buyable and view_model.gold >= 35:
+                return self._act(intentlib.choose_option(buyable[0].index))
+            return self._act(intentlib.choose_option(options[-1].index))
+
+        if screen == "event":
+            cheapest = options[0]
+            return self._act(intentlib.choose_option(cheapest.index))
+
+        return self._act(intentlib.choose_option(options[0].index))
 
     def step(self) -> bool:
         """Return True when an action was taken."""
@@ -41,34 +107,10 @@ class DemoBot:
         if screen in ("victory", "defeat"):
             self.done = True
             return False
-
         if screen == "combat":
-            target = self._first_alive(view_model)
-            if view_model.hp < view_model.max_hp * 0.45 and view_model.potions:
-                usable = next((item for item in view_model.potions if item.get("usable", True)), None)
-                if usable is not None:
-                    self.presenter.handle_intent(
-                        intentlib.use_potion(usable["index"] + 1, target, usable["id"])
-                    )
-                    return True
-            card = next((item for item in view_model.hand if item.playable), None)
-            if card is not None:
-                if getattr(card, "targeted", False):
-                    self.presenter.handle_intent(intentlib.select_target(target))
-                self.presenter.handle_intent(intentlib.play_card(card.uid, target))
-                return True
-            self.presenter.handle_intent(intentlib.end_turn())
-            return True
-
+            return self._combat(view_model)
         if view_model.choices:
-            affordable = [item for item in view_model.choices if getattr(item, "enabled", True)]
-            if screen == "shop":
-                pick = affordable[-1] if affordable else None
-            else:
-                pick = affordable[0] if affordable else None
-            if pick is not None:
-                self.presenter.handle_intent(intentlib.choose_option(pick.index))
-                return True
+            return self._choices(view_model)
         return False
 
 
