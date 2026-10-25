@@ -27,6 +27,17 @@ def advance_to(run, enemy, index: int):
     return enemy.intent
 
 
+def boss_heal_value(boss_id: str = "corrupted_bishop") -> int:
+    """Read the heal amount from the definition so tuning never breaks the test."""
+    for action in enemies.ENEMY_DEFS[boss_id]["patterns"]:
+        if action.get("kind") != enemies.COMPOSITE:
+            continue
+        for sub in action.get("actions", []):
+            if sub.get("kind") == enemies.HEAL:
+                return int(sub["value"])
+    return 0
+
+
 class CompositeActionTest(unittest.TestCase):
     def test_depth_lord_applies_vulnerable_and_block_in_one_turn(self):
         run, enemy = boss_run("depth_lord")
@@ -47,7 +58,7 @@ class CompositeActionTest(unittest.TestCase):
 
         game_state.apply_command(run, cmdlib.end_turn())
 
-        self.assertEqual(8, enemy.hp - before, "heal 8 applied")
+        self.assertEqual(boss_heal_value(), enemy.hp - before, "heal matches the definition")
         self.assertEqual(3, enemy.statuses.get("strength"), "strength applied")
 
     def test_bishop_heal_does_not_exceed_max_hp(self):
@@ -78,7 +89,7 @@ class IntentLabelTest(unittest.TestCase):
 
     def test_heal_label_is_honest(self):
         label = enemies.intent_label(enemies.ENEMY_DEFS["corrupted_bishop"]["patterns"][1])
-        self.assertIn("自愈 8", label)
+        self.assertIn(f"自愈 {boss_heal_value()}", label)
 
     def test_plain_actions_keep_their_old_labels(self):
         self.assertEqual("攻击 13", enemies.intent_label({"kind": enemies.ATTACK, "value": 13}))
