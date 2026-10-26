@@ -46,7 +46,8 @@ python -m pip install pygame-ce  # 只有想跑精美视图时才需要
 | 主干 | `main` 保持可运行，**只通过 PR 合入** |
 | 分支名 | `feature/<主题>`、`fix/<主题>`、`docs/<主题>` |
 | 提交信息 | `type(scope): summary`，英文；type ∈ feat/fix/refactor/test/docs/balance/chore |
-| PR 必须包含 | ① 测试结果 ② UI 改动附截图 ③ 影响面与回退方式 |
+| PR 必须包含 | ① 动机 ② 影响面与回退方式 ③ 测试结果（UI 改动再附截图）—— 三条缺一不可 |
+| 粒度 | **一个 PR 只做一件事**；把修 bug、调平衡、改文档混在一个提交里会让审查与回滚都变贵 |
 | 审查 | 至少一轮；定量问题（数值/性能）要求给数据，不接受"感觉" |
 
 ### 2. 硬约束（有测试强制，别绕）
@@ -57,8 +58,26 @@ python -m pip install pygame-ce  # 只有想跑精美视图时才需要
 4. **测试门槛**：`python -m unittest discover -s tests -t .` 必须全绿；涉及数值改动还要跑 `tools/smoke_headless.py` 确认 0 崩溃、胜率在 35–55%。
 5. **文案与数值同步**：事件/商店/卡面的 `label`/`detail` 字符串直接渲染到 UI，改数值必须同步改文案，否则 UI 会说谎。
 6. **美术**：SVG 是源（`assets/svg/`），PNG 入库（`assets/generated/`），文字不进图片。
+7. **提交卫生**：`__pycache__/`、`.venv/`、`.pylibs/`、构建产物一律不入库（提交前 `git status` 自查）；提交信息里不夹带无关文件。
+8. **平衡口径**：验收数字必须 `--runs 100`。n=30 的置信区间约 ±9pt，5pt 的改动在 n=30 下**看不出真假**（本项目已经因此误报过一次：同一配置 random 策略 16.7% ↔ 34.0%）。
+9. **环境受限时的替代验证**：若测试因环境跑不了（例如沙箱禁止在 `mkdtemp` 目录里建子目录），不能只说"环境问题"——要写清根因并给出替代验证（如 `python tools/run_shimmed_tests.py` 用替身目录实跑），否则等于没验证。
 
-### 3. 常见坑
+### 3. 合并纪律（多个 PR 并行时）
+
+1. **先做集成分支**：并行 PR 不要逐个盲合。建 `integration/<主题>`，把它们合到一起，在**合并后的整体**上跑测试与审查——单个 PR 各自绿灯不代表合起来没冲突（本项目吃过：Boss 复合动作让平衡脚本的伤害估算失效，单独合谁都不会红）。
+2. **冲突中断必须重试**：`git merge` 因冲突停下时，后续的 merge 命令会被 git 拒绝。修完冲突后要**逐条重跑**剩余的 merge，并用 `git merge-base --is-ancestor <branch> HEAD` 确认每个分支都真的进了 HEAD（本项目吃过：一次合并把 demo 分支整个漏掉，PR 里说的功能根本不存在）。
+3. **S1 不进入合并**：审查标为 S1（会真坏）的问题必须在合并前修掉，不能"边合边修"。S2/S3 可以随下一轮处理，但要在 PR 里列明。
+4. **合并前检查表**：
+
+```
+[ ] python -m unittest discover -s tests -t .        # 全绿，或写明环境限制 + 替代验证
+[ ] python tools/smoke_headless.py --runs 100 --mode all   # 0 崩溃、胜率在 35–55%
+[ ] git merge-base --is-ancestor <每个待合分支> HEAD      # 集成分支场景必查
+[ ] PR 描述三要素齐备（动机 / 影响面 / 测试结果）
+[ ] UI 改动附截图
+```
+
+### 4. 常见坑
 
 | 现象 | 原因/解法 |
 |---|---|
