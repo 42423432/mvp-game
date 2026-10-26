@@ -19,7 +19,7 @@ SKIP_DIRS = {
 }
 
 # composition roots may talk to the backend, but only from inside a function
-COMPOSITION_ROOTS = {"cli.py", "gui.py", "pygame_gui.py"}
+COMPOSITION_ROOTS = {"cli.py", "gui.py", "pygame_gui.py", "web_gui.py"}
 
 
 def _pattern(module: str):
