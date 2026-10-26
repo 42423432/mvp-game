@@ -21,7 +21,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Card game pygame frontend")
     parser.add_argument("--api", default="inproc", help="'inproc' or http://host:port")
     parser.add_argument("--backend-api", default="v1", choices=("v1", "v1-on-v2", "v2"))
-    parser.add_argument("--store", default="memory", choices=("memory", "json", "sqlite"))
+    parser.add_argument("--store", default="json", choices=("memory", "json", "sqlite"))
     parser.add_argument("--base-dir", default="var")
     parser.add_argument("--mode", default=None, choices=("classic", "daily", "endless"))
     parser.add_argument("--seed", type=int, default=None)
@@ -46,8 +46,7 @@ def main(argv=None) -> int:
 
     port = build_port(args.api, args.backend_api, args.store, args.base_dir)
     presenter = RunPresenter(port, input_mode=args.input)
-    presenter.start(args.mode, args.seed)
-    PygameApp(presenter).run()
+    PygameApp(presenter, seed=args.seed, mode=args.mode, base_dir=args.base_dir).run()
     return 0
 
 

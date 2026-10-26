@@ -2,15 +2,16 @@
 
 import os
 import random
+import time
 
 from frontend.input import intents as intentlib
 
-from . import animate, assets, screens, sfx, theme
+from . import animate, assets, menu, saveload, screens, sfx, theme
 from .draw import text
 
 
 class PygameApp:
-    def __init__(self, presenter, headless: bool = False, size=(theme.WIDTH, theme.HEIGHT)):
+    def __init__(self, presenter, headless: bool = False, size=(theme.WIDTH, theme.HEIGHT), seed=None, mode=None, base_dir="var"):
         if headless:
             os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
         import pygame
@@ -54,6 +55,18 @@ class PygameApp:
         self.last_screen = ""
         self.last_enemy_hp = {}
         self.fps = 0
+
+        self.seed = seed
+        self.in_menu = presenter.session_id is None
+        valid_modes = {entry[0] for entry in menu.MODES}
+        self.menu_mode = mode if mode in valid_modes else menu.MODES[0][0]
+
+        self.base_dir = base_dir
+        self.save_slots = saveload.load_slots(base_dir)
+        self.saving = False
+        self.picker_layout = None
+        self.resume_error = ""
+        self.menu_screen = "main"
 
     # ---------- state sync ----------
     def _enemy_center(self, eid=None):
@@ -151,7 +164,11 @@ class PygameApp:
                         self.hovered_index = hand_card.index
                         break
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            self._on_press(self._to_canvas(event.pos))
+            pos = self._to_canvas(event.pos)
+            if self.in_menu:
+                self._on_menu_press(pos)
+            else:
+                self._on_press(pos)
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self._on_release(self._to_canvas(event.pos))
         elif event.type == pygame.VIDEORESIZE:
@@ -160,8 +177,54 @@ class PygameApp:
     def _on_key(self, event) -> None:
         pygame = self.pygame
         char = (event.unicode or "").lower()
-        if char in ("q",) or event.key == pygame.K_ESCAPE:
+        if self.saving:
+            if event.key == pygame.K_ESCAPE or char == "s":
+                self.saving = False
+                return
+            if char in ("1", "2", "3"):
+                self._save_and_quit(int(char) - 1)
+                return
+            return
+        if char == "q":
             self.running = False
+            return
+        if self.in_menu:
+            if event.key == pygame.K_ESCAPE:
+                self._menu_back()
+                return
+            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                if self.menu_screen == "main":
+                    self.menu_screen = "select"
+                elif self.menu_screen == "newgame":
+                    self._start_game()
+                return
+            if self.menu_screen == "newgame":
+                if char in ("1", "2", "3"):
+                    self.menu_mode = menu.MODES[int(char) - 1][0]
+                    return
+                if event.key in (pygame.K_LEFT, pygame.K_UP):
+                    self._cycle_mode(False)
+                    return
+                if event.key in (pygame.K_RIGHT, pygame.K_DOWN):
+                    self._cycle_mode(True)
+                    return
+            elif self.menu_screen == "load":
+                if char in ("1", "2", "3"):
+                    self._resume(int(char) - 1)
+                    return
+            elif self.menu_screen == "select":
+                if char == "1":
+                    self.menu_screen = "newgame"
+                    return
+                if char == "2":
+                    self.menu_screen = "load"
+                    return
+            return
+        if event.key == pygame.K_ESCAPE:
+            self.running = False
+            return
+        if char == "s":
+            self.saving = True
             return
         if char in ("e", " "):
             self._send(intentlib.end_turn())
@@ -196,12 +259,17 @@ class PygameApp:
         self._send(intentlib.select_target(alive[(position + 1) % len(alive)].eid))
 
     def _on_press(self, pos) -> None:
+        if self.saving:
+            self._on_save_press(pos)
+            return
         if self.layout is None:
             return
         for rect, action in reversed(self.layout.buttons):
             if rect.collidepoint(pos):
                 kind, value = action
-                if kind == "end_turn":
+                if kind == "save_quit":
+                    self.saving = True
+                elif kind == "end_turn":
                     self._send(intentlib.end_turn())
                 elif kind == "choice":
                     self._send(intentlib.choose_option(value))
@@ -237,9 +305,135 @@ class PygameApp:
         self.sfx.play("block")
         self.presenter.message = "拖到敌人身上才会出牌"
 
+    # ---------- menu ----------
+    def _on_menu_press(self, pos) -> None:
+        if self.layout is None:
+            return
+        for rect, action in reversed(self.layout.buttons):
+            if rect.collidepoint(pos):
+                kind, value = action
+                if kind == "menu":
+                    self.menu_screen = value
+                elif kind == "mode":
+                    self.menu_mode = value
+                elif kind == "slot":
+                    self._resume(value)
+                elif kind == "start":
+                    self._start_game()
+                elif kind == "quit":
+                    self.running = False
+                return
+
+    def _start_game(self) -> None:
+        self.presenter.start(self.menu_mode, self.seed)
+        self.in_menu = False
+        self.resume_error = ""
+        self._reset_run_feedback()
+
+    def _resume(self, index: int) -> None:
+        slot = self.save_slots[index] if 0 <= index < len(self.save_slots) else None
+        if not slot:
+            return
+        try:
+            self.presenter.resume(slot["session_id"])
+        except Exception:  # noqa: BLE001 - a stale slot should never brick the menu
+            saveload.clear_slot(self.base_dir, index)
+            self.save_slots[index] = None
+            self.resume_error = "存档已失效，无法继续"
+            return
+        self.in_menu = False
+        self.menu_mode = slot.get("mode") or self.menu_mode
+        self.resume_error = ""
+        self._reset_run_feedback()
+
+    def _save_meta(self) -> dict:
+        state = self.presenter.state or {}
+        session = state.get("session") or {}
+        return {
+            "session_id": self.presenter.session_id,
+            "mode": session.get("mode", self.menu_mode),
+            "floor": session.get("floor", 1),
+            "hp": session.get("hp", 0),
+            "max_hp": session.get("max_hp", 0),
+            "gold": session.get("gold", 0),
+            "screen": state.get("screen", "map"),
+            "saved_at": int(time.time()),
+        }
+
+    def _save_and_quit(self, index: int) -> None:
+        saveload.write_slot(self.base_dir, index, self._save_meta())
+        self.save_slots = saveload.load_slots(self.base_dir)
+        self._return_to_menu()
+
+    def _return_to_menu(self) -> None:
+        """Leave the run (it stays saved) and show the title screen again."""
+        self.in_menu = True
+        self.menu_screen = "main"
+        self.saving = False
+        self.picker_layout = None
+        self.resume_error = ""
+        self.floats.clear()
+        self.flying.clear()
+        self.particles.clear()
+        self.banner = None
+        self.flash.clear()
+        self.shake = animate.Shake()
+        self._reset_run_feedback()
+
+    def _save_count(self) -> int:
+        return sum(1 for slot in self.save_slots if slot)
+
+    def _menu_back(self) -> None:
+        back = {"select": "main", "newgame": "select", "load": "select"}.get(self.menu_screen)
+        if back is None:
+            self.running = False
+        else:
+            self.menu_screen = back
+
+    def _on_save_press(self, pos) -> None:
+        if self.picker_layout is None:
+            return
+        for rect, action in reversed(self.picker_layout.buttons):
+            if rect.collidepoint(pos):
+                kind, value = action
+                if kind == "save_slot":
+                    self._save_and_quit(value)
+                elif kind == "cancel_save":
+                    self.saving = False
+                return
+
+    def _reset_run_feedback(self) -> None:
+        self.page = 0
+        self.last_screen = ""
+        self.last_hp = None
+        self.last_block = None
+        self.last_gold = None
+        self.last_turn = 0
+        self.last_outcome = ""
+        self.last_enemy_hp = {}
+        self.hovered_index = None
+        self.dragging = None
+
+    def _cycle_mode(self, forward: bool) -> None:
+        keys = [entry[0] for entry in menu.MODES]
+        position = keys.index(self.menu_mode)
+        delta = 1 if forward else -1
+        self.menu_mode = keys[(position + delta) % len(keys)]
+
     # ---------- frame ----------
     def render_once(self, dt: float = 0.016) -> None:
         pygame = self.pygame
+        if self.in_menu:
+            if self.menu_screen == "select":
+                self.layout = menu.select(self.canvas, self._save_count())
+            elif self.menu_screen == "newgame":
+                self.layout = menu.newgame(self.canvas, self.menu_mode)
+            elif self.menu_screen == "load":
+                self.layout = menu.load(self.canvas, self.save_slots, self.resume_error)
+            else:
+                self.layout = menu.main(self.canvas)
+            self._present()
+            return
         view_model = self.presenter.view_model()
 
         current_uids = {hand_card.uid for hand_card in view_model.hand}
@@ -282,7 +476,10 @@ class PygameApp:
                 self.floats.remove(entry)
                 continue
             surface = theme.font(entry.size, True).render(entry.value, True, entry.colour)
+            shadow_surf = theme.font(entry.size, True).render(entry.value, True, (12, 14, 20))
             surface.set_alpha(entry.alpha)
+            shadow_surf.set_alpha(entry.alpha)
+            self.canvas.blit(shadow_surf, (entry.x + 2, entry.y + 2))
             self.canvas.blit(surface, (entry.x, entry.y))
         if self.banner is not None:
             if not self.banner.update(dt):
@@ -299,6 +496,8 @@ class PygameApp:
         self._card_visuals = self._snapshot_hand()
 
         self.shake.update(dt)
+        if self.saving:
+            self.picker_layout = menu.save_picker(self.canvas, self.save_slots)
         self._present()
 
     def _to_canvas(self, pos):

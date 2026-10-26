@@ -5,6 +5,8 @@ ATTACK_MULTI = "attack_multi"
 BLOCK = "block"
 DEBUFF = "debuff"
 BUFF = "buff"
+COMPOSITE = "composite"
+HEAL = "heal"
 
 TIER_NORMAL = "normal"
 TIER_ELITE = "elite"
@@ -87,21 +89,23 @@ ENEMY_DEFS = {
         ],
     },
     "depth_lord": {
-        "name": "深渊之主", "tier": TIER_BOSS, "hp": (100, 100),
+        # 深渊之主：越打越凶。易伤+格挡同回合、力量+重击同回合，逼玩家在「攒伤害」和「留格挡」之间选。
+        "name": "深渊之主", "tier": TIER_BOSS, "hp": (62, 62),
         "patterns": [
             {"kind": ATTACK, "value": 13},
-            {"kind": DEBUFF, "status": "vulnerable", "value": 2},
-            {"kind": BLOCK, "value": 15},
-            {"kind": ATTACK, "value": 26},
+            {"kind": ATTACK, "value": 18},
+            {"kind": COMPOSITE, "actions": [{"kind": DEBUFF, "status": "vulnerable", "value": 2}, {"kind": BLOCK, "value": 15}]},
+            {"kind": COMPOSITE, "actions": [{"kind": BUFF, "value": 1}, {"kind": ATTACK, "value": 10}]},
         ],
     },
     "corrupted_bishop": {
-        "name": "腐化主教", "tier": TIER_BOSS, "hp": (96, 102),
+        # 腐化主教：自愈+爆发。强化与自愈同回合、虚弱与攻击同回合、双击与护甲同回合，拖久了会被回血拖死。
+        "name": "腐化主教", "tier": TIER_BOSS, "hp": (70, 76),
         "patterns": [
             {"kind": ATTACK, "value": 10},
-            {"kind": BUFF, "value": 3},
-            {"kind": DEBUFF, "status": "weak", "value": 2},
-            {"kind": ATTACK_MULTI, "value": 9, "hits": 2},
+            {"kind": COMPOSITE, "actions": [{"kind": BUFF, "value": 3}, {"kind": HEAL, "value": 8}]},
+            {"kind": COMPOSITE, "actions": [{"kind": DEBUFF, "status": "weak", "value": 2}, {"kind": ATTACK, "value": 9}]},
+            {"kind": COMPOSITE, "actions": [{"kind": ATTACK_MULTI, "value": 9, "hits": 2}, {"kind": BLOCK, "value": 10}]},
         ],
     },
 }
@@ -116,11 +120,16 @@ INTENT_LABELS = {
     BLOCK: "防御 {value}",
     DEBUFF: "削弱",
     BUFF: "强化",
+    HEAL: "自愈 {value}",
 }
 
 
 def intent_label(intent: dict) -> str:
-    kind = (intent or {}).get("kind", ATTACK)
+    intent = intent or {}
+    kind = intent.get("kind", ATTACK)
+    if kind == COMPOSITE:
+        parts = [intent_label(action) for action in intent.get("actions") or []]
+        return " + ".join(part for part in parts if part)
     template = INTENT_LABELS.get(kind, "未知")
     try:
         return template.format(**intent)

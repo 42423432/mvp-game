@@ -6,12 +6,16 @@ STRENGTH = "strength"
 VULNERABLE = "vulnerable"
 WEAK = "weak"
 POISON = "poison"
+THORNS = "thorns"
+STUN = "stun"
 
 STATUS_LABELS = {
     STRENGTH: "力量",
     VULNERABLE: "易伤",
     WEAK: "虚弱",
     POISON: "中毒",
+    THORNS: "荆棘",
+    STUN: "眩晕",
 }
 
 DECAYING = (VULNERABLE, WEAK)
@@ -124,6 +128,7 @@ class CombatState:
     player: PlayerState = field(default_factory=PlayerState)
     turn: int = 1
     phase: str = "player"
+    energy_next: int = 0
     events: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -136,6 +141,7 @@ class CombatState:
             "player": self.player.to_dict(),
             "turn": self.turn,
             "phase": self.phase,
+            "energy_next": self.energy_next,
             "events": list(self.events),
         }
 
@@ -150,6 +156,7 @@ class CombatState:
             player=PlayerState.from_dict(data.get("player")),
             turn=int(data.get("turn", 1)),
             phase=data.get("phase", "player"),
+            energy_next=int(data.get("energy_next", 0)),
             events=[dict(e) for e in (data.get("events") or [])],
         )
 

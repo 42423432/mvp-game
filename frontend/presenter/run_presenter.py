@@ -25,6 +25,19 @@ class RunPresenter(BasePresenter):
         self.log = render_events((self.state or {}).get("events") or [], limit=self.log_limit * 2)
         return health
 
+    def resume(self, session_id: str) -> dict:
+        """Load a previously persisted session through the existing state() port."""
+        health = self.port.ping()
+        if not api_version.compatible(health.get("api_version")):
+            raise ContractError(
+                ErrorCode.VERSION_MISMATCH,
+                f"后端 API 版本 {health.get('api_version')} 与前端不兼容（支持主版本 {api_version.SUPPORTED_MAJOR}）",
+            )
+        self.session_id = session_id
+        self.state = codec.decode_state(self.port.state(session_id)["state"])
+        self.log = render_events((self.state or {}).get("events") or [], limit=self.log_limit * 2)
+        return health
+
     def apply(self, command: dict) -> dict:
         if self.session_id is None:
             return {"ok": False, "message": "尚未开始"}
