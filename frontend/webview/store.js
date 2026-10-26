@@ -27,6 +27,8 @@ export function createStore() {
   const enemies = computed(() => (combat.value ? combat.value.enemies : []));
   const aliveEnemies = computed(() => enemies.value.filter((enemy) => enemy.alive));
   const hand = computed(() => (combat.value ? combat.value.hand : []));
+  const choices = computed(() => (state.view && state.view.choices) || []);
+  const story = computed(() => (state.view && state.view.story) || null);
 
   function assetUrl(folder, name) {
     return `/assets/generated/${name}.png`;
@@ -180,7 +182,7 @@ export function createStore() {
   }
 
   return {
-    state, session, combat, screen, enemies, aliveEnemies, hand,
+    state, session, combat, screen, enemies, aliveEnemies, hand, choices, story,
     boot, playCard, endTurn, usePotion, selectTarget, chooseOption,
     cardBody, cardFrame, kindIcon, intentIcon, isHostile, assetUrl,
   };

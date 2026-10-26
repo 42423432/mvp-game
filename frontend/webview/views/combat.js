@@ -1,5 +1,4 @@
-// View: declarative combat screen. Reads the ViewModel, emits commands, owns no rules.
-import { store as storeRef } from "../app.js";
+// View: declarative combat screen. Reads the ViewModel through props, emits commands, owns no rules.
 
 export const CombatView = {
   props: ["store"],
@@ -38,7 +37,7 @@ export const CombatView = {
       <div class="spacer"></div>
       <div class="hp-block">
         <div class="hp-label"><span>生命</span><span>{{ session.hp }}/{{ session.max_hp }}</span></div>
-        <div class="bar"><i :style="{ "--fill": (session.hp / Math.max(1, session.max_hp) * 100) + "%" }"></i></div>
+        <div class="bar"><i :style="{ '--fill': (session.hp / Math.max(1, session.max_hp) * 100) + '%' }"></i></div>
       </div>
       <div class="gold-chip">
         <img src="/assets/generated/icon_coin.png" alt="">
@@ -72,7 +71,7 @@ export const CombatView = {
             <span class="enemy-name">{{ enemy.name }}</span>
           </div>
           <div class="enemy-hpbar">
-            <div class="bar"><i :style="{ "--fill": (hpRatio(enemy) * 100) + '%' }"></i><span>{{ enemy.hp }}/{{ enemy.max_hp }}</span></div>
+            <div class="bar"><i :style="{ '--fill': (hpRatio(enemy) * 100) + '%' }"></i><span>{{ enemy.hp }}/{{ enemy.max_hp }}</span></div>
           </div>
           <div class="intent" :class="{ hostile: hostile(enemy) }" v-if="enemy.alive && enemy.intent && enemy.intent.label">
             <img :src="intent(enemy)" alt="">
