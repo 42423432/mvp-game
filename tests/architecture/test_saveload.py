@@ -47,6 +47,17 @@ class SaveLoadTest(unittest.TestCase):
                 handle.write("{this is not json")
             self.assertEqual([None, None, None], saveload.load_slots(base_dir))
 
+    def test_rejects_out_of_range_slot(self):
+        """A negative index used to silently overwrite the last slot."""
+        with tempfile.TemporaryDirectory() as base_dir:
+            for bad in (-1, 3, 99):
+                with self.assertRaises(ValueError):
+                    saveload.write_slot(base_dir, bad, slot())
+                with self.assertRaises(ValueError):
+                    saveload.clear_slot(base_dir, bad)
+            self.assertEqual([None, None, None], saveload.load_slots(base_dir))
+
+
 
 if __name__ == "__main__":
     unittest.main()

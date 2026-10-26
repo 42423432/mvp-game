@@ -331,7 +331,7 @@ class PygameApp:
         self._reset_run_feedback()
 
     def _resume(self, index: int) -> None:
-        slot = self.save_slots[index] if index < len(self.save_slots) else None
+        slot = self.save_slots[index] if 0 <= index < len(self.save_slots) else None
         if not slot:
             return
         try:

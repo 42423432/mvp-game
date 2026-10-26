@@ -97,10 +97,11 @@ def _draw_brand(surface) -> None:
     title_font = theme.font(56, True)
     title = title_font.render(TITLE, True, theme.TEXT)
     title_rect = title.get_rect(center=(cx, 148))
-    halo = pygame.Surface((title.get_width() + 90, title.get_height() + 60), pygame.SRCALPHA)
-    for step in range(5, 0, -1):
-        pygame.draw.rect(halo, (*theme.GOLD, 6), halo.get_rect().inflate(-step * 9, -step * 9), border_radius=18 + step)
-    surface.blit(halo, (title_rect.x - 45, title_rect.y - 30))
+    halo = pygame.Surface((title.get_width() + 160, 132), pygame.SRCALPHA)
+    for step in range(6):
+        alpha = max(2, 9 - step)
+        pygame.draw.ellipse(halo, (*theme.GOLD, alpha), halo.get_rect().inflate(-step * 22, -step * 18))
+    surface.blit(halo, (cx - halo.get_width() // 2, title_rect.centery - halo.get_height() // 2))
     surface.blit(title_font.render(TITLE, True, (10, 12, 20)), (title_rect.x + 3, title_rect.y + 4))
     surface.blit(title, title_rect)
 

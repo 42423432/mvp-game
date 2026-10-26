@@ -12,6 +12,13 @@ SLOT_COUNT = 3
 _INDEX_FILENAME = "pygame_saves.json"
 
 
+def _check_index(index) -> int:
+    """Reject anything that is not 0..SLOT_COUNT-1: a negative index would silently hit the last slot."""
+    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < SLOT_COUNT:
+        raise ValueError(f"slot index must be 0..{SLOT_COUNT - 1}, got {index!r}")
+    return index
+
+
 def _path(base_dir: str) -> str:
     return os.path.join(base_dir, _INDEX_FILENAME)
 
@@ -41,12 +48,14 @@ def _save(base_dir: str, slots: list) -> None:
 
 
 def write_slot(base_dir: str, index: int, meta: dict) -> None:
+    index = _check_index(index)
     slots = load_slots(base_dir)
     slots[index] = meta
     _save(base_dir, slots)
 
 
 def clear_slot(base_dir: str, index: int) -> None:
+    index = _check_index(index)
     slots = load_slots(base_dir)
     slots[index] = None
     _save(base_dir, slots)
