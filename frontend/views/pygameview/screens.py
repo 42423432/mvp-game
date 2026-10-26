@@ -1,6 +1,7 @@
 """Screen drawing. Pure: takes a view model, returns the clickable areas."""
 
 import math
+import random
 
 import pygame
 
@@ -78,18 +79,97 @@ def _ground_layer(size):
     return layer
 
 
+_vignette_cache = {}
+_ember_specs = None
+_ember_dots = {}
+
+
+def _vignette(size):
+    """Cached radial darkening toward the edges, a cheap cinematic frame."""
+    cached = _vignette_cache.get(size)
+    if cached is not None:
+        return cached
+    small = 96
+    base = pygame.Surface((small, small), pygame.SRCALPHA)
+    center = small / 2
+    edge_radius = small * 0.72
+    for y in range(small):
+        for x in range(small):
+            distance = math.hypot(x - center, y - center) / edge_radius
+            if distance > 1:
+                base.set_at((x, y), (6, 8, 16, 50))
+            elif distance > 0.70:
+                ratio = (distance - 0.70) / 0.30
+                base.set_at((x, y), (6, 8, 16, int(50 * ratio * ratio)))
+    _vignette_cache[size] = pygame.transform.smoothscale(base, size)
+    return _vignette_cache[size]
+
+
+def _embers():
+    """Deterministic field of rising candle-motes, warmed by the gold palette."""
+    global _ember_specs
+    if _ember_specs is None:
+        rng = random.Random(21)
+        span = theme.HEIGHT + 60
+        specs = []
+        for _ in range(40):
+            specs.append((
+                rng.uniform(24, theme.WIDTH - 24),
+                rng.uniform(0.0, span),
+                rng.choice((1, 2, 2, 3)),
+                rng.uniform(14, 46),
+                rng.uniform(0.0, 6.28),
+                rng.uniform(0.5, 1.4),
+            ))
+        _ember_specs = specs
+    return _ember_specs
+
+
+def _ember_dot(size, bright):
+    key = (size, bright)
+    cached = _ember_dots.get(key)
+    if cached is not None:
+        return cached
+    dimension = size * 2 + 2
+    dot = pygame.Surface((dimension, dimension), pygame.SRCALPHA)
+    center = dimension / 2
+    peak = 170 if bright else 84
+    for y in range(dimension):
+        for x in range(dimension):
+            distance = math.hypot(x - center, y - center) / center
+            if distance < 1:
+                dot.set_at((x, y), (255, 198, 122, int(peak * (1 - distance) ** 2)))
+    _ember_dots[key] = dot
+    return dot
+
+
+def _draw_embers(surface):
+    ticks = pygame.time.get_ticks() / 1000.0
+    span = theme.HEIGHT + 60
+    for x, base_y, size, speed, phase, wobble in _embers():
+        y = (base_y - ticks * speed) % span - 30
+        drift_x = x + math.sin(ticks * wobble + phase * 5.0) * 16
+        dot = _ember_dot(size, math.sin(ticks * 2.4 + phase * 9.0) > 0.0)
+        surface.blit(dot, (int(drift_x - dot.get_width() / 2), int(y - dot.get_height() / 2)))
+
+
 def background(surface):
     surface.blit(vertical_gradient((theme.WIDTH, theme.HEIGHT), theme.BG_TOP, theme.BG_BOTTOM), (0, 0))
     layer = pygame.Surface((theme.WIDTH, theme.HEIGHT), pygame.SRCALPHA)
-    for radius, colour in ((560, (96, 62, 168, 30)), (380, (44, 96, 158, 24)), (250, (150, 96, 44, 16))):
-        pygame.draw.circle(layer, colour, (theme.WIDTH // 2, theme.HEIGHT + 80), radius)
-    pygame.draw.circle(layer, (78, 100, 150, 22), (theme.FIELD_W // 2, 300), 330)
+    # warm torchlight rises from the floor; cool depth glows crown the upper corners.
+    pygame.draw.circle(layer, (150, 96, 44, 28), (theme.WIDTH // 2, theme.HEIGHT + 120), 620)
+    pygame.draw.circle(layer, (196, 130, 60, 20), (theme.WIDTH // 2, theme.HEIGHT + 40), 420)
+    pygame.draw.circle(layer, (44, 96, 158, 20), (theme.WIDTH * 0.15, 150), 300)
+    pygame.draw.circle(layer, (96, 62, 168, 18), (theme.WIDTH * 0.87, 120), 320)
+    pygame.draw.circle(layer, (126, 112, 82, 16), (theme.FIELD_W // 2, 300), 360)
     for x in range(0, theme.WIDTH, 56):
-        pygame.draw.line(layer, (150, 180, 230, 8), (x, 100), (x, theme.HEIGHT))
+        pygame.draw.line(layer, (150, 180, 230, 7), (x, 100), (x, theme.HEIGHT))
     for y in range(100, theme.HEIGHT, 56):
-        pygame.draw.line(layer, (150, 180, 230, 8), (0, y), (theme.WIDTH, y))
+        pygame.draw.line(layer, (150, 180, 230, 7), (0, y), (theme.WIDTH, y))
     surface.blit(layer, (0, 0))
     surface.blit(_ground_layer((theme.WIDTH, theme.HEIGHT)), (0, 0))
+    _draw_embers(surface)
+    surface.blit(_vignette((theme.WIDTH, theme.HEIGHT)), (0, 0))
 
 
 def header(surface, view_model):
@@ -97,7 +177,8 @@ def header(surface, view_model):
     shadow(surface, rect, radius=16, spread=6, alpha=70)
     panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=16)
     top_highlight(surface, rect, radius=16, alpha=22, height=26)
-    text(surface, view_model.title, (rect.x + 22, rect.y + 12), theme.FONT_TITLE, theme.TEXT, bold=True)
+    title = text(surface, view_model.title, (rect.x + 22, rect.y + 12), theme.FONT_TITLE, theme.TEXT, bold=True)
+    pygame.draw.line(surface, theme.GOLD, (rect.x + 22, rect.y + 45), (rect.x + 22 + title.width, rect.y + 45), 2)
     subtitle = view_model.subtitle
     extras = [value for value in (view_model.statuses, f"牌组 {view_model.deck_size}") if value]
     if extras:
@@ -191,6 +272,20 @@ def end_turn_button(surface, layout):
         glow(surface, rect, theme.ACCENT, radius=14, strength=3)
     text(surface, "结束回合  [E]", rect.center, theme.FONT_H2, theme.ACCENT if hovered else theme.TEXT, bold=True, anchor="center")
     layout.button(rect, ("end_turn", None))
+
+
+def save_quit_button(surface, layout):
+    """Secondary action tucked under the potion column: save to a slot, then return to the menu."""
+    rect = pygame.Rect(48, 596, 168, 46)
+    hovered = rect.collidepoint(pointer())
+    if not draw_nine(surface, rect, assets.load("btn_hover" if hovered else "btn_normal"), 0.07):
+        panel(surface, rect, theme.PANEL_LIGHT if hovered else theme.PANEL,
+              theme.ACCENT if hovered else theme.PANEL_EDGE, radius=12, width=2 if hovered else 1)
+    if hovered:
+        glow(surface, rect, theme.ACCENT, radius=12, strength=2)
+    text(surface, "保存并退出  [S]", rect.center, theme.FONT_SMALL,
+         theme.ACCENT if hovered else theme.MUTED, bold=True, anchor="center")
+    layout.button(rect, ("save_quit", None))
 
 
 
@@ -549,6 +644,7 @@ def combat(surface, view_model, hovered_index, dragging_index, flash_ids, shake_
     piles_panel(surface, view_model)
     potion_slots(surface, view_model, layout)
     end_turn_button(surface, layout)
+    save_quit_button(surface, layout)
 
     drop_eid = None
     if dragging_index is not None:
@@ -581,11 +677,28 @@ def choice_card(surface, choice, rect, hovered):
     """A selection rendered as a real card, so reward/shop screens match the hand."""
     payload = choice.card or {}
     kind = payload.get("type", "技能")
-    surface.blit(_card_body(rect.size, kind), rect.topleft)
-    edge = theme.ACCENT if hovered else theme.KIND_EDGE.get(kind, theme.PANEL_EDGE)
-    pygame.draw.rect(surface, edge, rect, width=2 if hovered else 1, border_radius=14)
+    rarity = payload.get("rarity", "common")
+    body = assets.card_body(kind, rect.size)
+    if body is not None:
+        surface.blit(body, rect.topleft)
+    else:
+        surface.blit(_card_body(rect.size, kind), rect.topleft)
+    frame = assets.card_frame("common" if rarity == "starter" else rarity, rect.size)
+    if frame is not None:
+        surface.blit(frame, rect.topleft)
+    else:
+        edge = theme.ACCENT if hovered else theme.KIND_EDGE.get(kind, theme.PANEL_EDGE)
+        pygame.draw.rect(surface, edge, rect, width=2 if hovered else 1, border_radius=14)
     if hovered:
         glow(surface, rect, theme.ACCENT, radius=14, strength=3)
+    glow_name = {"rare": "card_glow_rare", "uncommon": "card_glow_uncommon"}.get(rarity)
+    if glow_name is None and kind == "能力":
+        glow_name = "card_glow_power"
+    if glow_name is not None:
+        level = (pygame.time.get_ticks() // 260) % 4
+        glow_art = _glow_variant(glow_name, rect.size, level)
+        if glow_art is not None:
+            surface.blit(glow_art, rect.topleft)
 
     text(surface, str(payload.get("cost", 0)), (rect.x + 16, rect.y + 8), 32, theme.ACCENT, bold=True)
     text(surface, payload.get("name", choice.label), (rect.x + 56, rect.y + 16), theme.FONT_H2, theme.TEXT, bold=True)
