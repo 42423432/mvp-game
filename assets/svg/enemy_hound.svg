@@ -1,18 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ce7474"/>
-      <stop offset="1" stop-color="#7f3f3f"/>
+    <linearGradient id="b" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0" stop-color="#cc6a6a"/>
+      <stop offset="1" stop-color="#6b2b2b"/>
     </linearGradient>
-    <radialGradient id="shine" cx="0.32" cy="0.22" r="0.7">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
   </defs>
-  <circle cx="64" cy="64" r="48" fill="none" stroke="#f0b429" stroke-opacity="0.30" stroke-width="4"/>
-  <ellipse cx="64" cy="112" rx="40" ry="7" fill="#000000" fill-opacity="0.45"/>
-  <path d="M44 34 C58 34 66 46 66 62 C66 82 56 96 44 96 C32 96 22 82 22 62 C22 46 30 34 44 34 Z M84 34 C98 34 106 46 106 62 C106 82 96 96 84 96 C72 96 62 82 62 62 C62 46 70 34 84 34 Z" fill="url(#b)" stroke="#0f1218" stroke-opacity="0.55" stroke-width="3"/>
-  <path d="M44 34 C58 34 66 46 66 62 C66 82 56 96 44 96 C32 96 22 82 22 62 C22 46 30 34 44 34 Z M84 34 C98 34 106 46 106 62 C106 82 96 96 84 96 C72 96 62 82 62 62 C62 46 70 34 84 34 Z" fill="url(#shine)"/>
+  <circle cx="64" cy="60" r="49" fill="none" stroke="#f0b429" stroke-opacity="0.24" stroke-width="3.5"/>
+  <ellipse cx="64" cy="113" rx="38" ry="7.5" fill="#000000" fill-opacity="0.5"/>
   
-  <circle cx="44" cy="58" r="9" fill="#f7fbff"/><circle cx="44" cy="59" r="4" fill="#1a1c22"/><circle cx="84" cy="58" r="9" fill="#f7fbff"/><circle cx="84" cy="59" r="4" fill="#1a1c22"/>
+  <path d="M4 128 C4 104 30 92 64 92 C98 92 124 104 124 128 Z" fill="#6b2b2b" stroke="#05080d" stroke-opacity="0.8" stroke-width="2.5"/>
+  <path d="M64 26 C96 26 116 50 116 82 C116 106 96 120 64 120 C32 120 12 106 12 82 C12 50 32 26 64 26 Z" fill="#6b2b2b" stroke="#05080d" stroke-opacity="0.9" stroke-width="3"/>
+  <path d="M24 34 L18 2 L48 20 Z" fill="#6b2b2b"/>
+  <path d="M104 34 L110 2 L80 20 Z" fill="#6b2b2b"/>
+  <path d="M18 70 C28 44 44 30 64 28" fill="none" stroke="#ffb3ab" stroke-opacity="0.42" stroke-width="3"/>
+  <circle cx="46" cy="68" r="9" fill="#ff4d4d" fill-opacity="0.35"/>
+  <circle cx="84" cy="68" r="9" fill="#ff4d4d" fill-opacity="0.35"/>
+  <circle cx="46" cy="68" r="5" fill="#ff4d4d"/><circle cx="84" cy="68" r="5" fill="#ff4d4d"/>
+  <circle cx="44" cy="66" r="1.8" fill="#0a0e14"/><circle cx="82" cy="66" r="1.8" fill="#0a0e14"/>
+  <path d="M40 96 L64 88 L88 96" fill="none" stroke="#ffb3ab" stroke-opacity="0.22" stroke-width="3"/>
+  <path d="M44 96 L50 112 L56 96 L64 114 L72 96 L78 112 L84 96" fill="#ffb3ab" fill-opacity="0.5"/>
+
 </svg>

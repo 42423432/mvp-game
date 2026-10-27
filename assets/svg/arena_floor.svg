@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300">
+  <defs>
+    <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2118" stop-opacity="0.12"/>
+      <stop offset="0.55" stop-color="#1d1710" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#0c0906" stop-opacity="0.92"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="1" r="0.75">
+      <stop offset="0" stop-color="#f0b429" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#f0b429" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="maskGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="fade">
+      <rect width="1000" height="300" fill="url(#maskGrad)"/>
+    </mask>
+  </defs>
+  <g mask="url(#fade)">
+    <rect width="1000" height="300" fill="url(#floorG)"/>
+    <ellipse cx="500" cy="300" rx="480" ry="185" fill="url(#glow)"/>
+    <ellipse cx="500" cy="300" rx="336" ry="122" fill="none" stroke="#c2a880" stroke-opacity="0.12" stroke-width="1.5"/>
+    <ellipse cx="500" cy="300" rx="246" ry="88" fill="none" stroke="#c2a880" stroke-opacity="0.09" stroke-width="1.2"/>
+    <ellipse cx="500" cy="300" rx="156" ry="56" fill="none" stroke="#f0b429" stroke-opacity="0.16" stroke-width="1.4"/>
+    <path d="M43.4 242.9 L78.2 233.5 L78.2 250.9 L43.4 260.4 Z" fill="#c9b090" fill-opacity="0.048"/><path d="M846.6 225.3 L916.1 215.8 L916.1 233.3 L846.6 242.7 Z" fill="#c9b090" fill-opacity="0.032"/><path d="M283.2 210.8 L323.5 200.4 L323.5 218.8 L283.2 229.1 Z" fill="#c9b090" fill-opacity="0.062"/><path d="M800.3 251.6 L827.0 241.6 L827.0 259.6 L800.3 269.6 Z" fill="#c9b090" fill-opacity="0.038"/><path d="M769.8 227.0 L841.0 219.3 L841.0 235.0 L769.8 242.8 Z" fill="#c9b090" fill-opacity="0.077"/><path d="M657.6 199.1 L733.1 194.6 L733.1 207.1 L657.6 211.6 Z" fill="#c9b090" fill-opacity="0.036"/><path d="M750.7 278.7 L792.2 272.8 L792.2 286.7 L750.7 292.5 Z" fill="#c9b090" fill-opacity="0.077"/><path d="M574.8 231.3 L651.8 226.3 L651.8 239.3 L574.8 244.3 Z" fill="#c9b090" fill-opacity="0.050"/><path d="M131.2 192.0 L209.6 182.9 L209.6 200.0 L131.2 209.1 Z" fill="#c9b090" fill-opacity="0.061"/><path d="M323.2 275.4 L396.3 266.3 L396.3 283.4 L323.2 292.6 Z" fill="#c9b090" fill-opacity="0.073"/><path d="M117.2 281.8 L149.0 273.8 L149.0 289.8 L117.2 297.7 Z" fill="#c9b090" fill-opacity="0.037"/><path d="M828.1 189.6 L880.4 178.3 L880.4 197.6 L828.1 208.8 Z" fill="#c9b090" fill-opacity="0.035"/><path d="M533.4 253.1 L609.4 248.4 L609.4 261.1 L533.4 265.8 Z" fill="#c9b090" fill-opacity="0.031"/><path d="M451.1 266.8 L539.7 258.3 L539.7 274.8 L451.1 283.3 Z" fill="#c9b090" fill-opacity="0.047"/><path d="M152.0 275.8 L232.3 270.1 L232.3 283.8 L152.0 289.4 Z" fill="#c9b090" fill-opacity="0.070"/><path d="M505.7 257.7 L558.0 253.7 L558.0 265.7 L505.7 269.8 Z" fill="#c9b090" fill-opacity="0.035"/><path d="M450.8 181.9 L532.5 175.5 L532.5 189.9 L450.8 196.4 Z" fill="#c9b090" fill-opacity="0.046"/><path d="M411.5 273.5 L473.7 261.9 L473.7 281.5 L411.5 293.1 Z" fill="#c9b090" fill-opacity="0.038"/><path d="M42.6 203.1 L124.3 198.7 L124.3 211.1 L42.6 215.5 Z" fill="#c9b090" fill-opacity="0.044"/><path d="M497.5 273.4 L566.0 265.2 L566.0 281.4 L497.5 289.6 Z" fill="#c9b090" fill-opacity="0.042"/><path d="M286.3 284.5 L327.9 278.9 L327.9 292.5 L286.3 298.1 Z" fill="#c9b090" fill-opacity="0.078"/><path d="M718.4 249.9 L765.0 241.9 L765.0 257.9 L718.4 265.8 Z" fill="#c9b090" fill-opacity="0.056"/><path d="M291.7 194.3 L323.7 185.8 L323.7 202.3 L291.7 210.7 Z" fill="#c9b090" fill-opacity="0.057"/><path d="M423.4 289.6 L489.0 281.6 L489.0 297.6 L423.4 305.6 Z" fill="#c9b090" fill-opacity="0.051"/><path d="M243.8 224.2 L325.9 217.5 L325.9 232.2 L243.8 238.9 Z" fill="#c9b090" fill-opacity="0.054"/><path d="M536.9 214.4 L626.0 203.0 L626.0 222.4 L536.9 233.8 Z" fill="#c9b090" fill-opacity="0.050"/>
+  </g>
+</svg>

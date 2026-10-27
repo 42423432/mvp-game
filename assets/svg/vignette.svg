@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760">
+  <defs>
+    <radialGradient id="v" cx="0.5" cy="0.42" r="0.80">
+      <stop offset="0.42" stop-color="#0a0705" stop-opacity="0"/>
+      <stop offset="0.76" stop-color="#04060b" stop-opacity="0.40"/>
+      <stop offset="1" stop-color="#070504" stop-opacity="0.88"/>
+    </radialGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#020308" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#020308" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#020308" stop-opacity="0"/>
+      <stop offset="1" stop-color="#020308" stop-opacity="0.62"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="760" fill="url(#v)"/>
+  <rect width="1280" height="220" fill="url(#top)"/>
+  <rect y="560" width="1280" height="200" fill="url(#bot)"/>
+</svg>

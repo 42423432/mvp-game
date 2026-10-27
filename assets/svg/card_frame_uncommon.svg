@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="280" viewBox="0 0 200 280">
-  <rect x="1.5" y="1.5" width="197" height="277" rx="15" fill="none" stroke="#5aa9f0" stroke-width="4"/>
-  <rect x="1.5" y="1.5" width="197" height="277" rx="15" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"/>
-  <rect x="6" y="6" width="188" height="268" rx="12" fill="none" stroke="#a9d4ff" stroke-opacity="0.75" stroke-width="1.5"/>
+  <rect x="1.5" y="1.5" width="197" height="277" rx="15" fill="none" stroke="#b9a484" stroke-width="4"/>
+  <rect x="1.5" y="1.5" width="197" height="277" rx="15" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+  <rect x="5.5" y="5.5" width="189" height="269" rx="12.5" fill="none" stroke="#e6d8bc" stroke-opacity="0.55" stroke-width="1.4"/><rect x="9" y="9" width="182" height="262" rx="10" fill="none" stroke="#e6d8bc" stroke-opacity="0.26" stroke-width="1"/><path d="M13 27 L13 13 L27 13" fill="none" stroke="#e6d8bc" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.9"/><path d="M187 27 L187 13 L173 13" fill="none" stroke="#e6d8bc" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.9"/><path d="M13 253 L13 267 L27 267" fill="none" stroke="#e6d8bc" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.9"/><path d="M187 253 L187 267 L173 267" fill="none" stroke="#e6d8bc" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.9"/><circle cx="100.0" cy="1.5" r="3.4" fill="#e6d8bc" fill-opacity="0.95"/>
 </svg>
