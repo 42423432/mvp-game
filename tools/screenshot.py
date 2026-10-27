@@ -6,10 +6,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from frontend.cli import build_port  # noqa: E402
+from frontend.port import build_port  # noqa: E402
 from frontend.input import intents  # noqa: E402
 from frontend.presenter.run_presenter import RunPresenter  # noqa: E402
-from frontend.views.tkview.app import TkApp  # noqa: E402
+from legacy.tkview.app import TkApp  # noqa: E402
 
 
 def main(argv=None) -> int:

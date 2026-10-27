@@ -8,7 +8,7 @@ import unittest
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, PROJECT_ROOT)
 
-from frontend.views.pygameview import saveload  # noqa: E402
+from legacy.pygameview import saveload  # noqa: E402
 
 
 def slot(sid="abc", **overrides):

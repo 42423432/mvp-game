@@ -19,7 +19,8 @@ SKIP_DIRS = {
 }
 
 # composition roots may talk to the backend, but only from inside a function
-COMPOSITION_ROOTS = {"cli.py", "gui.py", "pygame_gui.py", "web_gui.py"}
+# launchers and assembly helpers: allowed to reach the backend from inside a function
+COMPOSITION_ROOTS = {"cli.py", "gui.py", "pygame_gui.py", "web_gui.py", "port.py"}
 
 
 def _pattern(module: str):
@@ -97,7 +98,7 @@ class ImportDirectionTest(unittest.TestCase):
     def test_new_top_level_packages_do_not_bridge_the_two_sides(self):
         """A bridge package at the repo root would defeat the whole architecture; catch it."""
         offenders = []
-        allowed = {"backend", "frontend", "shared", "tests", "tools", "docs", "fixtures"}
+        allowed = {"backend", "frontend", "shared", "tests", "tools", "docs", "fixtures", "legacy"}
         for path, text in iter_sources():
             relative = os.path.relpath(path, PROJECT_ROOT)
             top = relative.split(os.sep)[0]
@@ -112,11 +113,35 @@ class ImportDirectionTest(unittest.TestCase):
         offenders = []
         for path, text in iter_sources():
             relative = os.path.relpath(path, PROJECT_ROOT)
-            if not relative.startswith(os.path.join("frontend", "views")):
+            if not relative.startswith("legacy"):
                 continue
             for token in forbidden:
                 if token in text:
                     offenders.append(f"{relative}: uses presenter internals ({token})")
+        self.assertEqual([], offenders)
+
+
+    def test_legacy_views_never_reach_the_backend(self):
+        """Legacy views are the pre-MVVM frontends: they may use presenters, never the Model."""
+        offenders = []
+        for path, text in iter_sources():
+            relative = os.path.relpath(path, PROJECT_ROOT)
+            if relative.split(os.sep)[0] != "legacy":
+                continue
+            if BACKEND.search(text):
+                offenders.append(f"{relative}: legacy may only know frontend and shared/contract")
+        self.assertEqual([], offenders)
+
+    def test_frontend_does_not_depend_on_legacy(self):
+        """The current frontend must not reach back into the pre-MVVM code."""
+        legacy_pattern = _pattern("legacy")
+        offenders = []
+        for path, text in iter_sources():
+            relative = os.path.relpath(path, PROJECT_ROOT)
+            if relative.split(os.sep)[0] != "frontend":
+                continue
+            if legacy_pattern.search(text):
+                offenders.append(f"{relative}: frontend imports legacy")
         self.assertEqual([], offenders)
 
 

@@ -9,7 +9,7 @@ sys.path.insert(0, PROJECT_ROOT)
 sys.path.insert(0, os.path.join(PROJECT_ROOT, ".pylibs"))
 
 try:
-    from frontend.views.pygameview import assets  # noqa: E402
+    from legacy.pygameview import assets  # noqa: E402
 except ModuleNotFoundError:  # pygame-ce not installed: the art checks cannot run
     assets = None
 

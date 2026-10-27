@@ -21,9 +21,9 @@ except ModuleNotFoundError:
 
 def unstarted_app():
     """A pygame app whose presenter has not begun a run yet - the menu case."""
-    from frontend.cli import build_port
+    from frontend.port import build_port
     from frontend.presenter.run_presenter import RunPresenter
-    from frontend.views.pygameview.app import PygameApp
+    from legacy.pygameview.app import PygameApp
 
     presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))
     return PygameApp(presenter, headless=True)
@@ -42,9 +42,9 @@ class MenuScreenTest(unittest.TestCase):
         self.assertEqual("main", app.menu_screen)
 
     def test_started_presenter_skips_menu(self):
-        from frontend.cli import build_port
+        from frontend.port import build_port
         from frontend.presenter.run_presenter import RunPresenter
-        from frontend.views.pygameview.app import PygameApp
+        from legacy.pygameview.app import PygameApp
 
         presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))
         presenter.start("classic", 7)

@@ -40,8 +40,8 @@ def slot(sid):
 @unittest.skipUnless(HAVE_PYGAME, "pygame-ce not installed in .pylibs")
 class PygameSaveIntegrationTest(unittest.TestCase):
     def test_load_screen_shows_a_slot_for_a_saved_run(self):
-        from frontend.views.pygameview import saveload
-        from frontend.views.pygameview.app import PygameApp
+        from legacy.pygameview import saveload
+        from legacy.pygameview.app import PygameApp
 
         with tempfile.TemporaryDirectory() as base_dir:
             saveload.write_slot(base_dir, 0, slot("abc123"))
@@ -52,8 +52,8 @@ class PygameSaveIntegrationTest(unittest.TestCase):
             self.assertEqual([("slot", 0)], slot_actions)
 
     def test_continue_slot_resumes_the_run(self):
-        from frontend.views.pygameview import saveload
-        from frontend.views.pygameview.app import PygameApp
+        from legacy.pygameview import saveload
+        from legacy.pygameview.app import PygameApp
 
         with tempfile.TemporaryDirectory() as base_dir:
             first = make_presenter(base_dir)
@@ -76,7 +76,7 @@ class PygameSaveIntegrationTest(unittest.TestCase):
         from backend.server import build_registry
         from frontend.presenter.run_presenter import RunPresenter
         from frontend.transport.inproc_transport import InprocTransport
-        from frontend.views.pygameview.app import PygameApp
+        from legacy.pygameview.app import PygameApp
 
         with tempfile.TemporaryDirectory() as base_dir:
             registry = build_registry("json", base_dir)
@@ -98,8 +98,8 @@ class PygameSaveIntegrationTest(unittest.TestCase):
             self.assertTrue(app.saving)
 
     def test_save_and_quit_writes_a_slot_and_returns_to_menu(self):
-        from frontend.views.pygameview import saveload
-        from frontend.views.pygameview.app import PygameApp
+        from legacy.pygameview import saveload
+        from legacy.pygameview.app import PygameApp
 
         with tempfile.TemporaryDirectory() as base_dir:
             presenter = make_presenter(base_dir)

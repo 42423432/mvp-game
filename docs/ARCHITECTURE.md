@@ -83,3 +83,17 @@ backend/*           →  shared/contract
 ## 7. 为什么没有 ORM / 框架
 
 YAGNI：一局状态就是一个可 JSON 化的 dataclass 树，三个存储各自 30~50 行，比引入依赖更容易审计，也让"零安装"这条验收线成立。
+
+## legacy/ 的定位（迁移前的 MVP 前端）
+
+| 规则 | 说明 |
+|---|---|
+| 允许 | legacy/* 可以 import frontend.presenter / frontend.transport / frontend.port / shared.contract |
+| 禁止 | legacy/* 不得 import backend（Model 只能通过契约访问） |
+| 禁止 | frontend/* 不得 import legacy（新前端不能回流到旧实现） |
+
+启动器：legacy/cli.py、legacy/gui.py、legacy/pygame_gui.py 与 frontend/web_gui.py 一样是组合根，
+允许在函数内 import backend 装配依赖；共用的 port 工厂在 frontend/port.py。
+
+这四条规则由 tests/architecture/test_import_direction.py 强制
+（含 test_legacy_views_never_reach_the_backend 与 test_frontend_does_not_depend_on_legacy）。

@@ -70,3 +70,32 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 | 语音/手势输入 | ❌ 词表已预留（`input.js` 与 `intents.py` 同名），但没有传感器适配 |
 
 美术与桌面版共用同一批 PNG（`assets/generated`），所以重跑 `tools/build_svg_assets.py` + `assets/render.mjs` 会同时改变四套视图的外观。
+## 视图演进：从三套 Python 视图到一套 Vue 前端
+
+项目的前端实现换过一次，这是"框架可替换"最直接的证据。
+
+| 阶段 | 实现 | 技术 | 状态 |
+|---|---|---|---|
+| 阶段一 | `legacy/textview`、`legacy/tkview`、`legacy/pygameview` | Python（MVP：Presenter 中转） | 保留，不再开发 |
+| 阶段二 | `frontend/webview` | Vue 3（MVVM：reactive store + 组件） | **当前唯一前端** |
+
+两次实现共用同一批下层，**没有改动**：
+
+```
+frontend/presenter/      把 DTO 变成 ViewModel（Web 端有自己的 store.js 承担同等角色）
+frontend/transport/      HTTP / 进程内
+shared/contract/         DTO 与命令
+backend/                 Model（一行未改）
+```
+
+差异只在"怎么画"和"怎么把操作变成命令"：
+
+| | 阶段一（MVP） | 阶段二（MVVM） |
+|---|---|---|
+| 状态持有 | Presenter 里持有 `state` | Vue `reactive` store |
+| 渲染 | 每帧全量重绘（pygame）/ 手动刷新（tk） | 声明式模板 + 细粒度更新 |
+| 交互 | 意图 → `intent_to_command` | 事件 → `api.js` 构造同一套命令 |
+| 样式能力 | 手写圆角/阴影/渐变 | CSS：毛玻璃、多层阴影、过渡动画 |
+
+验证方式：`tools/web_flow_test.mjs` 在 jsdom 里挂载真实 Vue 应用，打真 HTTP 打到真 Python 后端（本沙箱无法launch无头浏览器，这是替代方案）。
+

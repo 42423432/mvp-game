@@ -116,7 +116,7 @@ class DemoBot:
 
 
 def build_presenter(mode: str, seed: int):
-    from frontend.cli import build_port
+    from frontend.port import build_port
 
     presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))
     presenter.start(mode, seed)
@@ -127,7 +127,7 @@ def run_headless(args) -> int:
     """Render N frames to PNG so the same run can become a GIF or a doc screenshot."""
     import pygame
 
-    from frontend.views.pygameview.app import PygameApp
+    from legacy.pygameview.app import PygameApp
 
     os.makedirs(args.frames, exist_ok=True)
     presenter = build_presenter(args.mode, args.seed)
@@ -162,8 +162,8 @@ def describe_result(presenter) -> str:
 def run_window(args) -> int:
     import pygame
 
-    from frontend.views.pygameview.app import PygameApp
-    from frontend.views.pygameview import theme
+    from legacy.pygameview.app import PygameApp
+    from legacy.pygameview import theme
 
     presenter = build_presenter(args.mode, args.seed)
     app = PygameApp(presenter)

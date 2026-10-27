@@ -62,13 +62,13 @@ class PygameViewContractTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        from frontend.views.pygameview import theme
+        from legacy.pygameview import theme
 
         theme.reset_caches()
         cls.pygame.quit()
 
     def test_combat_screen_draws_and_returns_hit_areas(self):
-        from frontend.views.pygameview import screens
+        from legacy.pygameview import screens
 
         surface = self.pygame.Surface((1280, 760)).convert()
         layout = screens.combat(surface, sample_view_model(), hovered_index=1, dragging_index=None, flash_ids=set())
@@ -77,7 +77,7 @@ class PygameViewContractTest(unittest.TestCase):
         self.assertTrue(any(action[0] == "end_turn" for _, action in layout.buttons))
 
     def test_choice_screen_draws_and_returns_buttons(self):
-        from frontend.views.pygameview import screens
+        from legacy.pygameview import screens
 
         surface = self.pygame.Surface((1280, 760)).convert()
         layout = screens.choices(surface, sample_view_model("map"))
@@ -89,7 +89,7 @@ class PygameViewContractTest(unittest.TestCase):
         from backend.domain import combat as combatus, mapgen
         from backend.server import build_registry
         from frontend.transport.inproc_transport import InprocTransport
-        from frontend.views.pygameview.app import PygameApp
+        from legacy.pygameview.app import PygameApp
 
         registry = build_registry("memory", "var")
         presenter = RunPresenter(InprocTransport(make_direct(registry, "v1"), api_path="v1"))
@@ -110,8 +110,8 @@ class PygameViewContractTest(unittest.TestCase):
         self.assertTrue(app.flying, "playing a card should launch the flying-card animation")
 
     def test_app_renders_a_frame_from_the_presenter(self):
-        from frontend.cli import build_port
-        from frontend.views.pygameview.app import PygameApp
+        from frontend.port import build_port
+        from legacy.pygameview.app import PygameApp
 
         presenter = RunPresenter(build_port("inproc", "v1", "memory", "var"))
         presenter.start("classic", 7)

@@ -1,8 +1,10 @@
 # Card Depths · 前后端分离的 MVP 卡牌 Roguelike
 
-回合制卡牌 Roguelike，Python 实现，**MVP（Model-View-Presenter）** 架构。它要证明的事情只有一件：
+回合制卡牌 Roguelike。**一体的 MVVM**：Python 后端是 Model，frontend/webview（Vue 3）是 ViewModel + View。
 
-> **后端换存储、换玩法模式、换接口版本，前端一行不改照样跑；输入换成语音或手势，Presenter 一行不改照样跑。**
+> **后端换存储、换玩法模式、换接口版本，前端一行不改照样跑；整个前端从 MVP 换成 MVVM，后端一行不改。**
+>
+> 演进路径：先用 **MVP**（Python 三套视图）跑通全部玩法，再整体迁到 **MVVM**（Vue 3）。旧实现完整保留在 legacy/，见 legacy/README.md。
 
 逻辑层与两个 View 默认**零第三方依赖**（Python 3.12 标准库 + tkinter）；另有可选的 **pygame-ce 精美视图**，装了才有，没装自动回退 tkinter，以及一套 **Vue 3 的 Web 视图**（浏览器里跑，前后端同源）。当前 **186 个自动化测试**、0 崩溃，一局可从第 1 层打到 Boss 并结算。
 
@@ -16,7 +18,8 @@
 
 ```powershell
 # 依赖：只需要 Python 3.12（本机路径见下）
-python -m frontend.gui                                  # tkinter 版，单进程直连后端
+python -m frontend.web_gui                              # 主前端：起服务后浏览器打开
+python -m legacy.gui                                    # 旧 tkinter 版（仅参考）
 python -m frontend.cli --api inproc --mode classic       # 终端版，同一套 Presenter
 python tools/install_pylib.py pygame-ce                  # 可选：装 pygame 到工作区 .pylibs/
 python -m frontend.pygame_gui                            # 精美版
@@ -93,7 +96,8 @@ python -m pip install pygame-ce  # 只有想跑精美视图时才需要
 ```
 shared/contract/   前后端唯一共享物：DTO、命令、错误码、版本、编解码
 backend/           Model 侧：domain(规则) → service(用例/投影/存储) → api(v1/v2/兼容层) → server(HTTP)
-frontend/          View+Presenter 侧：transport(端口) → presenter → views(终端/tk/pygame)；webview(Vue 3)；input(四路适配器)
+frontend/          ViewModel + View 侧：webview(Vue 3) + presenter/transport/input；port.py 是各启动器共用的 port 工厂
+legacy/            迁移前的 MVP 前端（textview / tkview / pygameview + 三个启动器），仅作证据保留
 assets/            SVG 美术源 + 栅格产物 + 渲染脚本（node）
 tools/             平衡机器人、截图、资源生成、依赖安装、推送脚本
 tests/             backend / contract / presenter / input / architecture 五组

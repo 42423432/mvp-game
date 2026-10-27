@@ -40,7 +40,7 @@ class OptionReachabilityTest(unittest.TestCase):
     def setUpClass(cls):
         import pygame
 
-        from frontend.views.pygameview import theme
+        from legacy.pygameview import theme
 
         pygame.init()
         pygame.font.init()
@@ -51,13 +51,13 @@ class OptionReachabilityTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        from frontend.views.pygameview import theme
+        from legacy.pygameview import theme
 
         theme.reset_caches()
         cls.pygame.quit()
 
     def render(self, run, seed=5):
-        from frontend.views.pygameview import screens
+        from legacy.pygameview import screens
 
         presenter = presenter_for(run, seed)
         layout = screens.choices(self.surface, presenter.view_model())
@@ -87,7 +87,7 @@ class OptionReachabilityTest(unittest.TestCase):
 
     def test_enemy_row_avoids_the_orb_and_the_log(self):
         from backend.domain import combat as combatus, mapgen
-        from frontend.views.pygameview import screens
+        from legacy.pygameview import screens
 
         run = game_state.new_run("reach3", "classic", 9)
         run.pending = {"combat_kind": mapgen.BATTLE}

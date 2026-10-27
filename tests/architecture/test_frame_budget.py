@@ -46,14 +46,14 @@ class FrameBudgetTest(unittest.TestCase):
         combatus.start_combat(session.run, ["slime", "archer", "spider"], [])
         presenter.state = session.state()
 
-        from frontend.views.pygameview.app import PygameApp
+        from legacy.pygameview.app import PygameApp
 
         cls.app = PygameApp(presenter, headless=True)
         cls.pygame = pygame
 
     @classmethod
     def tearDownClass(cls):
-        from frontend.views.pygameview import theme
+        from legacy.pygameview import theme
 
         theme.reset_caches()
         cls.pygame.quit()

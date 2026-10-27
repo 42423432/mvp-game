@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(PROJECT_ROOT, ".pylibs"))
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
-from frontend.cli import build_port  # noqa: E402
+from frontend.port import build_port  # noqa: E402
 from frontend.input import intents  # noqa: E402
 from frontend.presenter.run_presenter import RunPresenter  # noqa: E402
 
@@ -83,7 +83,7 @@ def main(argv=None) -> int:
 
     import pygame
 
-    from frontend.views.pygameview.app import PygameApp
+    from legacy.pygameview.app import PygameApp
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     if args.screen == "rare_hand":
