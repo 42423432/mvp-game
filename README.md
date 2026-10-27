@@ -4,7 +4,7 @@
 
 > **后端换存储、换玩法模式、换接口版本，前端一行不改照样跑；输入换成语音或手势，Presenter 一行不改照样跑。**
 
-逻辑层与两个 View 默认**零第三方依赖**（Python 3.12 标准库 + tkinter）；另有可选的 **pygame-ce 精美视图**，装了才有，没装自动回退 tkinter。当前 **141 个自动化测试**、0 崩溃，一局可从第 1 层打到 Boss 并结算。
+逻辑层与两个 View 默认**零第三方依赖**（Python 3.12 标准库 + tkinter）；另有可选的 **pygame-ce 精美视图**，装了才有，没装自动回退 tkinter，以及一套 **Vue 3 的 Web 视图**（浏览器里跑，前后端同源）。当前 **186 个自动化测试**、0 崩溃，一局可从第 1 层打到 Boss 并结算。
 
 ![自动演示](docs/images/demo.gif)
 
@@ -20,6 +20,7 @@ python -m frontend.gui                                  # tkinter 版，单进�
 python -m frontend.cli --api inproc --mode classic       # 终端版，同一套 Presenter
 python tools/install_pylib.py pygame-ce                  # 可选：装 pygame 到工作区 .pylibs/
 python -m frontend.pygame_gui                            # 精美版
+python -m frontend.web_gui                               # Web 版：浏览器打开它打印的地址（Vue 3 + 同源代理）
 
 # 真正的前后端分离（两个进程）
 python -m backend.server --port 8765 --store json
@@ -92,7 +93,7 @@ python -m pip install pygame-ce  # 只有想跑精美视图时才需要
 ```
 shared/contract/   前后端唯一共享物：DTO、命令、错误码、版本、编解码
 backend/           Model 侧：domain(规则) → service(用例/投影/存储) → api(v1/v2/兼容层) → server(HTTP)
-frontend/          View+Presenter 侧：transport(端口) → presenter → views(终端/tk/pygame)；input(四路适配器)
+frontend/          View+Presenter 侧：transport(端口) → presenter → views(终端/tk/pygame)；webview(Vue 3)；input(四路适配器)
 assets/            SVG 美术源 + 栅格产物 + 渲染脚本（node）
 tools/             平衡机器人、截图、资源生成、依赖安装、推送脚本
 tests/             backend / contract / presenter / input / architecture 五组
@@ -145,8 +146,7 @@ transport ─────────────┘        backend → shared/c
 
 ## 内容规模
 
-30 张卡（含 10 张第二梯队）· 10 个遗物 · 4 种药水（3 格槽）· 8 种普通敌人 + 2 精英 + **2 个节奏不同的 Boss**（深渊之主越打越凶 / 腐化主教自愈+爆发） · 5 层地图（战斗/精英/篝火/宝藏/商店/遭遇/Boss）· 第 4 层起 3 敌人战 · 奖励三选一 · 精英战后遗物三选一 · 商店（买卡/买遗物/删牌/买药水）· 4 个遭遇事件 · 药水战斗中一次性使用。
-**41 张卡**（含 12 张新机制牌）· 10 个遗物 · 4 种药水（3 格槽）· 8 种普通敌人 + 2 精英 + 2 Boss · 5 层地图（战斗/精英/篝火/宝藏/商店/遭遇/Boss）· 第 4 层起 3 敌人战 · 奖励三选一 · 精英战后遗物三选一 · 商店（买卡/买遗物/删牌/买药水）· 4 个遭遇事件 · 药水战斗中一次性使用。
+**41 张卡**（含 12 张新机制牌）· 10 个遗物 · 4 种药水（3 格槽）· 8 种普通敌人 + 2 精英 + **2 个节奏不同的 Boss**（深渊之主越打越凶 / 腐化主教自愈+爆发） · 5 层地图（战斗/精英/篝火/宝藏/商店/遭遇/Boss）· 第 4 层起 3 敌人战 · 奖励三选一 · 精英战后遗物三选一 · 商店（买卡/买遗物/删牌/买药水）· 4 个遭遇事件 · 药水战斗中一次性使用。
 
 **六个机制**：力量 / 虚弱 / 易伤 / 中毒 / **荆棘**（被攻击反弹）/ **眩晕**（敌人跳过一回合）；另有**中毒引爆**（把毒层换成伤害）与**跨回合能量**（下回合额外能量）。大部分新牌围绕这些机制设计。
 
@@ -192,6 +192,7 @@ transport ─────────────┘        backend → shared/c
 | SVG 美术管线 + 九宫格面板 + 光效 | ✅ |
 | 开始界面 + 多槽位存档并退出 / 继续 | ✅ |
 | 验收基建（资产契约、帧预算） | ✅ |
+| Web 视图（Vue 3）：标题页 / 战斗 / 路线与选项 / 结算 / 牌组 | ✅ |
 | 真实语音/手势传感器接入 | ⏳ 需要带摄像头/麦克风的机器 |
 | 第二个 Boss 的独特机制 | ⏳ |
 
