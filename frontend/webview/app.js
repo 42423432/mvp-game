@@ -1,41 +1,83 @@
-// Entry: decides which View is mounted. The only place that knows both the ViewModel and the screens.
-// markRaw keeps the store out of Vue reactive() wrapping — otherwise every computed ref inside it
-// would be auto-unwrapped and the templates would read `.value` on a plain value.
+// Entry: the only place that knows both the ViewModel and the screens.
+// markRaw keeps the store out of Vue's reactive() wrapping — otherwise the computed refs
+// inside it would be auto-unwrapped and the templates would read .value on plain values.
 import { createStore } from "./store.js";
+import { input, intentFromKey } from "./input.js";
 import { CombatView } from "./views/combat.js";
 import { ChoicesView } from "./views/choices.js";
+import { MenuView } from "./views/menu.js";
+import { GameoverView } from "./views/gameover.js";
 
 const { createApp, markRaw } = Vue;
 
 const store = createStore();
 
+// A screen the web view has no component for must never leave the player on a spinner.
+const UnknownView = {
+  props: ["store"],
+  methods: {
+    continueRun() {
+      const choices = (this.store.state.view || {}).choices || [];
+      if (choices.length) this.store.handleIntent(input.chooseOption(choices[0].index));
+    },
+  },
+  template: `
+  <div class="stage center-fallback">
+    <div class="fallback">
+      <h2>这一屏还没有 Web 版</h2>
+      <p>后端返回的界面是 <code>{{ (store.state.view || {}).screen }}</code>。</p>
+      <button class="btn" type="button" v-if="(store.state.view || {}).choices && store.state.view.choices.length"
+              @click="continueRun">
+        继续
+      </button>
+      <button class="btn" type="button" @click="store.toMenu()">回菜单</button>
+    </div>
+  </div>
+  `,
+};
+
 createApp({
-  components: { CombatView, ChoicesView },
+  components: { CombatView, ChoicesView, MenuView, GameoverView, UnknownView },
   data() {
     return { store: markRaw(store) };
   },
   computed: {
-    screen() { return store.screen.value; },
-    bootError() { return store.state.error; },
-    hasChoices() { return store.choices.value.length > 0; },
+    screen() {
+      return store.screen.value;
+    },
+    hasChoices() {
+      return store.choices.value.length > 0;
+    },
+    bootError() {
+      return store.state.error;
+    },
   },
   mounted() {
-    store.boot("classic", 21);
     window.addEventListener("keydown", (event) => {
-      if (event.key === "e" || event.key === "E") store.endTurn();
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const view = {
+        screen: store.screen.value,
+        hand: store.hand.value,
+        choices: store.choices.value,
+      };
+      const intent = intentFromKey(event.key, view);
+      if (!intent) return;
+      event.preventDefault();
+      store.handleIntent(intent);
     });
   },
   template: `
-  <combat-view v-if="screen === 'combat'" :store="store" />
+  <menu-view v-if="screen === 'menu'" :store="store" />
+  <combat-view v-else-if="screen === 'combat'" :store="store" />
+  <gameover-view v-else-if="screen === 'victory' || screen === 'defeat'" :store="store" />
   <choices-view v-else-if="hasChoices" :store="store" />
-  <div class="center" v-else-if="bootError">
-    <h1>连接失败</h1>
-    <p class="error">{{ bootError }}</p>
-    <p>先运行 python -m frontend.web_gui，再从它打印的地址打开页面。</p>
-  </div>
-  <div class="center" v-else>
-    <h1>Card Depths</h1>
-    <p>正在连接 Python 后端…</p>
+  <unknown-view v-else-if="screen !== 'boot'" :store="store" />
+  <div class="stage center-fallback" v-else>
+    <div class="fallback">
+      <h2>正在连接 Python 后端…</h2>
+      <p>如果一直停在这里，请确认 <code>python -m frontend.web_gui</code> 正在运行。</p>
+      <p class="error" v-if="bootError">{{ bootError }}</p>
+    </div>
   </div>
   `,
 }).mount("#app");

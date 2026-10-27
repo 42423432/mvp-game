@@ -1,12 +1,17 @@
-# 三套 View，一套 Presenter
+# 四套 View，一套 Presenter
 
 | View | 入口 | 依赖 | 用途 |
 |---|---|---|---|
 | `views/textview` | `python -m frontend.cli` | 无 | 终端可玩，可脚本化喂输入（测试主力） |
 | `views/tkview` | `python -m frontend.gui` | tkinter（Python 自带） | 零依赖保底窗口 |
 | `views/pygameview` | `python -m frontend.pygame_gui` | pygame-ce（可选，装到 `.pylibs/`） | 精美版：60fps、开始界面、拖拽出牌、飘字、震屏、悬停上浮 |
+| `webview` | `python -m frontend.web_gui` | 浏览器 + 已 vendor 的 Vue 3 全局构建 | Web 版：同源代理到同一个后端，卡面/敌人/暗角全部走 SVG→PNG 管线 |
 
-三者都只做两件事：**把 `ViewModel` 画出来**、**把玩家操作变成 `Intent`**。规则、命令、状态全在 Presenter 与后端，View 里没有一句判断"能不能出牌"。
+四者都只做两件事：**把 `ViewModel` 画出来**、**把玩家操作变成 `Intent`**。规则、命令、状态全在 Presenter 与后端，View 里没有一句判断"能不能出牌"。
+
+> Web 视图是 JS，无法 import Python 的 presenter，因此它自己实现了一层"ViewModel + 意图"。为守住"同一个 Presenter 语言"，它用两条测试把自己钉住：
+> - `frontend/webview/input.js` 只产出 `frontend/input/intents.py` 里的那套意图名，视图不直接调 store 方法；
+> - `frontend/webview/eventtext.js` 是 `presenter/base.py::render_event` 的浏览器孪生表，`tests/architecture/test_web_event_text.py` 断言两者对**每一个后端真的会发出的事件类型**逐一对齐（并锁定"两边都还不出文案"的那几种，防止单边偷偷改动）。
 
 ## 为什么换 UI 不用动逻辑
 
@@ -32,7 +37,7 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 | 开始界面（标题 + 模式选择 + 开始） | `menu.menu` + `app.in_menu`（presenter 未开局时显示，点「开始游戏」才 `presenter.start`） |
 | 存档并退出 / 继续（3 槽位） | `app._save_and_quit` + `saveload` + `presenter.resume`（json 存储每次操作自动落盘，槽位只是指向 session 的索引） |
 
-## 加第四套 View 的最小成本
+## 加第五套 View 的最小成本
 
 1. 实现两个方法：`render(view_model)` 与"把输入变成 Intent"；
 2. 在组合根里把 `RunPresenter(port)` 交给它；
@@ -52,3 +57,16 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 | 音效 | 出牌 / 命中 / 格挡 / 金币 / 治疗 / 通关 / 阵亡 | `sfx.SoundBank`：numpy 合成波形，**没有音频设备时自动静音**，不抛异常 |
 
 音效是程序化合成的（正弦/方波/噪声 + 包络），不引入任何素材文件与版权问题。本机没有音频输出设备，所以渲染与测试都走"静音降级"路径；换到有声卡的机器上会自动启用。
+
+## Web 视图的已知边界
+
+| 能力 | 状态 |
+|---|---|
+| 标题页（三种模式）、战斗、路线/奖励/商店/篝火/事件、结算页、牌组查看 | ✅ |
+| 手牌弧形排布、悬停抬升、伤害飘字、回合横幅、暗角/尘埃/地面符文三层景深 | ✅ |
+| 键盘全操作（1-9 出牌、E 结束回合、T 换目标、Y 确认、C 取消、Q 回菜单） | ✅ |
+| 逐张查看抽牌堆/弃牌堆 | ❌ 契约只给计数，需要后端加字段 |
+| 牌组里显示费用/描述 | ❌ `session.deck` 只有 `{uid, card_id, name, upgraded}`，不臆造 |
+| 语音/手势输入 | ❌ 词表已预留（`input.js` 与 `intents.py` 同名），但没有传感器适配 |
+
+美术与桌面版共用同一批 PNG（`assets/generated`），所以重跑 `tools/build_svg_assets.py` + `assets/render.mjs` 会同时改变四套视图的外观。

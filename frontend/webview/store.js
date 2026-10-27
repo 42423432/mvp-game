@@ -1,17 +1,54 @@
 // ViewModel: the single owner of state for the whole app (MVVM).
 // It holds the backend DTO plus purely presentational state (targeting, floats, banner).
-// No game rules live here: every mutation goes back through a contract command.
+// No game rules live here: every mutation goes back through a contract command, and views
+// reach it only through an intent (see input.js).
 
 import { api, commands } from "./api.js";
+import { formatEvent } from "./eventtext.js";
+import { KIND } from "./input.js";
 
 const { reactive, computed } = Vue;
 
-const KIND_KEY = { "攻击": "attack", "技能": "skill", "能力": "power" };
+const KIND_ALIASES = {
+  attack: "attack", skill: "skill", power: "power",
+  "攻击": "attack", "技能": "skill", "能力": "power",
+};
+const KIND_LABELS = { attack: "攻击", skill: "技能", power: "能力" };
+const KIND_ICON = { attack: "sword", skill: "shield", power: "star" };
+
+// The DTO sends the machine kind on hand cards but the localised label on choice cards.
+// Normalising here keeps every renderer from guessing (and stops the old bug where all
+// cards fell back to the attack body).
+export function normalizeKind(value) {
+  return KIND_ALIASES[String(value || "").trim().toLowerCase()] || "attack";
+}
+
+// The art pipeline only ships common/uncommon/rare frames; starters reuse common.
+const FRAME_RARITIES = { uncommon: "uncommon", rare: "rare" };
+// card_glow_* exists for the two higher rarities plus a power-card halo.
+const GLOW_RARITIES = { uncommon: "uncommon", rare: "rare" };
+
+function normalizeCard(card) {
+  if (!card) return null;
+  const kind = normalizeKind(card.type);
+  return {
+    ...card,
+    kind,
+    kindLabel: KIND_LABELS[kind],
+    kindIcon: KIND_ICON[kind],
+    frameRarity: FRAME_RARITIES[card.rarity] || "common",
+    glow: GLOW_RARITIES[card.rarity] || (kind === "power" ? "power" : ""),
+  };
+}
 
 export function createStore() {
+  let floatSeq = 0;
+  let bannerTimer = 0;
+
   const state = reactive({
     sessionId: null,
     view: null,
+    menu: true,
     target: null,
     busy: false,
     error: "",
@@ -19,119 +56,96 @@ export function createStore() {
     floats: [],
     log: [],
     mode: "classic",
+    seed: null,
+    turn: 0,
   });
 
   const session = computed(() => (state.view && state.view.session) || {});
   const combat = computed(() => (state.view && state.view.combat) || null);
-  const screen = computed(() => (state.view && state.view.screen) || "boot");
+  const screen = computed(() => (state.menu ? "menu" : (state.view && state.view.screen) || "boot"));
   const enemies = computed(() => (combat.value ? combat.value.enemies : []));
   const aliveEnemies = computed(() => enemies.value.filter((enemy) => enemy.alive));
-  const hand = computed(() => (combat.value ? combat.value.hand : []));
-  const choices = computed(() => (state.view && state.view.choices) || []);
+  const hand = computed(() => (combat.value ? combat.value.hand.map(normalizeCard) : []));
+  const choices = computed(() =>
+    ((state.view && state.view.choices) || []).map((choice) => ({
+      ...choice,
+      card: normalizeCard(choice.card),
+    })),
+  );
   const story = computed(() => (state.view && state.view.story) || null);
+  const deck = computed(() => (session.value.deck || []).map(normalizeCard));
 
-  function assetUrl(folder, name) {
+  function assetUrl(name) {
     return `/assets/generated/${name}.png`;
-  }
-
-  function cardBody(kind) {
-    return assetUrl("generated", `card_body_${KIND_KEY[kind] || "attack"}`);
-  }
-
-  function cardFrame(rarity) {
-    return assetUrl("generated", `card_frame_${rarity || "common"}`);
-  }
-
-  const kindIcon = { "攻击": "sword", "技能": "shield", "能力": "star" };
-
-  function intentIcon(intent) {
-    const kind = (intent && intent.kind) || "attack";
-    const map = { attack: "attack", attack_multi: "attack_multi", block: "block", debuff: "debuff", buff: "buff" };
-    return assetUrl("generated", `icon_${map[kind] || "attack"}`);
-  }
-
-  function isHostile(intent) {
-    const kind = (intent && intent.kind) || "";
-    return kind === "attack" || kind === "attack_multi" || kind === "composite";
-  }
-
-  function pushLog(lines) {
-    for (const line of lines) {
-      state.log.push(line);
-    }
-    if (state.log.length > 220) {
-      state.log.splice(0, state.log.length - 220);
-    }
-  }
-
-  function describeEvent(event) {
-    switch (event.kind) {
-      case "damage":
-        return { text: `伤害 ${event.amount}${event.blocked ? `（格挡 ${event.blocked}）` : ""}`, tone: event.target === "player" ? "bad" : "good" };
-      case "block_gain":
-        return { text: `格挡 +${event.amount}`, tone: "good" };
-      case "status":
-        return { text: `状态 ${event.status} ${event.amount}`, tone: "enemy" };
-      case "enemy_died":
-        return { text: `${event.name} 倒下`, tone: "good" };
-      case "combat_won":
-        return { text: "战斗胜利", tone: "good" };
-      case "defeat":
-        return { text: "你倒下了…", tone: "bad" };
-      case "heal":
-        return { text: `${event.name ? event.name + " " : ""}回复 ${event.amount}`, tone: "good" };
-      case "card_played":
-        return { text: `打出 ${event.name}`, tone: "" };
-      case "enemy_turn":
-        return { text: `— 第 ${event.turn} 回合 · 敌人行动 —`, tone: "head" };
-      default:
-        return null;
-    }
-  }
-
-  function consumeEvents(events) {
-    const lines = [];
-    for (const event of events || []) {
-      const line = describeEvent(event);
-      if (line) lines.push(line);
-    }
-    pushLog(lines);
-    showFloats(events || []);
   }
 
   function showFloats(events) {
     for (const event of events) {
       if (event.kind !== "damage") continue;
-      const crit = (event.amount || 0) >= 15;
+      const id = ++floatSeq;
       state.floats.push({
-        id: Math.random().toString(36).slice(2),
-        target: event.target,
-        text: String(event.amount),
-        className: crit ? "crit" : event.blocked ? "block" : "",
+        id,
+        target: event.target === "player" ? "player" : event.target,
+        text: String(event.amount ?? 0),
+        tone: (event.amount || 0) >= 15 ? "crit" : event.blocked ? "block" : "",
       });
+      window.setTimeout(() => {
+        const index = state.floats.findIndex((item) => item.id === id);
+        if (index >= 0) state.floats.splice(index, 1);
+      }, 900);
     }
-    if (state.floats.length > 12) state.floats.splice(0, state.floats.length - 12);
+    if (state.floats.length > 16) state.floats.splice(0, state.floats.length - 16);
+  }
+
+  function banner(text) {
+    state.banner = text;
+    window.clearTimeout(bannerTimer);
+    bannerTimer = window.setTimeout(() => (state.banner = ""), 1100);
   }
 
   function sync(payload) {
     state.view = payload.state || payload;
+    const turn = combat.value ? combat.value.turn : 0;
+    if (turn && turn !== state.turn) {
+      state.turn = turn;
+      if (screen.value === "combat") banner(`第 ${turn} 回合`);
+    } else if (!turn) {
+      state.turn = 0;
+    }
     if (!state.target || !aliveEnemies.value.some((enemy) => enemy.id === state.target)) {
       state.target = aliveEnemies.value.length ? aliveEnemies.value[0].id : null;
     }
   }
 
-  async function boot(mode = state.mode, seed = 21) {
+  async function start(mode = state.mode) {
     state.error = "";
     state.log = [];
+    state.floats = [];
+    state.turn = 0;
+    state.busy = true;
     try {
+      // daily owns its own seed on the backend, so we must not send one.
+      const seed = mode === "daily" ? null : Math.floor(Math.random() * 1_000_000);
       const created = await api.create(mode, seed);
       state.sessionId = created.session_id;
+      state.mode = mode;
+      state.seed = (created.state.session || {}).seed ?? seed;
+      state.menu = false;
       sync(created);
-      state.banner = created.state.screen === "combat" ? "第 1 回合" : "";
-      window.setTimeout(() => (state.banner = ""), 900);
     } catch (err) {
       state.error = err.message;
+    } finally {
+      state.busy = false;
     }
+  }
+
+  function toMenu() {
+    state.menu = true;
+    state.sessionId = null;
+    state.view = null;
+    state.log = [];
+    state.floats = [];
+    state.error = "";
   }
 
   async function send(command) {
@@ -140,7 +154,9 @@ export function createStore() {
     state.error = "";
     try {
       const payload = await api.command(state.sessionId, command);
-      consumeEvents(payload.events);
+      for (const line of (payload.events || []).flatMap(formatEvent)) state.log.push(line);
+      if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
+      showFloats(payload.events || []);
       sync(payload);
     } catch (err) {
       state.error = err.message;
@@ -149,41 +165,91 @@ export function createStore() {
     }
   }
 
-  function playCard(card) {
-    if (!card.playable) {
-      state.error = "能量不足";
+  function cycleTarget(direction = 1) {
+    const alive = aliveEnemies.value;
+    if (!alive.length) return;
+    const current = alive.findIndex((enemy) => enemy.id === state.target);
+    const next = (current + direction + alive.length) % alive.length;
+    state.target = alive[next].id;
+  }
+
+  function moveFocus(direction) {
+    const active = document.activeElement;
+    if (!active || typeof active.blur !== "function") return;
+    const focusables = Array.from(
+      document.querySelectorAll(".option:not([disabled]), .card:not(.unplayable), .enemy:not(.dead), .mode-card")
+    );
+    const index = focusables.indexOf(active);
+    if (index < 0) {
+      if (focusables.length) focusables[0].focus();
       return;
     }
-    const target = card.targeted ? state.target : null;
-    if (card.targeted && !target) {
-      state.error = "需要先选择一个目标";
-      return;
+    const step = direction === "up" ? -1 : 1;
+    const next = focusables[(index + step + focusables.length) % focusables.length];
+    if (next) next.focus();
+  }
+
+  function handleIntent(intent) {
+    if (!intent) return;
+    switch (intent.kind) {
+      case KIND.PLAY_CARD: {
+        const card = hand.value.find((item) => item.uid === intent.payload.ref);
+        if (!card) return;
+        if (!card.playable) {
+          state.error = "能量不足";
+          return;
+        }
+        if (card.targeted && !state.target) {
+          state.error = "需要先选择一个目标";
+          return;
+        }
+        send(commands.playCard(card.uid, card.targeted ? state.target : null));
+        return;
+      }
+      case KIND.SELECT_TARGET: {
+        const enemy = aliveEnemies.value.find((item) => item.id === intent.payload.target);
+        if (enemy) state.target = enemy.id;
+        return;
+      }
+      case KIND.END_TURN:
+        if (screen.value === "combat") send(commands.endTurn());
+        return;
+      case KIND.USE_POTION: {
+        const potion = (session.value.potions || []).find((item) => item.index === intent.payload.index);
+        if (!potion || potion.usable === false) return;
+        send(commands.usePotion(potion.index, state.target, potion.id));
+        return;
+      }
+      case KIND.CHOOSE_OPTION: {
+        const choice = choices.value.find((item) => item.index === intent.payload.index);
+        if (!choice || choice.enabled === false) return;
+        send(commands.chooseOption(choice.index));
+        return;
+      }
+      // No backend command exists for these: they are window-level affordances.
+      case KIND.CONFIRM: {
+        const active = document.activeElement;
+        if (active && typeof active.click === "function") active.click();
+        return;
+      }
+      case KIND.CANCEL:
+        state.error = "";
+        state.target = aliveEnemies.value.length ? aliveEnemies.value[0].id : null;
+        return;
+      case KIND.NAVIGATE:
+        if (intent.payload.direction === "target") cycleTarget(1);
+        else moveFocus(intent.payload.direction);
+        return;
+      case KIND.PAUSE:
+        toMenu();
+        return;
+      default:
+        state.error = `未知意图：${intent.kind}`;
     }
-    send(commands.playCard(card.uid, target));
-  }
-
-  function endTurn() {
-    send(commands.endTurn());
-    state.banner = "";
-  }
-
-  function usePotion(potion) {
-    if (!potion || potion.usable === false) return;
-    send(commands.usePotion(potion.index, state.target, potion.id));
-  }
-
-  function selectTarget(enemy) {
-    if (!enemy.alive) return;
-    state.target = enemy.id;
-  }
-
-  function chooseOption(index) {
-    send(commands.chooseOption(index));
   }
 
   return {
-    state, session, combat, screen, enemies, aliveEnemies, hand, choices, story,
-    boot, playCard, endTurn, usePotion, selectTarget, chooseOption,
-    cardBody, cardFrame, kindIcon, intentIcon, isHostile, assetUrl,
+    state, session, combat, screen, enemies, aliveEnemies, hand, choices, story, deck,
+    start, toMenu, handleIntent, assetUrl,
   };
 }
