@@ -38,6 +38,15 @@ class WebHandler(SimpleHTTPRequestHandler):
             return os.path.join(ASSETS_DIR, clean[len("/assets/"):])
         return super().translate_path(path)
 
+    def end_headers(self):
+        # Static files change constantly while the frontend is being worked on. Heuristic
+        # caching silently keeps serving the previous bundle, which makes an edit look like
+        # "no change at all", so a dev server must forbid reuse outright.
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+        super().end_headers()
+
     def do_GET(self):
         if self.path.startswith("/api/"):
             return self._proxy("GET")
