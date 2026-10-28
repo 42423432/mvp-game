@@ -108,21 +108,11 @@ ENEMY_DEFS = {
             {"kind": COMPOSITE, "actions": [{"kind": ATTACK_MULTI, "value": 9, "hits": 2}, {"kind": BLOCK, "value": 10}]},
         ],
     },
-    "capybara": {
-        # 卡皮巴拉：泡在温泉里，越打越困。防御+自愈、强化+防御循环，偶尔突然暴躁重击，甩水附带虚弱。
-        "name": "卡皮巴拉", "tier": TIER_BOSS, "hp": (64, 70),
-        "patterns": [
-            {"kind": COMPOSITE, "actions": [{"kind": BLOCK, "value": 12}, {"kind": HEAL, "value": 5}]},
-            {"kind": COMPOSITE, "actions": [{"kind": BUFF, "value": 2}, {"kind": BLOCK, "value": 8}]},
-            {"kind": ATTACK, "value": 17},
-            {"kind": COMPOSITE, "actions": [{"kind": ATTACK, "value": 8}, {"kind": DEBUFF, "status": "weak", "value": 2}]},
-        ],
-    },
 }
 
 NORMAL_POOL = ("slime", "thug", "archer", "spider", "golem", "shaman", "gladiator", "toad")
 ELITE_POOL = ("warden", "hound")
-BOSS_POOL = ("depth_lord", "corrupted_bishop", "capybara")
+BOSS_POOL = ("depth_lord", "corrupted_bishop")
 
 INTENT_LABELS = {
     ATTACK: "攻击 {value}",
