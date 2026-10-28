@@ -329,6 +329,9 @@ export function createStore() {
         window.clearTimeout(quoteTimer);
         quoteTimer = window.setTimeout(() => audio.playSample("quote"), 1150);
       }
+      if (events.some((event) => event.kind === "card_played" && event.card === "chicken_beauty")) {
+        audio.playSample("chicken");
+      }
       sync(payload);
       // The waste pile only cycles when the draw pile runs dry: say so, visibly and audibly.
       if (events.some((event) => event.kind === "reshuffle")) {

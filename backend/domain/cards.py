@@ -430,6 +430,15 @@ MEME_CARDS = {
         "effects": [{"op": OP_DAMAGE, "value": 6}, {"op": OP_STUN, "value": 1}],
         "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 9}, {"op": OP_STUN, "value": 1}], "exhaust": True},
     },
+    # 卡面与音效是按用户要求接入的网络素材；用户声明已获得本人授权，这属于项目方的责任，
+    # 代码侧只负责展示：art 走 card_art_chicken，打出时由 store 播 chicken_quote 采样。
+    "chicken_beauty": {
+        "name": "鸡你太美", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 1,
+        "flavor": "你干嘛～哎哟！",
+        "art": "card_art_chicken",
+        "effects": [{"op": OP_DAMAGE_MULTI, "value": 4, "hits": 4}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE_MULTI, "value": 5, "hits": 4}]},
+    },
 }
 CARD_DEFS.update(MEME_CARDS)
 
