@@ -226,7 +226,7 @@ def piles_panel(surface, view_model):
         panel(surface, rect, theme.PANEL, theme.PANEL_EDGE, radius=12)
     text(surface, "牌堆", (rect.x + 14, rect.y + 10), theme.FONT_SMALL, theme.MUTED)
     rows = (("抽牌堆", piles.get("draw", 0), theme.ENERGY),
-            ("弃牌堆", piles.get("discard", 0), theme.MUTED),
+            ("废牌堆", piles.get("discard", 0), theme.MUTED),
             ("消耗堆", piles.get("exhaust", 0), (186, 140, 246)))
     row_y = rect.y + 34
     for label, value, colour in rows:

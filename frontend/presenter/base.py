@@ -120,7 +120,7 @@ def render_event(event: dict) -> list:
     if kind == "draw":
         return [LogLine(f"抽 {event.get('amount')} 张牌", "info")]
     if kind == "reshuffle":
-        return [LogLine(f"弃牌堆洗回抽牌堆（{event.get('amount')} 张）", "info")]
+        return [LogLine(f"废牌堆重新洗牌，抽牌堆 +{event.get('amount')} 张", "info")]
     if kind == "energy":
         return [LogLine(f"获得 {event.get('amount')} 点能量", "good")]
     if kind == "exhaust":

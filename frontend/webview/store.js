@@ -65,6 +65,7 @@ export function createStore() {
   let bannerTimer = 0;
   let shakeTimer = 0;
   let quoteTimer = 0;
+  let shuffleTimer = 0;
 
   const pointer = loadRunPointer();
 
@@ -82,6 +83,7 @@ export function createStore() {
     seed: null,
     turn: 0,
     shake: false,
+    shuffling: false,
     pauseOpen: false,
     deckOpen: false,
     deckTab: "deck",
@@ -328,6 +330,14 @@ export function createStore() {
         quoteTimer = window.setTimeout(() => audio.playSample("quote"), 1150);
       }
       sync(payload);
+      // The waste pile only cycles when the draw pile runs dry: say so, visibly and audibly.
+      if (events.some((event) => event.kind === "reshuffle")) {
+        state.shuffling = true;
+        window.clearTimeout(shuffleTimer);
+        shuffleTimer = window.setTimeout(() => (state.shuffling = false), 700);
+        audio.play("shuffle");
+        banner("废牌堆重新洗牌");
+      }
     } catch (err) {
       state.error = err.message;
     } finally {

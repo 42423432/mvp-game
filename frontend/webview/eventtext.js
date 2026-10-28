@@ -29,7 +29,7 @@ const RULES = {
   poison: (e) => [line(`${e.target === "player" ? "你" : nameOf(e)} 中毒失去 ${num(e.amount)} 点生命`, "bad")],
   heal: (e) => (e.name ? [line(`${e.name} 回复 ${num(e.amount)} 点生命`, "enemy")] : [line(`回复 ${num(e.amount)} 点生命`, "good")]),
   draw: (e) => [line(`抽 ${num(e.amount)} 张牌`, "info")],
-  reshuffle: (e) => [line(`弃牌堆洗回抽牌堆（${num(e.amount)} 张）`, "info")],
+  reshuffle: (e) => [line(`废牌堆重新洗牌，抽牌堆 +${num(e.amount)} 张`, "info")],
   energy: (e) => [line(`获得 ${num(e.amount)} 点能量`, "good")],
   exhaust: (e) => [line(`${e.name} 被消耗`, "info")],
   enemy_died: (e) => [line(`${nameOf(e)} 被击败！`, "good")],

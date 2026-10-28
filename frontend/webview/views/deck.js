@@ -30,7 +30,7 @@ export const DeckPanel = {
       const list = [{ id: "deck", label: `牌组 ${this.deck.length}` }];
       if (this.combat) {
         list.push({ id: "draw", label: `抽牌堆 ${this.piles.draw.length}` });
-        list.push({ id: "discard", label: `弃牌堆 ${this.piles.discard.length}` });
+        list.push({ id: "discard", label: `废牌堆 ${this.piles.discard.length}` });
         list.push({ id: "exhaust", label: `消耗堆 ${this.piles.exhaust.length}` });
       }
       return list;

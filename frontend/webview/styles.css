@@ -1407,3 +1407,16 @@ html[data-reduced-motion="on"] .bg-runes { display: none; }
 }
 
 html[data-reduced-motion="on"] .stage.is-shaking { animation: none; }
+
+/* ---------- waste pile reshuffle ---------- */
+
+.piles.is-shuffling { animation: pile-shuffle 700ms ease-out; }
+
+@keyframes pile-shuffle {
+  0% { box-shadow: 0 0 0 0 rgba(240, 180, 41, 0); transform: translateY(0); }
+  22% { box-shadow: 0 0 0 3px rgba(240, 180, 41, 0.32); transform: translateY(-3px); }
+  58% { box-shadow: 0 0 0 0 rgba(240, 180, 41, 0); transform: translateY(0); }
+  100% { box-shadow: 0 0 0 0 rgba(240, 180, 41, 0); transform: translateY(0); }
+}
+
+html[data-reduced-motion="on"] .piles.is-shuffling { animation: none; }

@@ -154,6 +154,11 @@ else {
   if (!piles.rows) problems.push("the pile drawer opened empty");
   if (piles.tabs < 2) problems.push(`pile drawer shows ${piles.tabs} tab(s)`);
   if (!piles.groups) problems.push("the drawer has no type groups");
+  const pileLabels = Array.from(q(".pile-row")).map((el) => el.textContent.replace(/\s+/g, ""));
+  if (!pileLabels.some((label) => label.includes("废牌堆"))) problems.push("the waste pile label is missing");
+  if (!Array.from(q(".deck-tabs .ghost-btn")).some((el) => el.textContent.includes("废牌堆"))) {
+    problems.push("the waste pile tab is missing");
+  }
   const close = document.querySelector(".deck-head .ghost-btn");
   if (close) close.click();
   await wait(150);

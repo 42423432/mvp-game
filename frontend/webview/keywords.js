@@ -15,6 +15,7 @@ export const MECHANICS = [
   { name: "引爆", text: "把目标身上的中毒层数一次性换成伤害，然后清空中毒。" },
   { name: "跨回合能量", text: "有些牌会把能量存到下回合（蓄能），下回合开始时额外获得；回合结束时没花完的能量不会保留。" },
   { name: "消耗", text: "打出后移出本场战斗，不会回到抽牌堆。" },
+  { name: "废牌堆", text: "打出的牌与回合结束的手牌进入废牌堆；抽牌堆空时，废牌堆洗回抽牌堆。" },
 ];
 
 const BY_KEY = Object.fromEntries(KEYWORDS.map((item) => [item.key, item]));

@@ -94,6 +94,13 @@ const CUES = {
     tone(at, { freq: 660, seconds: 0.12, gain: 0.16 });
     tone(at + 0.06, { freq: 990, seconds: 0.16, gain: 0.12 });
   },
+  // a stack of cards being riffled: noise burst plus a few paper ticks
+  shuffle: (at) => {
+    noise(at, 0.16, 0.12);
+    tone(at + 0.02, { freq: 1240, seconds: 0.05, wave: "square", gain: 0.05 });
+    tone(at + 0.07, { freq: 880, seconds: 0.05, wave: "square", gain: 0.05 });
+    tone(at + 0.12, { freq: 1420, seconds: 0.06, wave: "square", gain: 0.045 });
+  },
 };
 
 export function configure(next) {

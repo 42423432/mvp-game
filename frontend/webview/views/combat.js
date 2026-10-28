@@ -155,9 +155,9 @@ export const CombatView = {
           <span class="orb-num">{{ combat.energy }}/{{ combat.max_energy }}</span>
         </div>
         <div class="orb-label">能量</div>
-        <div class="piles">
+        <div class="piles" :class="{ 'is-shuffling': store.state.shuffling }">
           <button class="pile-row" type="button" @click="store.openDeck('draw')">抽牌堆 <b class="num">{{ combat.piles.draw }}</b></button>
-          <button class="pile-row" type="button" @click="store.openDeck('discard')">弃牌堆 <b class="num">{{ combat.piles.discard }}</b></button>
+          <button class="pile-row" type="button" @click="store.openDeck('discard')">废牌堆 <b class="num">{{ combat.piles.discard }}</b></button>
           <button class="pile-row" type="button" @click="store.openDeck('exhaust')">消耗堆 <b class="num">{{ combat.piles.exhaust }}</b></button>
         </div>
         <div class="player-chips" v-if="combat.statuses && combat.statuses.length">
