@@ -19,13 +19,13 @@
 | P9 MVVM Web 前端 | `frontend/webview`（Vue 3 + 同源代理，`frontend/web_gui.py` 一个命令起前后端）+ `tools/web_flow_test.mjs` | jsdom 跑真后端：菜单→地图→战斗→出牌 OK，13 个资产全 200；`backend/`、`shared/` 零改动 |
 | P10 工程纪律 | 提交卫生、集成分支、n=100 平衡口径、`tools/run_shimmed_tests.py` 替身目录跑法 | 写进 README「协作约定」，本轮已按它自查 |
 
-**平衡实测（START_HP=78，n=100/策略，0 崩溃）**
+**平衡实测（START_HP=64，n=100/策略，0 崩溃）**
 
 | 模式 | defensive | greedy | random | 判定 |
 |---|---|---|---|---|
 | classic | 43.0% | 49.0% | 34.0% | 综合 42.0%，落 35–55% 目标区间 ✓ |
 | daily | 1 局/策略 | 1 局/策略 | 1 局/策略 | 当天固定种子，重复跑无统计意义 ✓ |
-| endless | 平均 7.6 层 | 6.7 层 | 5.2 层 | 无终局，用层数衡量而非胜率 ✓ |
+| endless | 平均 6.6 层 | 6.3 层 | 5.7 层 | 无终局，用层数衡量而非胜率 ✓ |
 
 明细与调参记录见 `docs/BALANCE.md`。
 

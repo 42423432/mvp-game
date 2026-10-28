@@ -6,7 +6,7 @@
 
 ```powershell
 python -m unittest discover -s tests -t .      # 188 tests OK
-# 受限沙箱里 tempfile 建子目录会被拒（WinError 5），那 7 个用例改用替身目录跑：
+# 受限沙箱里 tempfile 建子目录会被拒（WinError 5），那几条用例改用替身目录跑：
 python tools/run_shimmed_tests.py
 ```
 
