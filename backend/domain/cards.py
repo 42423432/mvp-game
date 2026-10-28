@@ -256,6 +256,127 @@ EXPANSION_CARDS = {
 }
 CARD_DEFS.update(EXPANSION_CARDS)
 
+# Second content batch: cards built around the six mechanics (strength/vulnerable/weak/poison/
+# thorns/stun) plus poison detonation and banked energy. Effects use only the ops in OP_HINTS,
+# so describe() renders them without any new code.
+EXPANSION_2_CARDS = {
+    # Quirky batch: every card is built on the six mechanics, and every card carries one line of
+    # deadpan flavour text the UI shows next to the rules text.
+    "poke_and_run": {
+        "name": "戳一下就跑", "cost": 0, "type": TYPE_ATTACK, "rarity": COMMON, "unlock_floor": 0,
+        "flavor": "力气不大，胜在跑得快。跑之前戳一下也算出手。",
+        "effects": [{"op": OP_DAMAGE, "value": 3}, {"op": OP_DRAW, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 5}, {"op": OP_DRAW, "value": 1}]},
+    },
+    "between_teeth": {
+        "name": "牙缝里的毒", "cost": 1, "type": TYPE_ATTACK, "rarity": COMMON, "unlock_floor": 0,
+        "flavor": "蛇咬你一口，顺便把上周的晚饭也吐给你。",
+        "effects": [{"op": OP_DAMAGE, "value": 4}, {"op": OP_POISON, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 6}, {"op": OP_POISON, "value": 3}]},
+    },
+    "hedgehog_hug": {
+        "name": "刺猬抱抱", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 0,
+        "flavor": "抱一下可以，别用力。",
+        "effects": [{"op": OP_BLOCK, "value": 6}, {"op": OP_THORNS, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_BLOCK, "value": 9}, {"op": OP_THORNS, "value": 2}]},
+    },
+    "catch_breath": {
+        "name": "先喘口气", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 2,
+        "flavor": "深渊也很累，大家都喘口气。",
+        "effects": [{"op": OP_DRAW, "value": 2}, {"op": OP_ENERGY_NEXT, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DRAW, "value": 2}, {"op": OP_ENERGY_NEXT, "value": 2}]},
+    },
+    "tomorrow": {
+        "name": "拖到明天", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 1,
+        "flavor": "明天一定还手。真的。",
+        "effects": [{"op": OP_BLOCK, "value": 6}, {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_BLOCK, "value": 8}, {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 2}]},
+    },
+    "shout": {
+        "name": "喊一嗓子", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 2,
+        "flavor": "士气这东西，喊大声点就有了。",
+        "effects": [{"op": OP_STATUS_SELF, "status": STRENGTH, "value": 2}, {"op": OP_BLOCK, "value": 5}],
+        "upgrade": {"effects": [{"op": OP_STATUS_SELF, "status": STRENGTH, "value": 3}, {"op": OP_BLOCK, "value": 8}]},
+    },
+    "nibble_battery": {
+        "name": "偷吃一口电池", "cost": 1, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 2,
+        "flavor": "味道像铁锈，但精神很好。",
+        "effects": [{"op": OP_DAMAGE, "value": 7}, {"op": OP_ENERGY_NEXT, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 9}, {"op": OP_ENERGY_NEXT, "value": 1}]},
+    },
+    "cheap_shot": {
+        "name": "下三滥连打", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 3,
+        "flavor": "江湖规矩？没听说过。",
+        "effects": [{"op": OP_DAMAGE_MULTI, "value": 3, "hits": 3}, {"op": OP_POISON, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE_MULTI, "value": 4, "hits": 3}, {"op": OP_POISON, "value": 3}]},
+    },
+    "brick": {
+        "name": "一板砖", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 3,
+        "flavor": "够重就不动了，问题解决。",
+        "effects": [{"op": OP_DAMAGE, "value": 11}, {"op": OP_STUN, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 14}, {"op": OP_STUN, "value": 1}]},
+    },
+    "fresh_detonation": {
+        "name": "现拉现爆", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 2,
+        "flavor": "新鲜出炉，趁热。",
+        "effects": [{"op": OP_POISON, "value": 3}, {"op": OP_DETONATE, "multiplier": 1}],
+        "upgrade": {"effects": [{"op": OP_POISON, "value": 4}, {"op": OP_DETONATE, "multiplier": 2}]},
+    },
+    "cactus_coat": {
+        "name": "仙人掌外套", "cost": 1, "type": TYPE_POWER, "rarity": UNCOMMON, "unlock_floor": 1,
+        "flavor": "冬天保暖，夏天扎人。",
+        "effects": [{"op": OP_THORNS, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_THORNS, "value": 3}]},
+    },
+    "blood_for_change": {
+        "name": "用血换点零钱", "cost": 0, "type": TYPE_SKILL, "rarity": RARE, "unlock_floor": 3, "exhaust": True,
+        "flavor": "老板说血不值钱，但可以找零。",
+        "effects": [
+            {"op": OP_SELF_DAMAGE, "value": 5},
+            {"op": OP_ENERGY, "value": 2},
+            {"op": OP_DRAW, "value": 2},
+        ],
+        "upgrade": {
+            "exhaust": True,
+            "effects": [
+                {"op": OP_SELF_DAMAGE, "value": 3},
+                {"op": OP_ENERGY, "value": 2},
+                {"op": OP_DRAW, "value": 3},
+            ],
+        },
+    },
+    "hedgehog_meeting": {
+        "name": "刺猬开会", "cost": 2, "type": TYPE_POWER, "rarity": RARE, "unlock_floor": 4,
+        "flavor": "议程只有一项：扎谁。决议：都扎。",
+        "effects": [{"op": OP_THORNS, "value": 6}, {"op": OP_BLOCK, "value": 6}],
+        "upgrade": {"effects": [{"op": OP_THORNS, "value": 8}, {"op": OP_BLOCK, "value": 9}]},
+    },
+    "yesterdays_charge": {
+        "name": "昨天充的电", "cost": 2, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 3,
+        "flavor": "昨晚存的电，今早来办事。",
+        "effects": [{"op": OP_DAMAGE, "value": 12}, {"op": OP_ENERGY_NEXT, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 16}, {"op": OP_ENERGY_NEXT, "value": 3}]},
+    },
+    "orthopedics": {
+        "name": "骨科预约", "cost": 2, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 4,
+        "flavor": "医生，这位先生的骨头排了号。",
+        "effects": [
+            {"op": OP_DAMAGE, "value": 10},
+            {"op": OP_STUN, "value": 1},
+            {"op": OP_STATUS_ENEMY, "status": VULNERABLE, "value": 1},
+        ],
+        "upgrade": {
+            "effects": [
+                {"op": OP_DAMAGE, "value": 13},
+                {"op": OP_STUN, "value": 1},
+                {"op": OP_STATUS_ENEMY, "status": VULNERABLE, "value": 2},
+            ],
+        },
+    },
+}
+CARD_DEFS.update(EXPANSION_2_CARDS)
+
+
 STARTER_DECK = ["strike", "strike", "strike", "strike", "strike", "defend", "defend", "defend", "defend", "bash"]
 
 OP_HINTS = {

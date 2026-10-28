@@ -54,6 +54,12 @@ if (!modeCard) problems.push("no enabled mode card to click");
 else modeCard.click();
 await wait(1800);
 
+// ---------- the map screen shows the route lane -----------------------------------------
+const routeNodes = q(".route-node").length;
+const routeCurrent = q(".route-node.current").length;
+if (!routeNodes) problems.push("the map screen shows no route lane");
+if (routeCurrent !== 1) problems.push(`route lane highlights ${routeCurrent} nodes instead of 1`);
+
 // ---------- advance the map until a fight starts ----------
 // Map nodes are random per seed, so follow whichever battle node is on offer rather than
 // assuming the first option is a fight.
@@ -212,7 +218,7 @@ if (missing.length) problems.push(`missing assets: ${missing.slice(0, 4).join(",
 if (errors.length) problems.push(`console/window errors: ${errors.slice(0, 2).join(" | ")}`);
 console.error = originalError;
 
-console.log(JSON.stringify({ menu, combat, after, pauseOpened, piles, resumeState, statsKeys, assetsChecked: urls.size }, null, 2));
+console.log(JSON.stringify({ menu, routeNodes, routeCurrent, combat, after, pauseOpened, piles, resumeState, statsKeys, assetsChecked: urls.size }, null, 2));
 if (problems.length) {
   console.log("FAILED:", problems);
   process.exit(1);

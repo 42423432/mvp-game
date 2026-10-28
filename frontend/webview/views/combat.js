@@ -237,6 +237,7 @@ export const CombatView = {
             :class="[card.kind, { unplayable: !card.playable }]"
             :style="{ backgroundImage: 'url(' + body(card) + ')' }"
             :aria-label="card.name + ' 费用 ' + card.cost + ' ' + card.desc"
+            :title="card.flavor || card.desc"
             @click="play(card, $event)"
           >
             <span class="glow" v-if="card.glow" :style="{ backgroundImage: 'url(' + store.assetUrl('card_glow_' + card.glow) + ')' }"></span>

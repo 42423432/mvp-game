@@ -37,6 +37,13 @@ export const ChoicesView = {
     hpPercent() {
       return Math.max(0, Math.min(1, this.session.hp / Math.max(1, this.session.max_hp))) * 100;
     },
+    floors() {
+      const total = Number(this.session.floors_total) || 0;
+      return Array.from({ length: total }, (_, index) => index + 1);
+    },
+    isMap() {
+      return this.view.screen === "map";
+    },
   },
   methods: {
     pick(choice) {
@@ -81,6 +88,15 @@ export const ChoicesView = {
     <main class="field center">
       <p class="story" v-if="story">{{ story.text }}</p>
 
+      <div class="route" v-if="isMap" aria-hidden="true">
+        <span
+          class="route-node"
+          v-for="n in floors"
+          :key="n"
+          :class="{ done: n < session.floor, current: n === session.floor, boss: n === session.floors_total }"
+        >{{ n }}</span>
+      </div>
+
       <div class="options">
         <button
           class="option"
@@ -95,6 +111,7 @@ export const ChoicesView = {
           <span class="option-body">
             <span class="option-label">{{ choice.label }}</span>
             <span class="option-detail" v-if="choice.detail">{{ choice.detail }}</span>
+            <span class="option-flavor" v-if="choice.card && choice.card.flavor">{{ choice.card.flavor }}</span>
           </span>
           <span class="option-index num" v-if="choice.index < 9">{{ choice.index + 1 }}</span>
         </button>

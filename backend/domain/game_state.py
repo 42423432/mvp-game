@@ -177,7 +177,7 @@ def _choose_node(run, index: int, events: list) -> None:
         return
     if kind == mapgen.EVENT:
         run.screen = "event"
-        run.pending = {"event_id": run.rng.choice(list(storylib.EVENT_IDS), "event")}
+        run.pending = {"event_id": run.rng.choice(storylib.pool_for_floor(run.floor), "event")}
         return
     run.pending = {"combat_kind": kind, "node": node}
     run.screen = "combat"

@@ -25,6 +25,11 @@ def _status_list(statuses: dict) -> list:
     ]
 
 
+def _flavor(card_id: str) -> str:
+    """One line of deadpan flavour text, or "" for cards that do not have one."""
+    return str(cardlib.card_def(card_id).get("flavor", ""))
+
+
 def _session_block(run) -> dict:
     return {
         "session_id": run.session_id,
@@ -55,6 +60,7 @@ def _session_block(run) -> dict:
                 "cost": cardlib.cost_of(card.card_id, card.upgraded),
                 "type": cardlib.card_def(card.card_id)["type"],
                 "desc": cardlib.describe(card.card_id, card.upgraded),
+                "flavor": _flavor(card.card_id),
             }
             for card in run.deck
         ],
@@ -73,6 +79,7 @@ def _pile_block(cards) -> list:
             "type": cardlib.card_def(card.card_id)["type"],
             "upgraded": card.upgraded,
             "desc": cardlib.describe(card.card_id, card.upgraded),
+            "flavor": _flavor(card.card_id),
         }
         for card in cards
     ]
@@ -104,6 +111,7 @@ def _hand_block(run, combat) -> list:
                 "type": cardlib.card_def(card.card_id)["type"],
                 "upgraded": card.upgraded,
                 "desc": cardlib.describe(card.card_id, card.upgraded),
+                "flavor": _flavor(card.card_id),
                 "playable": combat.phase == "player" and cost <= combat.player.energy,
                 "targeted": targeted,
                 "rarity": cardlib.card_def(card.card_id)["rarity"],
@@ -177,6 +185,7 @@ def _card_payload(card_id: str, upgraded: bool = False) -> dict:
         "type": cardlib.TYPE_LABELS[definition["type"]],
         "rarity": definition["rarity"],
         "desc": cardlib.describe(card_id, upgraded),
+        "flavor": definition.get("flavor", ""),
         "upgraded": upgraded,
     }
 

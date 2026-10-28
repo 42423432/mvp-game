@@ -19,14 +19,15 @@
 | P9 MVVM Web 前端 | `frontend/webview`（Vue 3 + 同源代理，`frontend/web_gui.py` 一个命令起前后端）+ `tools/web_flow_test.mjs` | jsdom 跑真后端：菜单→地图→战斗→出牌 OK，13 个资产全 200；`backend/`、`shared/` 零改动 |
 | P10 工程纪律 | 提交卫生、集成分支、n=100 平衡口径、`tools/run_shimmed_tests.py` 替身目录跑法 | 写进 README「协作约定」，本轮已按它自查 |
 | P11 体验闭环 | 暂停覆盖层（Esc/Q）、继续上一局、浏览器设置（音量·静音·减少动效）、WebAudio 合成音效、牌组与牌堆明细、结算账本；契约增量 `session.deck[].cost/type/desc`、`combat.pile_cards`、`session.stats`（7 项）、存档 `version` | `tools/web_flow_test.mjs` 跑到 暂停→牌堆→继续 全绿；`tools/contract_check.py` 盯住加法字段与旧存档；全量测试全绿 |
+| P12 内容扩容 | 卡牌 41→56（15 张带搞怪风味文本）、遭遇事件 4→10（`min_floor` 按层分布）、地图每层选项类型不重复、Web 路线条；契约增量 `session.deck[].flavor`、手牌与选项卡 `flavor` | `--runs 100`：classic 综合 43.3%、最弱 22%、0 崩溃；`contract_check` 扩到内容校验 |
 
 **平衡实测（START_HP=64，n=100/策略，0 崩溃）**
 
 | 模式 | defensive | greedy | random | 判定 |
 |---|---|---|---|---|
-| classic | 43.0% | 49.0% | 34.0% | 综合 42.0%，落 35–55% 目标区间 ✓ |
+| classic | 51.0% | 57.0% | 22.0% | 综合 43.3%，落 35–55% 目标区间 ✓ |
 | daily | 1 局/策略 | 1 局/策略 | 1 局/策略 | 当天固定种子，重复跑无统计意义 ✓ |
-| endless | 平均 6.6 层 | 6.3 层 | 5.7 层 | 无终局，用层数衡量而非胜率 ✓ |
+| endless | 平均 6.9 层 | 6.7 层 | 5.1 层 | 无终局，用层数衡量而非胜率 ✓ |
 
 明细与调参记录见 `docs/BALANCE.md`。
 

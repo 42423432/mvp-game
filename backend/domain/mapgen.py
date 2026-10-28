@@ -43,8 +43,16 @@ def node_choices(run, floor: int, count: int) -> list:
     if floor in config.elite_floors:
         return [{"id": f"f{floor}-0", "kind": ELITE, "floor": floor}]
     nodes = []
+    seen = set()
     for index in range(max(1, count)):
         kind = _roll_kind(run, floor)
+        # Two identical kinds turn "choose your path" into a coin flip, so reroll a bounded
+        # number of times. If every kind is taken, accept the duplicate instead of looping.
+        for _ in range(len(WEIGHTS)):
+            if kind not in seen:
+                break
+            kind = _roll_kind(run, floor)
+        seen.add(kind)
         nodes.append({"id": f"f{floor}-{index}", "kind": kind, "floor": floor})
     return nodes
 

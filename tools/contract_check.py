@@ -18,9 +18,11 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, ".pylibs"))
 
 from backend.api import schema_v2  # noqa: E402
+from backend.domain import cards as cardlib  # noqa: E402
 from backend.domain import combat as combatus  # noqa: E402
 from backend.domain import game_state, mapgen  # noqa: E402
-from backend.domain.entities import POISON  # noqa: E402
+from backend.domain import story as storylib  # noqa: E402
+from backend.domain.entities import POISON, CardInstance  # noqa: E402
 from backend.domain.run_state import RunState  # noqa: E402
 from backend.service import projector  # noqa: E402
 from shared.contract import codec, dto  # noqa: E402
@@ -165,11 +167,48 @@ def main():
     check("v2 round trip keeps deck cost", round_trip["session"]["deck"][0]["cost"] == live["session"]["deck"][0]["cost"])
     check("v2 round trip keeps pile_cards", round_trip["combat"]["pile_cards"] == live["combat"]["pile_cards"])
 
+    # ---- 8. content: flavour text reaches the client, events stay playable ------------------
+    flavored = [card_id for card_id, definition in cardlib.CARD_DEFS.items() if definition.get("flavor")]
+    check("cards with flavour text exist", len(flavored) >= 15, len(flavored))
+    missing_flavor = [card_id for card_id in flavored if not projector._card_payload(card_id).get("flavor")]
+    check("flavour text reaches the choice card payload", missing_flavor == [], missing_flavor[:3])
+
+    run = fresh_run()
+    run.deck.append(CardInstance(run.next_uid(), flavored[0]))
+    deck_state = projector.project(run)["session"]["deck"]
+    check("flavour text reaches the deck DTO",
+          any(card.get("flavor") for card in deck_state), [card.get("flavor") for card in deck_state if card.get("flavor")][:2])
+
+    unreadable = [card_id for card_id in cardlib.CARD_DEFS
+                  if not cardlib.describe(card_id, False) or not cardlib.describe(card_id, True)]
+    check("every card describes both levels", unreadable == [], unreadable[:3])
+
+    bad_events = []
+    for event_id, event in storylib.EVENTS.items():
+        options = event.get("options") or []
+        if not event.get("name") or not event.get("text") or len(options) < 2:
+            bad_events.append(event_id)
+            continue
+        for option in options:
+            if not option.get("label") or not option.get("detail") or not option.get("effects"):
+                bad_events.append(event_id + ":" + str(option.get("label")))
+    check("every event has text and at least two priced options", bad_events == [], bad_events[:3])
+
+    pool_problems = []
+    for floor in range(1, 5):
+        pool = storylib.pool_for_floor(floor)
+        if not pool:
+            pool_problems.append(f"floor {floor}: empty")
+        for event_id in pool:
+            if int(storylib.EVENTS[event_id].get("min_floor", 0)) > floor:
+                pool_problems.append(f"floor {floor}: {event_id} too deep")
+    check("event pool is non-empty and respects min_floor", pool_problems == [], pool_problems[:3])
+
     print()
     if FAILURES:
         print(f"FAILED ({len(FAILURES)}): " + ", ".join(FAILURES))
         return 1
-    print("OK: contract additions behave, old saves and old deck shapes still pass")
+    print("OK: contract additions behave, old saves and old deck shapes still pass, content stays playable")
     return 0
 
 

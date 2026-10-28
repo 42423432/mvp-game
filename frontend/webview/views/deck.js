@@ -82,6 +82,7 @@ export const DeckPanel = {
               <span class="deck-tag" v-if="card.upgraded">已升级</span>
             </span>
             <span class="pile-desc">{{ card.desc }}</span>
+            <span class="pile-flavor" v-if="card.flavor">{{ card.flavor }}</span>
           </span>
           <span class="pile-type">{{ typeLabel(card) }}</span>
         </li>

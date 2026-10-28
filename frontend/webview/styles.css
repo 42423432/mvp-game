@@ -1237,7 +1237,16 @@ button { font-family: inherit; color: inherit; }
 .pile-body { display: grid; gap: 2px; }
 .pile-name { color: var(--ink); display: flex; gap: 6px; align-items: baseline; }
 .pile-desc { color: var(--muted); font-size: 11px; line-height: 1.45; }
+.pile-flavor { color: #8f8068; font-size: 10.5px; font-style: italic; line-height: 1.45; }
 .pile-type { color: var(--muted); font-size: 10.5px; text-align: right; }
+
+.option-flavor {
+  font-size: 11px;
+  color: #8f8068;
+  font-style: italic;
+  line-height: 1.5;
+  margin-top: 2px;
+}
 
 /* ---------- combat: clickable piles and player statuses ---------- */
 
@@ -1301,4 +1310,65 @@ html[data-reduced-motion="on"] .bg-runes { display: none; }
   background: rgba(40, 30, 12, 0.94);
   border: 1px solid var(--gold-soft);
   cursor: pointer;
+}
+
+/* ---------- map route lane ---------- */
+
+.route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin: 2px 0 12px;
+}
+
+.route-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 13px;
+  color: var(--muted);
+  background: rgba(24, 19, 14, 0.9);
+  border: 1px solid var(--edge);
+}
+
+.route-node:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 22px;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--edge-soft);
+}
+
+.route-node.done { color: var(--ink-dim); border-color: var(--edge-soft); }
+
+.route-node.current {
+  color: #2a1c00;
+  font-weight: 700;
+  background: linear-gradient(180deg, #ffd977, var(--gold));
+  border-color: #6b4a00;
+  box-shadow: 0 0 0 3px var(--gold-soft);
+}
+
+.route-node.boss { border-color: #8b3a3a; }
+.route-node.boss::after {
+  content: "终";
+  position: absolute;
+  bottom: -15px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #e08a7a;
+}
+.route-node.current.boss::after { color: #ffe6a8; }
+
+@media (max-width: 900px) {
+  .route { gap: 16px; }
+  .route-node { width: 28px; height: 28px; font-size: 12px; }
+  .route-node:not(:first-child)::before { width: 16px; }
 }
