@@ -9,6 +9,25 @@ from .rng import Rng
 
 START_HP = 64
 
+# Bumped when a stored run needs a migration step; from_dict stays tolerant of missing keys,
+# so an old save without this field simply reads as version 1.
+SAVE_VERSION = 1
+
+# Run-level counters the result screen shows. Adding a key means adding it here *and* to
+# projector._session_block - the contract stays the single source of truth.
+STAT_KEYS = (
+    "cards_played",
+    "damage_dealt",
+    "damage_taken",
+    "elites_killed",
+    "potions_used",
+    "gold_earned",
+)
+
+
+def empty_stats() -> dict:
+    return {key: 0 for key in STAT_KEYS}
+
 
 @dataclass
 class RunState:
@@ -29,6 +48,7 @@ class RunState:
     pending: dict = field(default_factory=dict)
     events: list = field(default_factory=list)
     outcome: object = None
+    stats: dict = field(default_factory=empty_stats)
     uid_seq: int = 0
 
     @property
@@ -52,8 +72,15 @@ class RunState:
     def record(self, events: list) -> None:
         self.events = trim(list(self.events) + list(events))
 
+    def add_stat(self, key: str, amount: int = 1) -> None:
+        """Count one measurable thing the result screen reports. Unknown keys are a bug."""
+        if key not in STAT_KEYS:
+            raise KeyError(f"unknown stat: {key}")
+        self.stats[key] = int(self.stats.get(key, 0)) + int(amount)
+
     def to_dict(self) -> dict:
         return {
+            "version": SAVE_VERSION,
             "session_id": self.session_id,
             "mode": self.mode,
             "seed": self.seed,
@@ -71,11 +98,14 @@ class RunState:
             "pending": dict(self.pending),
             "events": list(self.events),
             "outcome": self.outcome,
+            "stats": dict(self.stats),
             "uid_seq": self.uid_seq,
         }
 
     @classmethod
     def from_dict(cls, data) -> "RunState":
+        stored_stats = data.get("stats") if isinstance(data.get("stats"), dict) else {}
+        stats = {key: int(stored_stats.get(key, 0)) for key in STAT_KEYS}
         run = cls(
             session_id=data["session_id"],
             mode=data.get("mode", modelib.DEFAULT_MODE),
@@ -93,6 +123,7 @@ class RunState:
             pending=dict(data.get("pending") or {}),
             events=[dict(item) for item in data.get("events") or []],
             outcome=data.get("outcome"),
+            stats=stats,
             uid_seq=int(data.get("uid_seq", 0)),
         )
         combat = data.get("combat")

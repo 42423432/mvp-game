@@ -119,6 +119,75 @@ await wait(1500);
 const after = { energy: text(".orb"), logRows: q(".log .log-row").length };
 if (playable && after.energy === energyBefore && after.logRows === 0) problems.push("playing a card changed nothing");
 
+// ---------- pause overlay (Esc toggles, the run is not dropped) ----------
+const pressEscape = () => dom.window.dispatchEvent(
+  new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+);
+pressEscape();
+await wait(200);
+const pauseOpened = q(".overlay").length;
+if (!pauseOpened) problems.push("Escape did not open the pause overlay");
+pressEscape();
+await wait(200);
+if (q(".overlay").length) problems.push("Escape did not close the pause overlay");
+if (!document.querySelector(".card")) problems.push("closing pause lost the combat screen");
+
+// ---------- pile drawer: contents, not just counts ----------
+const drawPile = document.querySelector(".pile-row");
+let piles = { rows: 0, tabs: 0 };
+if (!drawPile) problems.push("the combat screen has no clickable piles");
+else {
+  drawPile.click();
+  await wait(250);
+  piles = { rows: q(".pile-list li").length, tabs: q(".deck-tabs .ghost-btn").length };
+  if (!piles.rows) problems.push("the pile drawer opened empty");
+  if (piles.tabs < 2) problems.push(`pile drawer shows ${piles.tabs} tab(s)`);
+  const close = document.querySelector(".deck-head .ghost-btn");
+  if (close) close.click();
+  await wait(150);
+}
+
+// ---------- the run pointer survives, and a second store can resume it ----------
+const pointer = JSON.parse(dom.window.localStorage.getItem("carddepths.run") || "null");
+if (!pointer || !pointer.sessionId) problems.push("the run pointer was not stored in localStorage");
+const { createStore } = await import(pathToFileURL(path.join(WEB, "store.js")).href);
+const resumed = createStore();
+await resumed.resume();
+const resumeState = {
+  stored: Boolean(pointer && pointer.sessionId),
+  sessionId: resumed.state.sessionId,
+  menu: resumed.state.menu,
+  error: resumed.state.error,
+};
+if (pointer && resumed.state.sessionId !== pointer.sessionId) problems.push("resume did not restore the stored session");
+if (resumed.state.menu) problems.push("resume left the title screen open");
+
+// ---------- additive contract fields the new screens read ----------
+const sessionBlock = resumed.session.value || {};
+const statsKeys = Object.keys(sessionBlock.stats || {});
+if (statsKeys.length !== 6) problems.push(`session.stats has ${statsKeys.length} keys: ${statsKeys.join(",")}`);
+const deckCards = sessionBlock.deck || [];
+if (!deckCards.length) problems.push("session.deck is empty");
+if (deckCards.some((card) => typeof card.cost !== "number" || !card.desc || !card.type)) {
+  problems.push("deck cards are missing cost/type/desc");
+}
+const combatBlock = resumed.combat.value || {};
+if (!combatBlock.pile_cards || !Array.isArray(combatBlock.pile_cards.draw)) {
+  problems.push("combat.pile_cards missing from the DTO");
+}
+
+// Returning to the menu keeps the pointer: that is what the 继续 button is for.
+resumed.toMenu();
+if (!resumed.state.pointer) problems.push("returning to the menu forgot the usable run");
+if (!resumed.state.continueInfo) problems.push("continue info is empty on the menu");
+
+// Settings are persisted in this browser and reach the document (mute flag here).
+resumed.updateSettings({ muted: true, volume: 0.4 });
+const savedSettings = JSON.parse(dom.window.localStorage.getItem("carddepths.settings") || "null");
+if (!savedSettings || savedSettings.muted !== true) problems.push("settings were not persisted");
+if (dom.window.document.documentElement.dataset.audio !== "off") problems.push("muting did not reach the document");
+resumed.updateSettings({ muted: false, volume: 0.6 });
+
 // ---------- every requested asset must exist ----------
 // A missing PNG degrades silently (this is how the starter frame 404 was found).
 const urls = new Set();
@@ -138,9 +207,9 @@ if (missing.length) problems.push(`missing assets: ${missing.slice(0, 4).join(",
 if (errors.length) problems.push(`console/window errors: ${errors.slice(0, 2).join(" | ")}`);
 console.error = originalError;
 
-console.log(JSON.stringify({ menu, combat, after, assetsChecked: urls.size }, null, 2));
+console.log(JSON.stringify({ menu, combat, after, pauseOpened, piles, resumeState, statsKeys, assetsChecked: urls.size }, null, 2));
 if (problems.length) {
   console.log("FAILED:", problems);
   process.exit(1);
 }
-console.log("OK: menu -> map -> combat -> card played against the real backend");
+console.log("OK: menu -> map -> combat -> card played -> pause -> piles -> resume against the real backend");

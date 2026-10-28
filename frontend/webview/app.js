@@ -7,6 +7,9 @@ import { CombatView } from "./views/combat.js";
 import { ChoicesView } from "./views/choices.js";
 import { MenuView } from "./views/menu.js";
 import { GameoverView } from "./views/gameover.js";
+import { PauseView } from "./views/pause.js";
+import * as audio from "./audio.js";
+import { watchOtherTabs } from "./session.js";
 
 const { createApp, markRaw } = Vue;
 
@@ -37,7 +40,7 @@ const UnknownView = {
 };
 
 createApp({
-  components: { CombatView, ChoicesView, MenuView, GameoverView, UnknownView },
+  components: { CombatView, ChoicesView, MenuView, GameoverView, PauseView, UnknownView },
   data() {
     return { store: markRaw(store) };
   },
@@ -53,6 +56,13 @@ createApp({
     },
   },
   mounted() {
+    // Browsers only allow audio after a user gesture: the first click or key turns it on.
+    const unlockAudio = () => audio.unlock();
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("keydown", unlockAudio);
+    // A second tab driving the same session is a real (and confusing) failure mode; say so.
+    watchOtherTabs(() => store.markOtherTab());
+
     window.addEventListener("keydown", (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const view = {
@@ -79,5 +89,8 @@ createApp({
       <p class="error" v-if="bootError">{{ bootError }}</p>
     </div>
   </div>
+
+  <pause-view v-if="store.state.pauseOpen" :store="store" />
+  <p class="other-tab" v-if="store.state.otherTab">另一个标签页也在游玩这一局，建议只保留一个</p>
   `,
 }).mount("#app");

@@ -18,6 +18,7 @@
 | P8 守卫与文档 | 依赖方向守卫、战斗/状态机/持久化/版本兼容测试；README/ARCHITECTURE/VIEWS/DEMO/BALANCE/INPUT/ART/ADAPTATION | `tests/architecture/` 七条守卫全绿 |
 | P9 MVVM Web 前端 | `frontend/webview`（Vue 3 + 同源代理，`frontend/web_gui.py` 一个命令起前后端）+ `tools/web_flow_test.mjs` | jsdom 跑真后端：菜单→地图→战斗→出牌 OK，13 个资产全 200；`backend/`、`shared/` 零改动 |
 | P10 工程纪律 | 提交卫生、集成分支、n=100 平衡口径、`tools/run_shimmed_tests.py` 替身目录跑法 | 写进 README「协作约定」，本轮已按它自查 |
+| P11 体验闭环 | 暂停覆盖层（Esc/Q）、继续上一局、浏览器设置（音量·静音·减少动效）、WebAudio 合成音效、牌组与牌堆明细、结算统计；契约增量 `session.deck[].cost/type/desc`、`combat.pile_cards`、`session.stats`、存档 `version` | `tools/web_flow_test.mjs` 跑到 暂停→牌堆→继续 全绿；全量测试全绿 |
 
 **平衡实测（START_HP=64，n=100/策略，0 崩溃）**
 

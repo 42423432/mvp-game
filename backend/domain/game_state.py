@@ -68,6 +68,7 @@ def _grant_relic(run, events: list) -> None:
     pool = [relic for relic in reliclib.RELIC_POOL if relic not in run.relics]
     if not pool:
         run.gold += 25
+        run.add_stat("gold_earned", 25)
         events.append(ev(GOLD, amount=25))
         return
     picked = run.rng.choice(pool, "relic")
@@ -104,6 +105,7 @@ def _finish_combat(run, events: list) -> None:
     if reliclib.GREEDY_JAR in run.relics:
         gold += 10
     run.gold += gold
+    run.add_stat("gold_earned", gold)
     events.append(ev(GOLD, amount=gold))
     if reliclib.BURNING_BLOOD in run.relics:
         heal(run, 6, events)
@@ -116,6 +118,7 @@ def _finish_combat(run, events: list) -> None:
         events.append(ev("potion_gained", name=potionlib.name_of(dropped)))
     run.combat = None
     if kind == mapgen.ELITE:
+        run.add_stat("elites_killed")
         options = _relic_options(run)
         if options:
             run.pending = {"relic_choices": options}
@@ -216,6 +219,7 @@ def _use_potion(run, index: int, target_id, events: list, potion_id=None) -> Non
         events.append(invalid("未知药水"))
         return
     potion_id = run.potions.pop(index)
+    run.add_stat("potions_used")
     events.append(ev("potion_used", potion=potion_id, name=potionlib.name_of(potion_id)))
     potionlib.apply(run, potion_id, target_id, events)
 
@@ -226,8 +230,10 @@ def _apply_story_effects(run, effects: list, events: list) -> None:
         value = int(effect.get("value", 0))
         if op == storylib.OP_LOSE_HP:
             # the price is checked up front by story.affordable, so it is paid in full here
+            before = run.hp
             run.hp = max(1, run.hp - value)
-            events.append(ev("damage", target="player", source="遭遇", amount=value, blocked=0, hp_loss=value))
+            run.add_stat("damage_taken", before - run.hp)
+            events.append(ev("damage", target="player", source="遭遇", amount=value, blocked=0, hp_loss=before - run.hp))
         elif op == storylib.OP_HEAL:
             heal(run, value, events)
         elif op == storylib.OP_LOSE_MAX_HP:
@@ -236,6 +242,7 @@ def _apply_story_effects(run, effects: list, events: list) -> None:
             events.append(ev(MAX_HP, amount=-value))
         elif op == storylib.OP_GAIN_GOLD:
             run.gold += value
+            run.add_stat("gold_earned", value)
             events.append(ev(GOLD, amount=value))
         elif op == storylib.OP_LOSE_GOLD:
             spent = min(value, run.gold)

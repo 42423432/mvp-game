@@ -1,11 +1,14 @@
 // ViewModel: the single owner of state for the whole app (MVVM).
-// It holds the backend DTO plus purely presentational state (targeting, floats, banner).
-// No game rules live here: every mutation goes back through a contract command, and views
-// reach it only through an intent (see input.js).
+// It holds the backend DTO plus purely presentational state (targeting, floats, banner, pause,
+// deck drawer, settings). No game rules live here: every mutation goes back through a contract
+// command, and views reach it only through an intent (see input.js).
 
 import { api, commands } from "./api.js";
 import { formatEvent } from "./eventtext.js";
 import { KIND } from "./input.js";
+import * as audio from "./audio.js";
+import { applySettings, loadSettings, saveSettings } from "./settings.js";
+import { describeRun, forgetRun, loadRunPointer, rememberRun } from "./session.js";
 
 const { reactive, computed } = Vue;
 
@@ -16,9 +19,18 @@ const KIND_ALIASES = {
 const KIND_LABELS = { attack: "攻击", skill: "技能", power: "能力" };
 const KIND_ICON = { attack: "sword", skill: "shield", power: "star" };
 
-// The DTO sends the machine kind on hand cards but the localised label on choice cards.
-// Normalising here keeps every renderer from guessing (and stops the old bug where all
-// cards fell back to the attack body).
+// Backend event -> synthesised cue. Anything unmapped is silent on purpose.
+const CUE_BY_KIND = {
+  card_played: "play_card",
+  block_gain: "block",
+  energy: "energy",
+  heal: "heal",
+  potion_used: "energy",
+  enemy_died: "hit",
+  combat_won: "victory",
+  defeat: "defeat",
+};
+
 export function normalizeKind(value) {
   return KIND_ALIASES[String(value || "").trim().toLowerCase()] || "attack";
 }
@@ -41,9 +53,18 @@ function normalizeCard(card) {
   };
 }
 
+function cueFor(event) {
+  if (!event) return null;
+  if (event.kind === "damage") return "hit";
+  if (event.kind === "gold") return Number(event.amount) > 0 ? "coin" : null;
+  return CUE_BY_KIND[event.kind] || null;
+}
+
 export function createStore() {
   let floatSeq = 0;
   let bannerTimer = 0;
+
+  const pointer = loadRunPointer();
 
   const state = reactive({
     sessionId: null,
@@ -58,6 +79,13 @@ export function createStore() {
     mode: "classic",
     seed: null,
     turn: 0,
+    pauseOpen: false,
+    deckOpen: false,
+    deckTab: "deck",
+    settings: loadSettings(),
+    pointer,
+    continueInfo: describeRun(pointer),
+    otherTab: false,
   });
 
   const session = computed(() => (state.view && state.view.session) || {});
@@ -74,9 +102,36 @@ export function createStore() {
   );
   const story = computed(() => (state.view && state.view.story) || null);
   const deck = computed(() => (session.value.deck || []).map(normalizeCard));
+  const pileCards = computed(() => {
+    const piles = (combat.value && combat.value.pile_cards) || {};
+    return {
+      draw: (piles.draw || []).map(normalizeCard),
+      discard: (piles.discard || []).map(normalizeCard),
+      exhaust: (piles.exhaust || []).map(normalizeCard),
+    };
+  });
+
+  applySettings(state.settings);
+  audio.configure(state.settings);
 
   function assetUrl(name) {
     return `/assets/generated/${name}.png`;
+  }
+
+  function refreshPointer() {
+    state.pointer = loadRunPointer();
+    state.continueInfo = describeRun(state.pointer);
+  }
+
+  function remember() {
+    if (state.menu || !state.sessionId) return;
+    rememberRun({
+      sessionId: state.sessionId,
+      mode: state.mode,
+      floor: (session.value && session.value.floor) || 1,
+      savedAt: Date.now(),
+    });
+    refreshPointer();
   }
 
   function showFloats(events) {
@@ -97,6 +152,17 @@ export function createStore() {
     if (state.floats.length > 16) state.floats.splice(0, state.floats.length - 16);
   }
 
+  function playCues(events) {
+    let played = 0;
+    for (const event of events) {
+      const cue = cueFor(event);
+      if (!cue) continue;
+      played += 1;
+      if (played > 6) break;
+      audio.play(cue);
+    }
+  }
+
   function banner(text) {
     state.banner = text;
     window.clearTimeout(bannerTimer);
@@ -115,6 +181,7 @@ export function createStore() {
     if (!state.target || !aliveEnemies.value.some((enemy) => enemy.id === state.target)) {
       state.target = aliveEnemies.value.length ? aliveEnemies.value[0].id : null;
     }
+    remember();
   }
 
   async function start(mode = state.mode) {
@@ -122,6 +189,8 @@ export function createStore() {
     state.log = [];
     state.floats = [];
     state.turn = 0;
+    state.pauseOpen = false;
+    state.deckOpen = false;
     state.busy = true;
     try {
       // daily owns its own seed on the backend, so we must not send one.
@@ -139,6 +208,37 @@ export function createStore() {
     }
   }
 
+  // Resume is one GET: the server persisted every command, we only kept the session id.
+  async function resume() {
+    const saved = loadRunPointer();
+    if (!saved) {
+      state.error = "没有可继续的对局";
+      return;
+    }
+    state.busy = true;
+    state.error = "";
+    state.log = [];
+    state.floats = [];
+    state.turn = 0;
+    state.pauseOpen = false;
+    state.deckOpen = false;
+    try {
+      const payload = await api.state(saved.sessionId);
+      const sessionBlock = (payload.state || {}).session || {};
+      state.sessionId = saved.sessionId;
+      state.mode = sessionBlock.mode || saved.mode || "classic";
+      state.menu = false;
+      sync(payload);
+    } catch (err) {
+      // A restarted server with the memory store (or a cleared var/) is the usual cause.
+      forgetRun();
+      refreshPointer();
+      state.error = "上一局已经不存在了，请重新开始";
+    } finally {
+      state.busy = false;
+    }
+  }
+
   function toMenu() {
     state.menu = true;
     state.sessionId = null;
@@ -146,6 +246,46 @@ export function createStore() {
     state.log = [];
     state.floats = [];
     state.error = "";
+    state.pauseOpen = false;
+    state.deckOpen = false;
+  }
+
+  // Abandoning is the only action that forgets the pointer: everything else keeps it.
+  function abandon() {
+    forgetRun();
+    refreshPointer();
+    toMenu();
+  }
+
+  function openPause() {
+    // Nothing to pause on the title screen or on the result screen.
+    if (state.menu || screen.value === "victory" || screen.value === "defeat") return;
+    state.pauseOpen = true;
+  }
+
+  function closePause() {
+    state.pauseOpen = false;
+  }
+
+  function openDeck(tab = "deck") {
+    state.deckTab = tab;
+    state.deckOpen = true;
+  }
+
+  function closeDeck() {
+    state.deckOpen = false;
+  }
+
+  function updateSettings(patch) {
+    Object.assign(state.settings, patch);
+    saveSettings(state.settings);
+    applySettings(state.settings);
+    audio.configure(state.settings);
+  }
+
+  function markOtherTab() {
+    state.otherTab = true;
+    refreshPointer();
   }
 
   async function send(command) {
@@ -154,9 +294,11 @@ export function createStore() {
     state.error = "";
     try {
       const payload = await api.command(state.sessionId, command);
-      for (const line of (payload.events || []).flatMap(formatEvent)) state.log.push(line);
+      const events = payload.events || [];
+      for (const line of events.flatMap(formatEvent)) state.log.push(line);
       if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
-      showFloats(payload.events || []);
+      showFloats(events);
+      playCues(events);
       sync(payload);
     } catch (err) {
       state.error = err.message;
@@ -191,6 +333,11 @@ export function createStore() {
 
   function handleIntent(intent) {
     if (!intent) return;
+    // While paused the game is frozen: only the pause toggle and Cancel get through.
+    if (state.pauseOpen) {
+      if (intent.kind === KIND.PAUSE || intent.kind === KIND.CANCEL) state.pauseOpen = false;
+      return;
+    }
     switch (intent.kind) {
       case KIND.PLAY_CARD: {
         const card = hand.value.find((item) => item.uid === intent.payload.ref);
@@ -234,6 +381,7 @@ export function createStore() {
       }
       case KIND.CANCEL:
         state.error = "";
+        state.deckOpen = false;
         state.target = aliveEnemies.value.length ? aliveEnemies.value[0].id : null;
         return;
       case KIND.NAVIGATE:
@@ -241,7 +389,7 @@ export function createStore() {
         else moveFocus(intent.payload.direction);
         return;
       case KIND.PAUSE:
-        toMenu();
+        openPause();
         return;
       default:
         state.error = `未知意图：${intent.kind}`;
@@ -249,7 +397,8 @@ export function createStore() {
   }
 
   return {
-    state, session, combat, screen, enemies, aliveEnemies, hand, choices, story, deck,
-    start, toMenu, handleIntent, assetUrl,
+    state, session, combat, screen, enemies, aliveEnemies, hand, choices, story, deck, pileCards,
+    start, resume, abandon, toMenu, handleIntent, assetUrl,
+    openPause, closePause, openDeck, closeDeck, updateSettings, markOtherTab,
   };
 }

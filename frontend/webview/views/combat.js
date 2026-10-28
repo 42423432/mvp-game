@@ -3,6 +3,7 @@ import { input } from "../input.js";
 import { FloatLayer } from "./float.js";
 import { LogRibbon } from "./log.js";
 import { DeckPanel } from "./deck.js";
+import { keywordFor } from "../keywords.js";
 
 export const CombatView = {
   props: ["store"],
@@ -54,6 +55,9 @@ export const CombatView = {
     },
     hpPercentOf(enemy) {
       return Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.max_hp))) * 100;
+    },
+    statusHelp(key) {
+      return keywordFor(key).text;
     },
     selected(enemy) {
       return this.target === enemy.id;
@@ -151,9 +155,14 @@ export const CombatView = {
         </div>
         <div class="orb-label">能量</div>
         <div class="piles">
-          <div>抽牌堆 <b class="num">{{ combat.piles.draw }}</b></div>
-          <div>弃牌堆 <b class="num">{{ combat.piles.discard }}</b></div>
-          <div>消耗堆 <b class="num">{{ combat.piles.exhaust }}</b></div>
+          <button class="pile-row" type="button" @click="store.openDeck('draw')">抽牌堆 <b class="num">{{ combat.piles.draw }}</b></button>
+          <button class="pile-row" type="button" @click="store.openDeck('discard')">弃牌堆 <b class="num">{{ combat.piles.discard }}</b></button>
+          <button class="pile-row" type="button" @click="store.openDeck('exhaust')">消耗堆 <b class="num">{{ combat.piles.exhaust }}</b></button>
+        </div>
+        <div class="player-chips" v-if="combat.statuses && combat.statuses.length">
+          <span class="chip" v-for="status in combat.statuses" :key="status.key" :title="statusHelp(status.key)">
+            {{ status.label }} {{ status.amount }}
+          </span>
         </div>
         <div class="hero-wrap">
           <float-layer :store="store" target="player" />
@@ -189,7 +198,7 @@ export const CombatView = {
           </div>
           <div class="chips">
             <span class="chip" v-if="enemy.block">格挡 {{ enemy.block }}</span>
-            <span class="chip" v-for="status in enemy.statuses" :key="status.key">{{ status.label }} {{ status.amount }}</span>
+            <span class="chip" v-for="status in enemy.statuses" :key="status.key" :title="statusHelp(status.key)">{{ status.label }} {{ status.amount }}</span>
           </div>
         </article>
       </section>

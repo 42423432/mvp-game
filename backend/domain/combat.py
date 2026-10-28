@@ -68,6 +68,7 @@ def damage_player(run, base: int, events: list, source_statuses=None, source: st
     absorbed, loss = _absorb(run.combat.player.block, amount)
     run.combat.player.block -= absorbed
     run.hp = max(0, run.hp - loss)
+    run.add_stat("damage_taken", loss)
     events.append(ev(DAMAGE, target="player", source=source, amount=amount, blocked=absorbed, hp_loss=loss))
 
     thorns = int(run.combat.player.statuses.get(THORNS, 0))
@@ -76,6 +77,7 @@ def damage_player(run, base: int, events: list, source_statuses=None, source: st
         absorbed, loss = _absorb(attacker.block, amount)
         attacker.block -= absorbed
         attacker.hp = max(0, attacker.hp - loss)
+        run.add_stat("damage_dealt", loss)
         events.append(ev(DAMAGE, target=attacker.eid, name=attacker.name, source="荆棘", amount=amount, blocked=absorbed, hp_loss=loss))
         if attacker.hp == 0:
             events.append(ev(ENEMY_DIED, target=attacker.eid, name=attacker.name))
@@ -89,6 +91,7 @@ def damage_enemy(run, enemy: EnemyState, base: int, events: list, attacker_statu
     absorbed, loss = _absorb(enemy.block, amount)
     enemy.block -= absorbed
     enemy.hp = max(0, enemy.hp - loss)
+    run.add_stat("damage_dealt", loss)
     events.append(ev(DAMAGE, target=enemy.eid, name=enemy.name, amount=amount, blocked=absorbed, hp_loss=loss))
     if enemy.hp == 0:
         events.append(ev(ENEMY_DIED, target=enemy.eid, name=enemy.name))
@@ -227,8 +230,10 @@ def _apply_effects(run, card: CardInstance, target, effects: list, events: list)
             bump(enemy.statuses, POISON, effect["value"])
             events.append(ev(STATUS, target=enemy.eid, name=enemy.name, status=POISON, amount=int(effect["value"])))
         elif op == cardlib.OP_SELF_DAMAGE:
-            run.hp = max(0, run.hp - int(effect["value"]))
-            events.append(ev(DAMAGE, target="player", source="自身", amount=int(effect["value"]), blocked=0, hp_loss=int(effect["value"])))
+            loss = min(int(effect["value"]), run.hp)
+            run.hp -= loss
+            run.add_stat("damage_taken", loss)
+            events.append(ev(DAMAGE, target="player", source="自身", amount=int(effect["value"]), blocked=0, hp_loss=loss))
         elif op == cardlib.OP_HEAL:
             heal(run, effect["value"], events)
         elif op == cardlib.OP_DETONATE:
@@ -273,6 +278,7 @@ def play_card(run, card_uid: str, target_id=None) -> list:
     target = _resolve_target(combat, target_id)
     combat.player.energy -= cost
     combat.hand.remove(card)
+    run.add_stat("cards_played")
     events.append(
         ev(
             CARD_PLAYED,
@@ -337,10 +343,14 @@ def _tick_poison(run, entity, events: list, is_player: bool) -> None:
     if amount <= 0:
         return
     if is_player:
+        before = run.hp
         run.hp = max(0, run.hp - amount)
+        run.add_stat("damage_taken", before - run.hp)
         events.append(ev(POISON_EVENT, target="player", amount=amount))
     else:
+        before = entity.hp
         entity.hp = max(0, entity.hp - amount)
+        run.add_stat("damage_dealt", before - entity.hp)
         events.append(ev(POISON_EVENT, target=entity.eid, name=entity.name, amount=amount))
         if entity.hp == 0:
             events.append(ev(ENEMY_DIED, target=entity.eid, name=entity.name))

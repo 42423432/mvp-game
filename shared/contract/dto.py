@@ -36,6 +36,12 @@ REQUIRED_ENEMY = ("id", "name", "hp", "max_hp", "block", "statuses", "intent")
 REQUIRED_CARD = ("uid", "card_id", "name", "cost", "type", "upgraded", "desc", "playable")
 REQUIRED_CHOICE = ("index", "kind", "label", "detail", "enabled")
 
+# Additive fields: a client that predates them may not see them, but when the server sends
+# them they must be complete. That keeps "deck shows costs" and "piles are browsable" honest.
+DECK_CARD_KEYS = ("uid", "card_id", "name", "upgraded", "cost", "type", "desc")
+STAT_KEYS = ("cards_played", "damage_dealt", "damage_taken", "elites_killed", "potions_used", "gold_earned")
+PILE_NAMES = ("draw", "discard", "exhaust")
+
 
 def validate_state(state) -> list:
     """Shallow structural check used by contract tests and by the client on arrival."""
@@ -52,6 +58,26 @@ def validate_state(state) -> list:
         for key in REQUIRED_SESSION:
             if key not in session:
                 problems.append(f"missing session key: {key}")
+        deck = session.get("deck")
+        if deck is not None:
+            if not isinstance(deck, list):
+                problems.append("session.deck is not a list")
+            else:
+                for card in deck:
+                    if not isinstance(card, dict):
+                        problems.append("deck item is not an object")
+                        continue
+                    for key in DECK_CARD_KEYS:
+                        if key not in card:
+                            problems.append(f"missing deck card key: {key}")
+        stats = session.get("stats")
+        if stats is not None:
+            if not isinstance(stats, dict):
+                problems.append("session.stats is not an object")
+            else:
+                for key in STAT_KEYS:
+                    if key not in stats:
+                        problems.append(f"missing stat: {key}")
     screen = state.get("screen")
     if screen not in SCREENS:
         problems.append(f"unknown screen: {screen!r}")
@@ -88,6 +114,23 @@ def validate_state(state) -> list:
                 for key in REQUIRED_ENEMY:
                     if key not in enemy:
                         problems.append(f"missing enemy key: {key}")
+            pile_cards = combat.get("pile_cards")
+            if pile_cards is not None:
+                if not isinstance(pile_cards, dict):
+                    problems.append("combat.pile_cards is not an object")
+                else:
+                    for name in PILE_NAMES:
+                        cards = pile_cards.get(name)
+                        if not isinstance(cards, list):
+                            problems.append(f"pile_cards.{name} is not a list")
+                            continue
+                        for card in cards:
+                            if not isinstance(card, dict):
+                                problems.append(f"pile_cards.{name} item is not an object")
+                                continue
+                            for key in DECK_CARD_KEYS:
+                                if key not in card:
+                                    problems.append(f"missing pile card key: {key}")
     if screen == SCREEN_EVENT:
         story = state.get("story")
         if not isinstance(story, dict) or not story.get("name") or not story.get("text"):

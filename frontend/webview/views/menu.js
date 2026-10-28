@@ -1,10 +1,12 @@
-// Title screen: mode cards instead of a bare button, mirrors the pygame start menu.
+// Title screen: mode cards, continue, and the two small panels (settings / help).
 import { api } from "../api.js";
+import { SettingsPanel } from "./settings_panel.js";
+import { KEYWORDS, MECHANICS } from "../keywords.js";
 
 // Bump when the bundle changes: the title screen prints it, so "am I looking at the new
 // build?" is answerable at a glance instead of being guessed (a stale browser bundle once
 // looked exactly like "the redesign changed nothing").
-const BUILD = "web-v8";
+const BUILD = "web-v9";
 
 const MODES = [
   { id: "classic", name: "经典", desc: "5 层地图，打完 Boss 即通关", accent: "gold" },
@@ -14,12 +16,31 @@ const MODES = [
 
 export const MenuView = {
   props: ["store"],
+  components: { SettingsPanel },
   data() {
-    return { modes: MODES, available: null, error: "", build: BUILD };
+    return {
+      modes: MODES,
+      available: null,
+      error: "",
+      build: BUILD,
+      panel: "",
+    };
   },
   computed: {
     busy() {
       return this.store.state.busy;
+    },
+    pointer() {
+      return this.store.state.pointer;
+    },
+    continueInfo() {
+      return this.store.state.continueInfo;
+    },
+    keywords() {
+      return KEYWORDS;
+    },
+    mechanics() {
+      return MECHANICS;
     },
   },
   async mounted() {
@@ -35,8 +56,15 @@ export const MenuView = {
       if (this.busy) return;
       this.store.start(mode.id);
     },
+    resume() {
+      if (this.busy) return;
+      this.store.resume();
+    },
     enabled(mode) {
       return !this.available || this.available.includes(mode.id);
+    },
+    togglePanel(name) {
+      this.panel = this.panel === name ? "" : name;
     },
   },
   template: `
@@ -48,6 +76,11 @@ export const MenuView = {
       <h1 class="logo">Card Depths</h1>
       <p class="logo-sub">卡牌深渊 · 回合制卡牌 Roguelike</p>
       <img class="lockup" src="/assets/generated/title_lockup.png" alt="">
+
+      <button class="continue-card" type="button" v-if="pointer" :disabled="busy" @click="resume">
+        <span class="continue-title">继续上一局</span>
+        <span class="continue-info">{{ continueInfo }}</span>
+      </button>
 
       <div class="modes">
         <button
@@ -64,8 +97,28 @@ export const MenuView = {
         </button>
       </div>
 
+      <div class="menu-links">
+        <button class="ghost-btn" type="button" @click="togglePanel('settings')">设置</button>
+        <button class="ghost-btn" type="button" @click="togglePanel('help')">帮助</button>
+      </div>
+
+      <div class="menu-panel" v-if="panel === 'settings'">
+        <settings-panel :store="store" />
+      </div>
+
+      <div class="menu-panel" v-else-if="panel === 'help'">
+        <h3 class="overlay-sub">状态</h3>
+        <ul class="keyword-list">
+          <li v-for="item in keywords" :key="item.key"><b>{{ item.name }}</b><span>{{ item.text }}</span></li>
+        </ul>
+        <h3 class="overlay-sub">机制</h3>
+        <ul class="keyword-list">
+          <li v-for="item in mechanics" :key="item.name"><b>{{ item.name }}</b><span>{{ item.text }}</span></li>
+        </ul>
+      </div>
+
       <p class="menu-error" v-if="error || store.state.error">{{ error || store.state.error }}</p>
-      <p class="menu-hint">点击模式开始 · 键盘 1-9 出牌 · E 结束回合 · Q 返回菜单</p>
+      <p class="menu-hint">点击模式开始 · 键盘 1-9 出牌 · E 结束回合 · Q 暂停</p>
       <p class="menu-build">{{ build }}</p>
     </div>
   </div>

@@ -12,6 +12,7 @@ from ..domain import shop as shoplib
 from ..domain import story as storylib
 from ..domain.entities import POISON, STATUS_LABELS, VULNERABLE, WEAK, STRENGTH
 from ..domain.enemies import intent_label
+from ..domain.run_state import STAT_KEYS
 
 MAX_EVENTS = 40
 
@@ -46,10 +47,36 @@ def _session_block(run) -> dict:
         ],
         "deck_size": len(run.deck),
         "deck": [
-            {"uid": card.uid, "card_id": card.card_id, "name": cardlib.card_name(card.card_id), "upgraded": card.upgraded}
+            {
+                "uid": card.uid,
+                "card_id": card.card_id,
+                "name": cardlib.card_name(card.card_id),
+                "upgraded": card.upgraded,
+                "cost": cardlib.cost_of(card.card_id, card.upgraded),
+                "type": cardlib.card_def(card.card_id)["type"],
+                "desc": cardlib.describe(card.card_id, card.upgraded),
+            }
             for card in run.deck
         ],
+        "stats": {key: int(run.stats.get(key, 0)) for key in STAT_KEYS},
     }
+
+
+def _pile_block(cards) -> list:
+    """Contents of one pile, sorted so the draw order never leaks through the DTO."""
+    entries = [
+        {
+            "uid": card.uid,
+            "card_id": card.card_id,
+            "name": cardlib.card_name(card.card_id),
+            "cost": cardlib.cost_of(card.card_id, card.upgraded),
+            "type": cardlib.card_def(card.card_id)["type"],
+            "upgraded": card.upgraded,
+            "desc": cardlib.describe(card.card_id, card.upgraded),
+        }
+        for card in cards
+    ]
+    return sorted(entries, key=lambda item: (item["cost"], item["name"], item["uid"]))
 
 
 def _hand_block(run, combat) -> list:
@@ -123,6 +150,11 @@ def _combat_block(run, combat) -> dict:
             "draw": len(combat.draw),
             "discard": len(combat.discard),
             "exhaust": len(combat.exhaust),
+        },
+        "pile_cards": {
+            "draw": _pile_block(combat.draw),
+            "discard": _pile_block(combat.discard),
+            "exhaust": _pile_block(combat.exhaust),
         },
         "enemies": enemies,
         "events": list(combat.events)[-MAX_EVENTS:],
