@@ -215,6 +215,12 @@ for (const url of urls) {
 }
 if (missing.length) problems.push(`missing assets: ${missing.slice(0, 4).join(", ")}`);
 
+// The elbow card carries two one-shot samples; a missing file is silent but must not be a 404.
+for (const sample of ["elbow_man.wav", "what_can_i_say.wav"]) {
+  const audioProbe = await nodeFetch(`${BASE}/assets/audio/${sample}`, { method: "HEAD" });
+  if (!audioProbe.ok) problems.push(`sample missing or not served: ${sample}`);
+}
+
 if (errors.length) problems.push(`console/window errors: ${errors.slice(0, 2).join(" | ")}`);
 console.error = originalError;
 

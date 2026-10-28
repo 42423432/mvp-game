@@ -63,6 +63,8 @@ function cueFor(event) {
 export function createStore() {
   let floatSeq = 0;
   let bannerTimer = 0;
+  let shakeTimer = 0;
+  let quoteTimer = 0;
 
   const pointer = loadRunPointer();
 
@@ -79,6 +81,7 @@ export function createStore() {
     mode: "classic",
     seed: null,
     turn: 0,
+    shake: false,
     pauseOpen: false,
     deckOpen: false,
     deckTab: "deck",
@@ -167,6 +170,13 @@ export function createStore() {
       if (played > 6) break;
       audio.play(cue);
     }
+  }
+
+  // The elbow card is a gag: it shakes the table and drops the meme "man" on top of the hit.
+  function triggerShake(milliseconds = 520) {
+    state.shake = true;
+    window.clearTimeout(shakeTimer);
+    shakeTimer = window.setTimeout(() => (state.shake = false), milliseconds);
   }
 
   function banner(text) {
@@ -309,6 +319,14 @@ export function createStore() {
       if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
       showFloats(events);
       playCues(events);
+      if (events.some((event) => event.kind === "card_played" && event.card === "elbow")) {
+        // "man ... what can I say": the second line lands after the first, and a fast repeat
+        // replaces the pending quote instead of stacking phrases on top of each other.
+        audio.playSample("elbow");
+        triggerShake();
+        window.clearTimeout(quoteTimer);
+        quoteTimer = window.setTimeout(() => audio.playSample("quote"), 1150);
+      }
       sync(payload);
     } catch (err) {
       state.error = err.message;

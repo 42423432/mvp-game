@@ -10,6 +10,29 @@ let volume = 0.6;
 let muted = false;
 const lastPlayed = new Map();
 
+// One-shot samples (the meme cues cannot be synthesised). Missing or undecodable files stay
+// silent, so a fresh clone without the audio assets still runs.
+const SAMPLES = {
+  elbow: "/assets/audio/elbow_man.wav",
+  quote: "/assets/audio/what_can_i_say.wav",
+};
+const sampleBuffers = new Map();
+let samplesRequested = false;
+
+async function loadSamples() {
+  if (!context) return;
+  for (const [name, url] of Object.entries(SAMPLES)) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) continue;
+      const data = await response.arrayBuffer();
+      sampleBuffers.set(name, await context.decodeAudioData(data));
+    } catch (err) {
+      // no asset / no decoder: this cue simply never plays
+    }
+  }
+}
+
 function tone(at, { freq, seconds, wave = "sine", gain = 0.2, sweep = 0 }) {
   const osc = context.createOscillator();
   const amp = context.createGain();
@@ -91,6 +114,10 @@ export function unlock() {
     master = context.createGain();
     master.gain.value = muted ? 0 : volume;
     master.connect(context.destination);
+    if (!samplesRequested) {
+      samplesRequested = true;
+      loadSamples();
+    }
   } catch (err) {
     context = null;
     master = null;
@@ -114,4 +141,18 @@ export function play(name) {
 
 export function isAvailable() {
   return Boolean(context);
+}
+
+export function playSample(name) {
+  if (!context || muted || volume <= 0) return;
+  const buffer = sampleBuffers.get(name);
+  if (!buffer) return;
+  try {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(master);
+    source.start();
+  } catch (err) {
+    // playback failures stay silent
+  }
 }

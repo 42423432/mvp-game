@@ -69,6 +69,7 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 | 逐张查看抽牌堆/弃牌堆/消耗堆（`combat.pile_cards`，按费用与名称排序，不泄露抽牌顺序） | ✅ |
 | 牌组里显示费用/类型/描述/风味文本（`session.deck` 已带 `cost`/`type`/`desc`/`flavor`） | ✅ |
 | 合成音效（WebAudio，镜像 pygame 的 8 个 cue；无音频设备时静音降级） | ✅ |
+| 「肘击」专属演出：整屏震动 + 两段采样（man / what can I say），采样缺失时静音不报错 | ✅ |
 | 结算账本（回合/出牌/伤害/承伤/精英/药水/金币，`session.stats`） | ✅ |
 | 语音/手势输入 | ❌ 词表已预留（`input.js` 与 `intents.py` 同名），但没有传感器适配 |
 

@@ -118,7 +118,7 @@ export const CombatView = {
     },
   },
   template: `
-  <div class="stage" :class="{ 'is-busy': store.state.busy }">
+  <div class="stage" :class="{ 'is-busy': store.state.busy, 'is-shaking': store.state.shake }">
     <div class="bg-vignette" aria-hidden="true"></div>
     <div class="bg-dust" aria-hidden="true"></div>
     <div class="bg-runes" aria-hidden="true"></div>
