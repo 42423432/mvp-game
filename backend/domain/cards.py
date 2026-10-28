@@ -392,15 +392,43 @@ EXPANSION_2_CARDS = {
 }
 CARD_DEFS.update(EXPANSION_2_CARDS)
 
-# Third batch: one meme card kept after review. The first draft also had 丝瓜汤 / 回答我 /
-# 飞沙走石 / 法拉利, but those memes read as stale next to the current feed, so they were dropped
-# instead of shipped. This one survives because the joke still lands and the effect is clean.
+# Third batch: 鬼畜区 picks + the one meme card that survived the first review. Text-only on
+# purpose (the jokes are situations/audio, not a person's face); every effect reuses existing ops.
 MEME_CARDS = {
     "cheese_leopard": {
         "name": "芝士雪豹", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 2,
         "flavor": "它不是雪豹，它是芝士雪豹。听起来很有学问。",
         "effects": [{"op": OP_DAMAGE, "value": 12}, {"op": OP_DRAW, "value": 1}],
         "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 15}, {"op": OP_DRAW, "value": 1}]},
+    },
+    "jump_machine": {
+        "name": "跳楼机", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 1,
+        "flavor": "baby 我们鬼畜区好像跳楼机。上去的时候很爽，下来的时候很疼。",
+        "effects": [{"op": OP_DAMAGE, "value": 18}, {"op": OP_SELF_DAMAGE, "value": 6}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 22}, {"op": OP_SELF_DAMAGE, "value": 5}]},
+    },
+    "triple_like": {
+        "name": "一键三连", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 1, "exhaust": True,
+        "flavor": "点赞、投币、收藏，一个都不能少。",
+        "effects": [
+            {"op": OP_ENERGY, "value": 1},
+            {"op": OP_DRAW, "value": 1},
+            {"op": OP_BLOCK, "value": 4},
+        ],
+        "upgrade": {
+            "exhaust": True,
+            "effects": [
+                {"op": OP_ENERGY, "value": 1},
+                {"op": OP_DRAW, "value": 2},
+                {"op": OP_BLOCK, "value": 6},
+            ],
+        },
+    },
+    "single_loop": {
+        "name": "单曲循环", "cost": 2, "type": TYPE_ATTACK, "rarity": RARE, "unlock_floor": 2, "exhaust": True,
+        "flavor": "再听一遍。再听一遍。再听一遍。",
+        "effects": [{"op": OP_DAMAGE, "value": 6}, {"op": OP_STUN, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 9}, {"op": OP_STUN, "value": 1}], "exhaust": True},
     },
 }
 CARD_DEFS.update(MEME_CARDS)

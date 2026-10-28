@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#c09468"/>
+      <stop offset="1" stop-color="#6b4a2d"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a7f8b" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#12333d" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="yuzu" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#e08a1e"/>
+    </linearGradient>
+    <radialGradient id="steam" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="64" cy="119" rx="42" ry="6" fill="#000000" fill-opacity="0.45"/>
+
+  <!-- body soaking in the spring -->
+  <path d="M20 96 C16 72 26 46 44 38 C52 34 60 38 64 38 C68 38 76 34 84 38 C102 46 112 72 108 96 C104 110 88 118 64 118 C40 118 24 110 20 96 Z"
+        fill="url(#fur)" stroke="#2b1a0e" stroke-width="3"/>
+  <path d="M30 84 C34 66 44 52 54 46" fill="none" stroke="#e6c39a" stroke-opacity="0.42" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- hot spring water line -->
+  <ellipse cx="64" cy="110" rx="44" ry="9" fill="url(#water)"/>
+  <path d="M20 110 Q30 104 40 110 T60 110 T80 110 T100 110 T112 110"
+        fill="none" stroke="#7fd4e0" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- head -->
+  <ellipse cx="64" cy="52" rx="26" ry="21" fill="url(#fur)" stroke="#2b1a0e" stroke-width="3"/>
+  <circle cx="43" cy="35" r="6.2" fill="#7a5333" stroke="#2b1a0e" stroke-width="2.4"/>
+  <circle cx="85" cy="35" r="6.2" fill="#7a5333" stroke="#2b1a0e" stroke-width="2.4"/>
+
+  <!-- eyes closed: the whole point of a capybara -->
+  <path d="M51 51 Q55 55 59 51" fill="none" stroke="#241408" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M69 51 Q73 55 77 51" fill="none" stroke="#241408" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- nose + mouth -->
+  <ellipse cx="64" cy="60" rx="5.2" ry="3.4" fill="#3a2414"/>
+  <path d="M64 63 L64 66 M64 66 Q60 69 57 66 M64 66 Q68 69 71 66"
+        fill="none" stroke="#3a2414" stroke-width="1.6" stroke-linecap="round"/>
+
+  <!-- yuzu on the head -->
+  <circle cx="64" cy="27" r="7.2" fill="url(#yuzu)" stroke="#8a4b00" stroke-width="1.6"/>
+  <path d="M64 20 C66 16 70 15 72 14" fill="none" stroke="#4c7a2b" stroke-width="2" stroke-linecap="round"/>
+  <path d="M64 20 C62 17 58 16 56 16" fill="none" stroke="#4c7a2b" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- steam -->
+  <path d="M30 30 C24 22 34 16 29 8" fill="none" stroke="#dff4ff" stroke-opacity="0.35" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M98 28 C93 20 102 14 97 6" fill="none" stroke="#dff4ff" stroke-opacity="0.3" stroke-width="2.4" stroke-linecap="round"/>
+  <ellipse cx="28" cy="16" rx="9" ry="6" fill="url(#steam)"/>
+  <ellipse cx="100" cy="14" rx="8" ry="5" fill="url(#steam)"/>
+
+  <!-- calm glow -->
+  <ellipse cx="64" cy="52" rx="34" ry="28" fill="none" stroke="#ffd166" stroke-opacity="0.12" stroke-width="6"/>
+</svg>
