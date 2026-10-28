@@ -5,16 +5,21 @@
 ## 0. 准备（30 秒）
 
 ```powershell
-python -m unittest discover -s tests -t .      # 74 tests OK
+python -m unittest discover -s tests -t .      # 188 tests OK
+# 受限沙箱里 tempfile 建子目录会被拒（WinError 5），那 7 个用例改用替身目录跑：
+python tools/run_shimmed_tests.py
 ```
 
 ## 1. 一局可玩（60 秒）
 
 ```powershell
-python -m frontend.gui
+python -m frontend.web_gui       # 主前端：浏览器打开它打印的地址
+# 或旧视图（legacy/，仅作迁移证据）：
+python -m legacy.gui
 ```
 
-键盘 `1`-`9` 出牌、`t` 换目标、`e` 结束回合。打两回合即可。
+Web 版：点模式 → 选路线 → 打两回合即可。
+tkinter 版：键盘 `1`-`9` 出牌、`t` 换目标、`e` 结束回合。
 说一句：界面上的每个数字都来自后端的 DTO，View 只负责画。
 
 ## 2. 真正的前后端分离（60 秒）
@@ -28,8 +33,8 @@ python -m backend.server --port 8765 --store json
 终端 B / C：
 
 ```powershell
-python -m frontend.gui --api http://127.0.0.1:8765
-python -m frontend.cli --api http://127.0.0.1:8765
+python -m legacy.gui --api http://127.0.0.1:8765
+python -m legacy.cli --api http://127.0.0.1:8765
 ```
 
 **一套规则、两套 UI、两个进程。** 关掉终端 A，再操作 → 窗口不崩，提示"后端未启动"。
@@ -47,8 +52,8 @@ python -m backend.server --port 8765 --store sqlite
 
 ```powershell
 # 模式在"创建会话"时选择，所以由前端带参数（后端无需重启）
-python -m frontend.gui --api http://127.0.0.1:8765 --mode daily     # 当天固定种子
-python -m frontend.gui --api http://127.0.0.1:8765 --mode endless   # 每 5 层 Boss，无限爬
+python -m legacy.gui --api http://127.0.0.1:8765 --mode daily     # 当天固定种子
+python -m legacy.gui --api http://127.0.0.1:8765 --mode endless   # 每 5 层 Boss，无限爬
 ```
 
 界面上的"第 X/Y 层"和目标数值自己变了，前端代码没动 —— 模式只是后端的 `ModeConfig`。
@@ -60,11 +65,11 @@ python -m frontend.gui --api http://127.0.0.1:8765 --mode endless   # 每 5 层 
 ```powershell
 # A) 后端兼容层：v2 实现、v1 外观
 python -m backend.server --port 8765 --api v1-on-v2
-python -m frontend.gui --api http://127.0.0.1:8765 --backend-api v1-on-v2
+python -m legacy.gui --api http://127.0.0.1:8765 --backend-api v1-on-v2
 
 # B) 前端薄适配器：直连 v2
 python -m backend.server --port 8765 --api v2
-python -m frontend.gui --api http://127.0.0.1:8765 --backend-api v2
+python -m legacy.gui --api http://127.0.0.1:8765 --backend-api v2
 ```
 
 还可以演反面：`--backend-api v1` 去连 v2 后端 → 前端立刻给可读报错"API 主版本不兼容"（不是堆栈）。
@@ -73,13 +78,13 @@ python -m frontend.gui --api http://127.0.0.1:8765 --backend-api v2
 
 ```powershell
 # 剧本回放
-python -m frontend.cli --input scripted
+python -m legacy.cli --input scripted
 
 # 语音（把转写稿当说话）
-python -m frontend.cli --input voice --transcript fixtures/voice/demo.txt
+python -m legacy.cli --input voice --transcript fixtures/voice/demo.txt
 
 # 手势（回放录像，走真实映射 + 3 帧稳定判定）
-python -m frontend.gui --input gesture
+python -m legacy.gui --input gesture
 ```
 
 HUD 左下角会显示"当前输入方式 / 最近意图 / 待确认"。语音说话含糊时（"好像是出牌第一张"）会先回显再等 `y` 确认。

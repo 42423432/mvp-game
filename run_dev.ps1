@@ -15,4 +15,4 @@ if (-not $python) {
 $port = 8765
 Start-Process -FilePath $python -ArgumentList "-m", "backend.server", "--port", "$port", "--store", "json"
 Start-Sleep -Seconds 2
-& $python -m frontend.gui --api "http://127.0.0.1:$port"
+& $python -m legacy.gui --api "http://127.0.0.1:$port"

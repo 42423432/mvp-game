@@ -7,9 +7,9 @@
 | 项 | 数值 |
 |---|---|
 | 逻辑分辨率 | 1280×760，RESIZABLE + letterbox 缩放 |
-| SVG 源 | 31 个（卡面 3 / 稀有框 3 / 宝石 1 / 图标 12 / 敌人 11 / 面板 1） |
-| 栅格产物 | 32 张 PNG，合计 413 KB（2 倍分辨率，透明通道） |
-| 渲染链 | tools/build_svg_assets.py → assets/render.mjs（resvg-js）→ frontend/views/pygameview/assets.py（缓存 + 缺图回退） |
+| SVG 源 | 48 个（卡面 3 / 稀有框 3 / 光效 3 / 图标 12 / 敌人 11 / 舞台与面板 16） |
+| 栅格产物 | 49 张 PNG，合计 1.1 MB（2 倍分辨率，透明通道） |
+| 渲染链 | tools/build_svg_assets.py → assets/render.mjs（resvg-js）→ legacy/pygameview/assets.py（缓存 + 缺图回退） |
 | 帧耗时 | 战斗（3 敌 5 手牌）4.57ms / 奖励屏 4.15ms（60fps 余量 3.5×） |
 | 已有动效 | 出牌飞牌、受击闪红+抖动、死亡碎片、伤害飘字、回合横幅、悬停上浮 12% |
 

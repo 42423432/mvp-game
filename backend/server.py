@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import socket
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from shared.contract.errors import ContractError, ErrorCode
@@ -93,6 +95,20 @@ def build_registry(store_name: str, base_dir: str) -> SessionRegistry:
     return SessionRegistry(build_store(store_name, base_dir))
 
 
+def port_in_use(host: str, port: int, timeout: float = 0.2) -> bool:
+    """True when something already answers on host:port.
+
+    Windows lets a second bind succeed on a port another process already owns (SO_REUSEADDR),
+    and connections keep going to the older one — so a "healthy" server can answer with a
+    stranger's replies. Probing first turns that silent mix-up into one line of output.
+    """
+    if port == 0:  # 0 means "pick a free port", which is the whole point of not probing
+        return False
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(timeout)
+        return probe.connect_ex((host, port)) == 0
+
+
 def serve(host: str, port: int, store: str, base_dir: str, api_mode: str, quiet: bool = True) -> ApiServer:
     registry = build_registry(store, base_dir)
     server = ApiServer((host, port), registry, api_mode)
@@ -109,6 +125,14 @@ def main(argv=None) -> int:
     parser.add_argument("--api", default="v1", choices=("v1", "v2", "v1-on-v2"))
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args(argv)
+    if port_in_use(args.host, args.port):
+        print(
+            f"port {args.port} already answers on {args.host}: another process owns it. "
+            "Stop it, or pick a free port with --port 0.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 2
     server = serve(args.host, args.port, args.store, args.base_dir, args.api, not args.verbose)
     print(f"backend listening on {server.url()}  api={args.api} store={args.store}", flush=True)
     try:

@@ -6,7 +6,7 @@
 >
 > 演进路径：先用 **MVP**（Python 三套视图）跑通全部玩法，再整体迁到 **MVVM**（Vue 3）。旧实现完整保留在 legacy/，见 legacy/README.md。
 
-逻辑层与两个 View 默认**零第三方依赖**（Python 3.12 标准库 + tkinter）；另有可选的 **pygame-ce 精美视图**，装了才有，没装自动回退 tkinter，以及一套 **Vue 3 的 Web 视图**（浏览器里跑，前后端同源）。当前 **186 个自动化测试**、0 崩溃，一局可从第 1 层打到 Boss 并结算。
+逻辑层与两个 View 默认**零第三方依赖**（Python 3.12 标准库 + tkinter）；另有可选的 **pygame-ce 精美视图**，装了才有，没装自动回退 tkinter，以及一套 **Vue 3 的 Web 视图**（浏览器里跑，前后端同源）。当前 **188 个自动化测试**、0 崩溃，一局可从第 1 层打到 Boss 并结算。
 
 ![自动演示](docs/images/demo.gif)
 
@@ -18,16 +18,17 @@
 
 ```powershell
 # 依赖：只需要 Python 3.12（本机路径见下）
-python -m frontend.web_gui                              # 主前端：起服务后浏览器打开
-python -m legacy.gui                                    # 旧 tkinter 版（仅参考）
-python -m frontend.cli --api inproc --mode classic       # 终端版，同一套 Presenter
-python tools/install_pylib.py pygame-ce                  # 可选：装 pygame 到工作区 .pylibs/
-python -m frontend.pygame_gui                            # 精美版
-python -m frontend.web_gui                               # Web 版：浏览器打开它打印的地址（Vue 3 + 同源代理）
+python -m frontend.web_gui                 # 主前端：起服务后浏览器打开它打印的地址（Vue 3 + 同源代理）
+
+# 旧视图（已移入 legacy/，仅作迁移证据保留；参数与当年一致）
+python -m legacy.cli --api inproc --mode classic   # 终端版，同一套 Presenter
+python -m legacy.gui                               # tkinter 版
+python tools/install_pylib.py pygame-ce            # 可选：装 pygame 到工作区 .pylibs/
+python -m legacy.pygame_gui                        # 精美版
 
 # 真正的前后端分离（两个进程）
 python -m backend.server --port 8765 --store json
-python -m frontend.gui --api http://127.0.0.1:8765
+python -m legacy.gui --api http://127.0.0.1:8765
 ```
 
 
@@ -90,6 +91,8 @@ python -m pip install pygame-ce  # 只有想跑精美视图时才需要
 | 美术图缺失 | 跑 `python tools/build_svg_assets.py` 再 `cd assets; node render.mjs 2`；缺图会自动回退矢量绘制，但观感会退化 |
 | `node render.mjs` 报找不到模块 | `cd assets; npm install`（resvg-js，约 4.4MB，已 gitignore） |
 | 本机没声音/没摄像头 | 该环境下音频与真实语音/手势不可验证，用 `fixtures/` 里的回放数据走同一条链路 |
+| 起服务时报 `port … already answers on this host` 并以退出码 2 结束 | 端口上有上一次没关掉的进程。Windows 允许重复 bind 但连接仍归老进程，所以启动器直接拒绝；先结束它，或用 `--port` / `--api-port` 换端口（`--port 0` 让系统挑空闲端口） |
+| `git status` 刷出 `could not open directory 'tmp…/': Permission denied`，仓库根目录多出空的 `tmp*` 目录 | 本机 Python 的临时目录不可用，`tempfile` 回退到当前目录建目录，清理时又被拒。这些目录是空的、不是代码问题：确认无内容后删掉即可；受限环境里改用 `python tools/run_shimmed_tests.py` 就不会产生它们 |
 
 ## 目录与职责
 
@@ -163,7 +166,7 @@ transport ─────────────┘        backend → shared/c
 | 源文件 | `assets/svg/*.svg` | 卡面底图（3 类渐变）、稀有度边框（3 档＋金框四角）、费用宝石、12 个图标、11 个敌人形象、面板与按钮三态 |
 | 生成器 | `tools/build_svg_assets.py` | 参数化模板，配色/尺寸集中一处 |
 | 栅格化 | `assets/render.mjs`（resvg-js） | 2 倍分辨率 PNG，抗锯齿 + 透明通道 |
-| 运行时 | `frontend/views/pygameview/assets.py` | 加载并缓存；**缺图自动回退**矢量绘制 |
+| 运行时 | `legacy/pygameview/assets.py` | 加载并缓存；**缺图自动回退**矢量绘制 |
 
 卡牌文字由 pygame 实时绘制，换语言/字号不用重出美术。设计与路线见 `docs/ART.md`。
 
@@ -177,12 +180,13 @@ transport ─────────────┘        backend → shared/c
 ## 文档
 
 - `docs/ARCHITECTURE.md` —— 分层契约、依赖规则、扩展点
-- `docs/VIEWS.md` —— 三套视图的绘制与坐标约定
+- `docs/VIEWS.md` —— 四套视图（Web + legacy 三套）的绘制与坐标约定
 - `docs/INPUT.md` —— 意图词表、四路输入映射、接真实麦克风/摄像头的做法
 - `docs/DEMO.md` —— 6 分钟演示脚本（换存储/模式/接口/输入，前端不动）
 - `docs/BALANCE.md` —— 平衡实测数据、资源汇率、调参记录
 - `docs/ART.md` —— 美术方向、P0/P1/P2 优化路线、性能与内存预算
-- `docs/PLAN.md` —— 分阶段计划与完成情况
+- `docs/PLAN.md` —— 分阶段计划与完成情况（当前状态的唯一口径）
+- `docs/ADAPTATION.md` —— 需求适配矩阵：改一层、其余不动的证据
 
 ## 当前状态
 
@@ -190,7 +194,7 @@ transport ─────────────┘        backend → shared/c
 |---|---|
 | 契约层 / 战斗内核 / 三种玩法模式 | ✅ |
 | 接口 v1+v2+兼容层 / HTTP 传输 / 三种存储 | ✅ |
-| 前端 transport / presenter / 三种视图 | ✅ |
+| 前端 transport / presenter / Web 视图 + legacy 三套视图 | ✅ |
 | 四路输入（键盘/剧本/语音/手势） | ✅ |
 | 商店 / 事件 / 药水 / 遗物三选一 | ✅ |
 | SVG 美术管线 + 九宫格面板 + 光效 | ✅ |
@@ -198,5 +202,5 @@ transport ─────────────┘        backend → shared/c
 | 验收基建（资产契约、帧预算） | ✅ |
 | Web 视图（Vue 3）：标题页 / 战斗 / 路线与选项 / 结算 / 牌组 | ✅ |
 | 真实语音/手势传感器接入 | ⏳ 需要带摄像头/麦克风的机器 |
-| 第二个 Boss 的独特机制 | ⏳ |
+| 第二个 Boss 的独特机制（腐化主教：自愈+爆发、双击+护甲） | ✅ |
 

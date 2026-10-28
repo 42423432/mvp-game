@@ -2,10 +2,10 @@
 
 | View | 入口 | 依赖 | 用途 |
 |---|---|---|---|
-| `views/textview` | `python -m frontend.cli` | 无 | 终端可玩，可脚本化喂输入（测试主力） |
-| `views/tkview` | `python -m frontend.gui` | tkinter（Python 自带） | 零依赖保底窗口 |
-| `views/pygameview` | `python -m frontend.pygame_gui` | pygame-ce（可选，装到 `.pylibs/`） | 精美版：60fps、开始界面、拖拽出牌、飘字、震屏、悬停上浮 |
-| `webview` | `python -m frontend.web_gui` | 浏览器 + 已 vendor 的 Vue 3 全局构建 | Web 版：同源代理到同一个后端，卡面/敌人/暗角全部走 SVG→PNG 管线 |
+| `frontend/webview` | `python -m frontend.web_gui` | 浏览器 + 已 vendor 的 Vue 3 全局构建 | **当前主前端**：同源代理到同一个后端，卡面/敌人/暗角全部走 SVG→PNG 管线 |
+| `legacy/textview` | `python -m legacy.cli` | 无 | 终端可玩，可脚本化喂输入（测试主力） |
+| `legacy/tkview` | `python -m legacy.gui` | tkinter（Python 自带） | 零依赖保底窗口 |
+| `legacy/pygameview` | `python -m legacy.pygame_gui` | pygame-ce（可选，装到 `.pylibs/`） | 精美版：60fps、开始界面、拖拽出牌、飘字、震屏、悬停上浮 |
 
 四者都只做两件事：**把 `ViewModel` 画出来**、**把玩家操作变成 `Intent`**。规则、命令、状态全在 Presenter 与后端，View 里没有一句判断"能不能出牌"。
 

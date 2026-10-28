@@ -24,7 +24,7 @@
 | 换玩法模式：classic / daily / endless | `backend/domain/modes.py` | 视图、presenter、契约 | `tests/backend/test_state_machine.py` |
 | 换美术风格 | `assets/svg/` + `tools/build_svg_assets.py` | Model、presenter、契约 | `tests/architecture/test_assets.py` |
 | **换整个前端：MVP → MVVM** | 新增 `frontend/webview/`，旧视图移入 `legacy/` | **`backend/` 与 `shared/` 一行未改** | `tools/web_flow_test.mjs`（真后端跑通）+ `git diff` 证明 backend 零改动 |
-| 加内容：卡牌 / 敌人 / 事件 / 药水 | `backend/domain/*.py` | 前端（DTO 自动带出，无需改视图） | 186 个测试 + `tools/smoke_headless.py` |
+| 加内容：卡牌 / 敌人 / 事件 / 药水 | `backend/domain/*.py` | 前端（DTO 自动带出，无需改视图） | 188 个测试 + `tools/smoke_headless.py` |
 | 加一种卡牌效果 | `cards.py` 的 `OP_*` + `combat._apply_effects` | 视图（卡面文案由 `describe()` 生成） | `tests/backend/test_new_mechanics.py` |
 
 一句话概括：**需求落在哪一层，就只改那一层**；跨层只经过 `shared/contract`。

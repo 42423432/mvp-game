@@ -38,11 +38,11 @@
 
 - **语音**：`fixtures/voice/demo.txt` 每行一句转写稿
   ```powershell
-  python -m frontend.cli --input voice --transcript fixtures/voice/demo.txt
+  python -m legacy.cli --input voice --transcript fixtures/voice/demo.txt
   ```
 - **手势**：`fixtures/gestures/attack.json` 是一段录制帧
   ```powershell
-  python -m frontend.gui --input gesture
+  python -m legacy.gui --input gesture
   ```
 
 ## 5. 接真实麦克风 / 摄像头（唯一需要可选依赖的地方）

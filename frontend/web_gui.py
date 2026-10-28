@@ -98,14 +98,28 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     sys.path.insert(0, PROJECT_ROOT)
-    from backend.server import serve  # the composition root owns this coupling
+    from backend.server import port_in_use, serve  # the composition root owns this coupling
+
+    for role, candidate, flag in (
+        ("Model", args.api_port, "--api-port"),
+        ("Frontend", args.port, "--port"),
+    ):
+        if port_in_use("127.0.0.1", candidate):
+            # Windows binds anyway and the browser talks to the older process instead, so refuse
+            print(
+                f"{role} port {candidate} already answers on this host, so an older process owns it "
+                f"(binding anyway would serve that process's replies). Stop it, or pass {flag} to pick another.",
+                file=sys.stderr,
+                flush=True,
+            )
+            return 2
 
     backend = serve("127.0.0.1", args.api_port, args.store, args.base_dir, args.backend_api)
     threading.Thread(target=backend.serve_forever, daemon=True).start()
 
     WebHandler.api_base = f"http://127.0.0.1:{args.api_port}"
     frontend = ThreadingHTTPServer(("127.0.0.1", args.port), WebHandler)
-    url = f"http://127.0.0.1:{args.port}/"
+    url = f"http://127.0.0.1:{frontend.server_address[1]}/"
     print(f"Model    listening on {backend.url()}  api={args.backend_api} store={args.store}", flush=True)
     print(f"Frontend listening on {url}  (open it in a browser)", flush=True)
     try:
