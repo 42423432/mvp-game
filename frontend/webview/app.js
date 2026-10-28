@@ -54,6 +54,18 @@ createApp({
     bootError() {
       return store.state.error;
     },
+    pauseOpen() {
+      return store.state.pauseOpen;
+    },
+  },
+  watch: {
+    pauseOpen(open) {
+      // Keep Tab and Enter out of the screen behind the pause overlay.
+      const stage = document.querySelector(".stage");
+      if (!stage) return;
+      if (open) stage.setAttribute("inert", "");
+      else stage.removeAttribute("inert");
+    },
   },
   mounted() {
     // Browsers only allow audio after a user gesture: the first click or key turns it on.
@@ -65,6 +77,10 @@ createApp({
 
     window.addEventListener("keydown", (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // Sliders and fields own their arrow/typing keys; Escape still closes an overlay.
+      const tag = String((event.target && event.target.tagName) || "").toLowerCase();
+      const inFormField = tag === "input" || tag === "textarea" || tag === "select";
+      if (inFormField && event.key !== "Escape") return;
       const view = {
         screen: store.screen.value,
         hand: store.hand.value,
@@ -91,6 +107,8 @@ createApp({
   </div>
 
   <pause-view v-if="store.state.pauseOpen" :store="store" />
-  <p class="other-tab" v-if="store.state.otherTab">另一个标签页也在游玩这一局，建议只保留一个</p>
+  <p class="other-tab" v-if="store.state.otherTab" @click="store.clearOtherTab()">
+    另一个标签页也在游玩这一局，建议只保留一个（点此关闭提示）
+  </p>
   `,
 }).mount("#app");

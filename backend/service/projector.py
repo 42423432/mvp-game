@@ -12,7 +12,7 @@ from ..domain import shop as shoplib
 from ..domain import story as storylib
 from ..domain.entities import POISON, STATUS_LABELS, VULNERABLE, WEAK, STRENGTH
 from ..domain.enemies import intent_label
-from ..domain.run_state import STAT_KEYS
+from shared.contract.dto import STAT_KEYS
 
 MAX_EVENTS = 40
 

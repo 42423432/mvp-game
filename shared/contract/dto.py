@@ -39,8 +39,23 @@ REQUIRED_CHOICE = ("index", "kind", "label", "detail", "enabled")
 # Additive fields: a client that predates them may not see them, but when the server sends
 # them they must be complete. That keeps "deck shows costs" and "piles are browsable" honest.
 DECK_CARD_KEYS = ("uid", "card_id", "name", "upgraded", "cost", "type", "desc")
-STAT_KEYS = ("cards_played", "damage_dealt", "damage_taken", "elites_killed", "potions_used", "gold_earned")
+STAT_KEYS = ("turns_played", "cards_played", "damage_dealt", "damage_taken", "elites_killed", "potions_used", "gold_earned")
 PILE_NAMES = ("draw", "discard", "exhaust")
+
+
+def _card_required_keys(cards) -> tuple:
+    """Additive card fields must not break a server that predates them.
+
+    `deck` existed before cost/type/desc, so an entry without them means the server speaks the
+    older shape and only the original keys are enforced. Pile entries only exist at all on
+    servers that already send the richer shape.
+    """
+    first = cards[0] if cards else None
+    if isinstance(first, dict) and "cost" in first and "type" in first and "desc" in first:
+        return DECK_CARD_KEYS
+    if first is None:
+        return DECK_CARD_KEYS
+    return ("uid", "card_id", "name", "upgraded")
 
 
 def validate_state(state) -> list:
@@ -63,11 +78,12 @@ def validate_state(state) -> list:
             if not isinstance(deck, list):
                 problems.append("session.deck is not a list")
             else:
+                deck_keys = _card_required_keys(deck)
                 for card in deck:
                     if not isinstance(card, dict):
                         problems.append("deck item is not an object")
                         continue
-                    for key in DECK_CARD_KEYS:
+                    for key in deck_keys:
                         if key not in card:
                             problems.append(f"missing deck card key: {key}")
         stats = session.get("stats")
@@ -124,11 +140,12 @@ def validate_state(state) -> list:
                         if not isinstance(cards, list):
                             problems.append(f"pile_cards.{name} is not a list")
                             continue
+                        pile_keys = _card_required_keys(cards)
                         for card in cards:
                             if not isinstance(card, dict):
                                 problems.append(f"pile_cards.{name} item is not an object")
                                 continue
-                            for key in DECK_CARD_KEYS:
+                            for key in pile_keys:
                                 if key not in card:
                                     problems.append(f"missing pile card key: {key}")
     if screen == SCREEN_EVENT:

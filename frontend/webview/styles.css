@@ -1266,6 +1266,15 @@ button { font-family: inherit; color: inherit; }
 .result-meta { margin: 0; font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
 .result-actions .deck-panel { align-self: center; }
 
+/* The stage clips overflow, so the result screen's drawer anchors to the viewport instead. */
+.gameover-stage .deck-sheet {
+  position: fixed;
+  right: 22px;
+  top: 68px;
+  max-height: 68vh;
+  z-index: 35;
+}
+
 /* ---------- preferences: reduced motion, second tab ---------- */
 
 html[data-reduced-motion="on"] *,
@@ -1291,4 +1300,5 @@ html[data-reduced-motion="on"] .bg-runes { display: none; }
   color: #ffe6a8;
   background: rgba(40, 30, 12, 0.94);
   border: 1px solid var(--gold-soft);
+  cursor: pointer;
 }

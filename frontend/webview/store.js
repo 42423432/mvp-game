@@ -125,6 +125,12 @@ export function createStore() {
 
   function remember() {
     if (state.menu || !state.sessionId) return;
+    if (screen.value === "victory" || screen.value === "defeat") {
+      // A finished run has nothing to continue: drop the pointer instead of resuming the ledger.
+      forgetRun();
+      refreshPointer();
+      return;
+    }
     rememberRun({
       sessionId: state.sessionId,
       mode: state.mode,
@@ -288,6 +294,10 @@ export function createStore() {
     refreshPointer();
   }
 
+  function clearOtherTab() {
+    state.otherTab = false;
+  }
+
   async function send(command) {
     if (!state.sessionId || state.busy) return;
     state.busy = true;
@@ -318,6 +328,7 @@ export function createStore() {
   function moveFocus(direction) {
     const active = document.activeElement;
     if (!active || typeof active.blur !== "function") return;
+    if (/^(input|textarea|select)$/i.test(active.tagName || "")) return;
     const focusables = Array.from(
       document.querySelectorAll(".option:not([disabled]), .card:not(.unplayable), .enemy:not(.dead), .mode-card")
     );
@@ -399,6 +410,6 @@ export function createStore() {
   return {
     state, session, combat, screen, enemies, aliveEnemies, hand, choices, story, deck, pileCards,
     start, resume, abandon, toMenu, handleIntent, assetUrl,
-    openPause, closePause, openDeck, closeDeck, updateSettings, markOtherTab,
+    openPause, closePause, openDeck, closeDeck, updateSettings, markOtherTab, clearOtherTab,
   };
 }

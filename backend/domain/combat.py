@@ -67,18 +67,21 @@ def damage_player(run, base: int, events: list, source_statuses=None, source: st
     amount = _incoming(_outgoing(base, source_statuses or {}), run.combat.player.statuses)
     absorbed, loss = _absorb(run.combat.player.block, amount)
     run.combat.player.block -= absorbed
-    run.hp = max(0, run.hp - loss)
-    run.add_stat("damage_taken", loss)
-    events.append(ev(DAMAGE, target="player", source=source, amount=amount, blocked=absorbed, hp_loss=loss))
+    before_hp = run.hp
+    run.hp = max(0, before_hp - loss)
+    # Only the life actually removed is counted: 3 HP taking 20 shows 3, not 20.
+    run.add_stat("damage_taken", before_hp - run.hp)
+    events.append(ev(DAMAGE, target="player", source=source, amount=amount, blocked=absorbed, hp_loss=before_hp - run.hp))
 
     thorns = int(run.combat.player.statuses.get(THORNS, 0))
     if attacker is not None and thorns > 0 and attacker.alive:
         amount = _incoming(thorns, attacker.statuses)
         absorbed, loss = _absorb(attacker.block, amount)
         attacker.block -= absorbed
-        attacker.hp = max(0, attacker.hp - loss)
-        run.add_stat("damage_dealt", loss)
-        events.append(ev(DAMAGE, target=attacker.eid, name=attacker.name, source="荆棘", amount=amount, blocked=absorbed, hp_loss=loss))
+        attacker_before = attacker.hp
+        attacker.hp = max(0, attacker_before - loss)
+        run.add_stat("damage_dealt", attacker_before - attacker.hp)
+        events.append(ev(DAMAGE, target=attacker.eid, name=attacker.name, source="荆棘", amount=amount, blocked=absorbed, hp_loss=attacker_before - attacker.hp))
         if attacker.hp == 0:
             events.append(ev(ENEMY_DIED, target=attacker.eid, name=attacker.name))
 
@@ -90,9 +93,10 @@ def damage_enemy(run, enemy: EnemyState, base: int, events: list, attacker_statu
     amount = _incoming(_outgoing(base, statuses), enemy.statuses)
     absorbed, loss = _absorb(enemy.block, amount)
     enemy.block -= absorbed
-    enemy.hp = max(0, enemy.hp - loss)
-    run.add_stat("damage_dealt", loss)
-    events.append(ev(DAMAGE, target=enemy.eid, name=enemy.name, amount=amount, blocked=absorbed, hp_loss=loss))
+    enemy_before = enemy.hp
+    enemy.hp = max(0, enemy_before - loss)
+    run.add_stat("damage_dealt", enemy_before - enemy.hp)
+    events.append(ev(DAMAGE, target=enemy.eid, name=enemy.name, amount=amount, blocked=absorbed, hp_loss=enemy_before - enemy.hp))
     if enemy.hp == 0:
         events.append(ev(ENEMY_DIED, target=enemy.eid, name=enemy.name))
 
@@ -364,6 +368,7 @@ def end_turn(run) -> list:
         return [invalid("当前没有战斗")]
     if combat.phase != "player":
         return [invalid("现在不是你的回合")]
+    run.add_stat("turns_played")
     combat.discard.extend(combat.hand)
     combat.hand.clear()
     events.append(ev(ENEMY_TURN, turn=combat.turn))

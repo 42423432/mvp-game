@@ -69,7 +69,7 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 | 逐张查看抽牌堆/弃牌堆/消耗堆（`combat.pile_cards`，按费用与名称排序，不泄露抽牌顺序） | ✅ |
 | 牌组里显示费用/类型/描述（`session.deck` 已带 `cost`/`type`/`desc`） | ✅ |
 | 合成音效（WebAudio，镜像 pygame 的 8 个 cue；无音频设备时静音降级） | ✅ |
-| 结算统计（出牌/伤害/承伤/精英/药水/金币，`session.stats`） | ✅ |
+| 结算账本（回合/出牌/伤害/承伤/精英/药水/金币，`session.stats`） | ✅ |
 | 语音/手势输入 | ❌ 词表已预留（`input.js` 与 `intents.py` 同名），但没有传感器适配 |
 
 美术与桌面版共用同一批 PNG（`assets/generated`），所以重跑 `tools/build_svg_assets.py` + `assets/render.mjs` 会同时改变四套视图的外观。

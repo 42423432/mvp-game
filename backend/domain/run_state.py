@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 
+from shared.contract.dto import STAT_KEYS
+
 from . import modes as modelib
 from .entities import CardInstance, CombatState
 from .events import trim
@@ -13,16 +15,8 @@ START_HP = 64
 # so an old save without this field simply reads as version 1.
 SAVE_VERSION = 1
 
-# Run-level counters the result screen shows. Adding a key means adding it here *and* to
-# projector._session_block - the contract stays the single source of truth.
-STAT_KEYS = (
-    "cards_played",
-    "damage_dealt",
-    "damage_taken",
-    "elites_killed",
-    "potions_used",
-    "gold_earned",
-)
+# The counter names themselves live in the contract (shared/contract/dto.py): the client
+# validates the same list, and one list cannot drift from the other.
 
 
 def empty_stats() -> dict:

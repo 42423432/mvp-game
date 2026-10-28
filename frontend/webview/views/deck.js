@@ -40,7 +40,8 @@ export const DeckPanel = {
       return this.tab === "deck"
         ? "牌组里的每一张牌都会进入抽牌堆。"
         : "牌堆只显示内容，不显示顺序。";
-    },  },
+    },
+  },
   methods: {
     toggle() {
       if (this.open) this.store.closeDeck();

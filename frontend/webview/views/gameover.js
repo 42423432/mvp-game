@@ -16,7 +16,7 @@ export const GameoverView = {
       const counters = session.stats || {};
       return [
         { label: "层数", value: `${session.floor ?? "?"} / ${session.floors_total ?? "?"}` },
-        { label: "回合", value: String(this.store.state.turn || 0) },
+        { label: "回合", value: String(counters.turns_played ?? this.store.state.turn ?? 0) },
         { label: "出牌", value: String(counters.cards_played ?? 0) },
         { label: "造成伤害", value: String(counters.damage_dealt ?? 0) },
         { label: "承受伤害", value: String(counters.damage_taken ?? 0) },

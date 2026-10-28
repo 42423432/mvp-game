@@ -9,6 +9,21 @@ export const PauseView = {
   data() {
     return { tab: "menu", confirmQuit: false };
   },
+  mounted() {
+    // In a sub-tab Escape goes back one level; on the main tab the global handler closes it.
+    this.onKey = (event) => {
+      if (event.key !== "Escape" || this.tab === "menu") return;
+      event.stopPropagation();
+      event.preventDefault();
+      this.back();
+    };
+    window.addEventListener("keydown", this.onKey, true);
+    const first = this.$el.querySelector("button, input");
+    if (first && typeof first.focus === "function") first.focus();
+  },
+  beforeUnmount() {
+    window.removeEventListener("keydown", this.onKey, true);
+  },
   computed: {
     keywords() {
       return KEYWORDS;

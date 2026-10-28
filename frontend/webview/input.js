@@ -1,7 +1,9 @@
 // The only place that turns a user gesture into an intent.
 //
-// Mirrors frontend/input/intents.py: views never call a store method directly, they emit one
-// of these. Adding a modality (gamepad, voice) means mapping onto the same vocabulary.
+// Mirrors frontend/input/intents.py: state-changing views never call the store directly, they
+// emit one of these. Window-level affordances (open the deck drawer, close an overlay) are
+// plain store calls, not commands. Adding a modality (gamepad, voice) means mapping onto the
+// same vocabulary.
 
 export const KIND = {
   PLAY_CARD: "PlayCard",

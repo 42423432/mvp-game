@@ -165,7 +165,12 @@ if (resumed.state.menu) problems.push("resume left the title screen open");
 // ---------- additive contract fields the new screens read ----------
 const sessionBlock = resumed.session.value || {};
 const statsKeys = Object.keys(sessionBlock.stats || {});
-if (statsKeys.length !== 6) problems.push(`session.stats has ${statsKeys.length} keys: ${statsKeys.join(",")}`);
+const expectedStats = [
+  "turns_played", "cards_played", "damage_dealt",
+  "damage_taken", "elites_killed", "potions_used", "gold_earned",
+];
+const missingStats = expectedStats.filter((key) => !statsKeys.includes(key));
+if (missingStats.length) problems.push(`session.stats missing: ${missingStats.join(",")}`);
 const deckCards = sessionBlock.deck || [];
 if (!deckCards.length) problems.push("session.deck is empty");
 if (deckCards.some((card) => typeof card.cost !== "number" || !card.desc || !card.type)) {
