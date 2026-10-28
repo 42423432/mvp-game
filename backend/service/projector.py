@@ -112,6 +112,7 @@ def _hand_block(run, combat) -> list:
                 "upgraded": card.upgraded,
                 "desc": cardlib.describe(card.card_id, card.upgraded),
                 "flavor": _flavor(card.card_id),
+                "art": cardlib.card_def(card.card_id).get("art", ""),
                 "playable": combat.phase == "player" and cost <= combat.player.energy,
                 "targeted": targeted,
                 "rarity": cardlib.card_def(card.card_id)["rarity"],
@@ -186,6 +187,7 @@ def _card_payload(card_id: str, upgraded: bool = False) -> dict:
         "rarity": definition["rarity"],
         "desc": cardlib.describe(card_id, upgraded),
         "flavor": definition.get("flavor", ""),
+        "art": definition.get("art", ""),
         "upgraded": upgraded,
     }
 

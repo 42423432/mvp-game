@@ -42,7 +42,8 @@ export const CombatView = {
       return this.store.assetUrl("icon_" + card.kindIcon);
     },
     art(card) {
-      return this.store.assetUrl("card_art_" + card.kind);
+      // A card may bring its own illustration (the DTO only carries it when the def has one).
+      return this.store.assetUrl(card.art || ("card_art_" + card.kind));
     },
     intentIcon(enemy) {
       const kind = (enemy.intent && enemy.intent.kind) || "attack";

@@ -373,6 +373,15 @@ EXPANSION_2_CARDS = {
             ],
         },
     },
+    # 一张特别的牌：卡面用了网络梗图「肘击·牢大」（assets/svg/card_art_elbow.svg），
+    # 版权归原作者，仅用于本项目的课程演示，公开发布请替换。
+    "elbow": {
+        "name": "肘击", "cost": 1, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 0,
+        "flavor": "裁判没看见。就算看见了，他也不敢吹。",
+        "art": "card_art_elbow",
+        "effects": [{"op": OP_DAMAGE, "value": 8}, {"op": OP_SELF_DAMAGE, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 11}, {"op": OP_SELF_DAMAGE, "value": 2}]},
+    },
 }
 CARD_DEFS.update(EXPANSION_2_CARDS)
 
