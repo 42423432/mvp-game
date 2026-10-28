@@ -392,6 +392,42 @@ EXPANSION_2_CARDS = {
 }
 CARD_DEFS.update(EXPANSION_2_CARDS)
 
+# Third batch: 2025 Chinese internet memes. Text-only on purpose (the jokes are situations, not
+# a person's face); every effect reuses the existing ops, so describe() renders them for free.
+MEME_CARDS = {
+    "loofah_soup": {
+        "name": "丝瓜汤", "cost": 1, "type": TYPE_SKILL, "rarity": COMMON, "unlock_floor": 0,
+        "flavor": "肝火太旺？喝点丝瓜汤吧。（喝了更旺）",
+        "effects": [{"op": OP_HEAL, "value": 6}, {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_HEAL, "value": 9}, {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 2}]},
+    },
+    "answer_me": {
+        "name": "回答我", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 1,
+        "flavor": "回！答！我！Look in my eyes! Tell me why!",
+        "effects": [{"op": OP_STATUS_ALL_ENEMIES, "status": VULNERABLE, "value": 2}, {"op": OP_DRAW, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_STATUS_ALL_ENEMIES, "status": VULNERABLE, "value": 3}, {"op": OP_DRAW, "value": 1}]},
+    },
+    "flying_sand": {
+        "name": "飞沙走石", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 1,
+        "flavor": "技能五子棋第一式。棋盘呢？不重要。",
+        "effects": [{"op": OP_AOE, "value": 8}, {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_AOE, "value": 11}, {"op": OP_STATUS_ALL_ENEMIES, "status": WEAK, "value": 1}]},
+    },
+    "cheese_leopard": {
+        "name": "芝士雪豹", "cost": 2, "type": TYPE_ATTACK, "rarity": UNCOMMON, "unlock_floor": 2,
+        "flavor": "它不是雪豹，它是芝士雪豹。听起来很有学问。",
+        "effects": [{"op": OP_DAMAGE, "value": 12}, {"op": OP_DRAW, "value": 1}],
+        "upgrade": {"effects": [{"op": OP_DAMAGE, "value": 15}, {"op": OP_DRAW, "value": 1}]},
+    },
+    "ferrari": {
+        "name": "法拉利", "cost": 2, "type": TYPE_POWER, "rarity": RARE, "unlock_floor": 3,
+        "flavor": "老了还是法拉利。年龄只是数字，引擎还在。",
+        "effects": [{"op": OP_STATUS_SELF, "status": STRENGTH, "value": 4}, {"op": OP_BLOCK, "value": 6}],
+        "upgrade": {"effects": [{"op": OP_STATUS_SELF, "status": STRENGTH, "value": 5}, {"op": OP_BLOCK, "value": 8}]},
+    },
+}
+CARD_DEFS.update(MEME_CARDS)
+
 
 # The classic 10-card start. 肘击 was briefly added here for a demo (11 cards); it is a normal
 # reward card again, so the opening deck stays the tuned baseline.
