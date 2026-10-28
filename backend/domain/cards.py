@@ -393,13 +393,9 @@ EXPANSION_2_CARDS = {
 CARD_DEFS.update(EXPANSION_2_CARDS)
 
 
-# 11 cards: the usual 10 plus 肘击, so the meme card is in the opening hand pool for a demo.
-# To go back to the classic 10-card start, drop the trailing "elbow" and nothing else changes.
-STARTER_DECK = [
-    "strike", "strike", "strike", "strike", "strike",
-    "defend", "defend", "defend", "defend",
-    "bash", "elbow",
-]
+# The classic 10-card start. 肘击 was briefly added here for a demo (11 cards); it is a normal
+# reward card again, so the opening deck stays the tuned baseline.
+STARTER_DECK = ["strike", "strike", "strike", "strike", "strike", "defend", "defend", "defend", "defend", "bash"]
 
 OP_HINTS = {
     OP_DAMAGE: "造成 {value} 点伤害",
