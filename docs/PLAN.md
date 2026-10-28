@@ -20,6 +20,7 @@
 | P10 工程纪律 | 提交卫生、集成分支、n=100 平衡口径、`tools/run_shimmed_tests.py` 替身目录跑法 | 写进 README「协作约定」，本轮已按它自查 |
 | P11 体验闭环 | 暂停覆盖层（Esc/Q）、继续上一局、浏览器设置（音量·静音·减少动效）、WebAudio 合成音效、牌组与牌堆明细、结算账本；契约增量 `session.deck[].cost/type/desc`、`combat.pile_cards`、`session.stats`（7 项）、存档 `version` | `tools/web_flow_test.mjs` 跑到 暂停→牌堆→继续 全绿；`tools/contract_check.py` 盯住加法字段与旧存档；全量测试全绿 |
 | P12 内容扩容 | 卡牌 41→57（16 张带搞怪风味文本，含专属卡面「肘击」与该牌的震屏 + man / what can I say 采样演出）、遭遇事件 4→10（`min_floor` 按层分布）、地图每层选项类型不重复、Web 路线条；契约增量 `session.deck[].flavor`、手牌与选项卡 `flavor`/`art` | `--runs 100`：classic 综合 44.3%、最弱 25%、0 崩溃；`contract_check` 扩到内容校验；`web_flow_test` 校验两张专属音频可服务 |
+| P13 牌组与奖励口径 | 牌组/牌堆按类型分组（攻击/技能/能力），同名同升级合并 ×N、组头带数量；奖励抽牌稀有度权重显式化（`RARE_CHANCE`/`UNCOMMON_CHANCE`），奖励选项标注稀有度 | `contract_check` 按固定 roll 值验证三个稀有度桶；`web_flow_test` 验证牌组分组渲染 |
 
 **平衡实测（START_HP=64，n=100/策略，0 崩溃）**
 

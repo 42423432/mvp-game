@@ -140,14 +140,20 @@ if (!document.querySelector(".card")) problems.push("closing pause lost the comb
 
 // ---------- pile drawer: contents, not just counts ----------
 const drawPile = document.querySelector(".pile-row");
-let piles = { rows: 0, tabs: 0 };
+let piles = { rows: 0, tabs: 0, groups: 0, merged: 0 };
 if (!drawPile) problems.push("the combat screen has no clickable piles");
 else {
   drawPile.click();
   await wait(250);
-  piles = { rows: q(".pile-list li").length, tabs: q(".deck-tabs .ghost-btn").length };
+  piles = {
+    rows: q(".pile-list li").length,
+    tabs: q(".deck-tabs .ghost-btn").length,
+    groups: q(".deck-group").length,
+    merged: q(".deck-mult").length,
+  };
   if (!piles.rows) problems.push("the pile drawer opened empty");
   if (piles.tabs < 2) problems.push(`pile drawer shows ${piles.tabs} tab(s)`);
+  if (!piles.groups) problems.push("the drawer has no type groups");
   const close = document.querySelector(".deck-head .ghost-btn");
   if (close) close.click();
   await wait(150);

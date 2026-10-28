@@ -204,6 +204,16 @@ def main():
                 pool_problems.append(f"floor {floor}: {event_id} too deep")
     check("event pool is non-empty and respects min_floor", pool_problems == [], pool_problems[:3])
 
+    # ---- 9. reward rarity roll: one roll per card, thresholds honoured ----------------------
+    def bucket_rarity(roll_value):
+        pool = cardlib.reward_pool(3, lambda: roll_value)
+        return {cardlib.CARD_DEFS[card_id]["rarity"] for card_id in pool}
+
+    check("rare threshold picks rare cards", bucket_rarity(0.01) == {cardlib.RARE}, bucket_rarity(0.01))
+    check("uncommon threshold picks uncommon cards", bucket_rarity(0.20) == {cardlib.UNCOMMON}, bucket_rarity(0.20))
+    check("common threshold picks common cards", bucket_rarity(0.90) == {cardlib.COMMON}, bucket_rarity(0.90))
+    check("every rarity has a label", set(cardlib.RARITY_LABELS) == set(cardlib.RARITY_ORDER), cardlib.RARITY_LABELS)
+
     print()
     if FAILURES:
         print(f"FAILED ({len(FAILURES)}): " + ", ".join(FAILURES))

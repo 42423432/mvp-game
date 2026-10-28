@@ -1,7 +1,10 @@
 // Deck viewer and pile browser.
 //
-// Every field shown here comes from the DTO: session.deck[] carries cost/type/desc, and
-// combat.pile_cards carries the pile contents sorted by (cost, name) so the draw order cannot leak.
+// The list is grouped by card type (攻击 / 技能 / 能力) instead of showing one row per copy:
+// identical cards merge into a single row with ×N, and each group header carries its count.
+// Every field comes from the DTO: session.deck[] carries cost/type/desc/flavor, and
+// combat.pile_cards carries the pile contents sorted so the draw order cannot leak.
+const TYPE_ORDER = ["attack", "skill", "power"];
 const TYPE_LABELS = { attack: "攻击", skill: "技能", power: "能力" };
 
 export const DeckPanel = {
@@ -36,9 +39,27 @@ export const DeckPanel = {
       if (this.tab === "deck" || !this.combat) return this.deck;
       return this.piles[this.tab] || [];
     },
+    groups() {
+      const buckets = { attack: [], skill: [], power: [] };
+      for (const card of this.cards) (buckets[card.kind] || buckets.attack).push(card);
+      return TYPE_ORDER.map((kind) => {
+        const rows = new Map();
+        for (const card of buckets[kind]) {
+          const key = `${card.card_id}|${card.upgraded}`;
+          const existing = rows.get(key);
+          if (existing) existing.count += 1;
+          else rows.set(key, { ...card, count: 1 });
+        }
+        const cards = Array.from(rows.values()).sort(
+          (left, right) =>
+            left.cost - right.cost || String(left.name).localeCompare(String(right.name), "zh")
+        );
+        return { kind, label: TYPE_LABELS[kind], total: buckets[kind].length, cards };
+      }).filter((group) => group.total > 0);
+    },
     note() {
       return this.tab === "deck"
-        ? "牌组里的每一张牌都会进入抽牌堆。"
+        ? "牌组里的每一张牌都会进入抽牌堆；同名同升级合并显示数量。"
         : "牌堆只显示内容，不显示顺序。";
     },
   },
@@ -49,9 +70,6 @@ export const DeckPanel = {
     },
     pick(id) {
       this.store.openDeck(id);
-    },
-    typeLabel(card) {
-      return TYPE_LABELS[card.kind] || "";
     },
   },
   template: `
@@ -73,20 +91,28 @@ export const DeckPanel = {
         </button>
       </div>
 
-      <ul class="pile-list">
-        <li v-for="card in cards" :key="card.uid" :class="card.kind">
-          <span class="pile-cost num">{{ card.cost }}</span>
-          <span class="pile-body">
-            <span class="pile-name">
-              {{ card.name }}
-              <span class="deck-tag" v-if="card.upgraded">已升级</span>
-            </span>
-            <span class="pile-desc">{{ card.desc }}</span>
-            <span class="pile-flavor" v-if="card.flavor">{{ card.flavor }}</span>
-          </span>
-          <span class="pile-type">{{ typeLabel(card) }}</span>
-        </li>
-      </ul>
+      <div class="deck-groups">
+        <section class="deck-group" v-for="group in groups" :key="group.kind">
+          <h4 class="deck-group-head">
+            <span>{{ group.label }}</span>
+            <span class="deck-count num">{{ group.total }}</span>
+          </h4>
+          <ul class="pile-list">
+            <li v-for="card in group.cards" :key="card.card_id + '|' + card.upgraded" :class="card.kind">
+              <span class="pile-cost num">{{ card.cost }}</span>
+              <span class="pile-body">
+                <span class="pile-name">
+                  {{ card.name }}
+                  <span class="deck-tag" v-if="card.upgraded">已升级</span>
+                  <span class="deck-mult num" v-if="card.count > 1">×{{ card.count }}</span>
+                </span>
+                <span class="pile-desc">{{ card.desc }}</span>
+                <span class="pile-flavor" v-if="card.flavor">{{ card.flavor }}</span>
+              </span>
+            </li>
+          </ul>
+        </section>
+      </div>
 
       <p class="deck-note">{{ note }}</p>
     </div>

@@ -219,6 +219,7 @@ def _choices(run) -> list:
                 index,
                 "card",
                 cardlib.card_name(card_id),
+                f"{cardlib.RARITY_LABELS[cardlib.card_def(card_id)['rarity']]} · "
                 f"费用 {cardlib.cost_of(card_id, False)} · {cardlib.TYPE_LABELS[cardlib.card_def(card_id)['type']]} · "
                 + cardlib.describe(card_id, False),
                 card=_card_payload(card_id),

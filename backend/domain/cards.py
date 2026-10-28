@@ -14,6 +14,13 @@ TYPE_POWER = "power"
 
 TYPE_LABELS = {TYPE_ATTACK: "攻击", TYPE_SKILL: "技能", TYPE_POWER: "能力"}
 
+RARITY_LABELS = {STARTER: "初始", COMMON: "常见", UNCOMMON: "不常见", RARE: "稀有"}
+
+# Reward rarity roll: one roll per offered card, so the three choices are independent.
+# These two thresholds are the whole knob: rare up to 8%, uncommon up to 40%, common above.
+RARE_CHANCE = 0.08
+UNCOMMON_CHANCE = 0.40
+
 # effect ops understood by backend.domain.combat
 OP_DAMAGE = "damage"
 OP_DAMAGE_MULTI = "damage_multi"
@@ -461,16 +468,16 @@ def card_label(card: CardInstance) -> str:
     return name + "+" if card.upgraded else name
 
 
-def reward_pool(floor: int, rarity_roll: callable) -> str:
-    """Pick a card id available as a reward at this floor."""
+def reward_pool(floor: int, rarity_roll: callable) -> list:
+    """Pick the card ids available as a reward at this floor, out of the rolled rarity bucket."""
     available = [
         cid for cid, d in CARD_DEFS.items()
         if d["rarity"] != STARTER and int(d.get("unlock_floor", 0)) <= floor
     ]
     roll = rarity_roll()
-    if roll < 0.08:
+    if roll < RARE_CHANCE:
         bucket = [cid for cid in available if CARD_DEFS[cid]["rarity"] == RARE]
-    elif roll < 0.40:
+    elif roll < UNCOMMON_CHANCE:
         bucket = [cid for cid in available if CARD_DEFS[cid]["rarity"] == UNCOMMON]
     else:
         bucket = [cid for cid in available if CARD_DEFS[cid]["rarity"] == COMMON]
