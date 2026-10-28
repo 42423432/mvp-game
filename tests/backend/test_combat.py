@@ -139,6 +139,9 @@ class CommandLevelTest(unittest.TestCase):
         energy_before = run.combat.player.energy
         events = game_state.apply_command(run, cmdlib.play_card(card.uid))
         self.assertFalse(any(event["kind"] == "invalid" for event in events))
+        if run.combat is None:
+            # a strong starter card can finish the fight outright; then there is no pile to check
+            return
         self.assertLess(run.combat.player.energy, energy_before)
         self.assertIn(card.uid, [item.uid for item in run.combat.discard])
 

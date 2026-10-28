@@ -443,9 +443,13 @@ MEME_CARDS = {
 CARD_DEFS.update(MEME_CARDS)
 
 
-# The classic 10-card start. 肘击 was briefly added here for a demo (11 cards); it is a normal
-# reward card again, so the opening deck stays the tuned baseline.
-STARTER_DECK = ["strike", "strike", "strike", "strike", "strike", "defend", "defend", "defend", "defend", "bash"]
+# The classic 10-card start, plus 鸡你太美 for the current demo (11 cards). 肘击 was briefly here
+# before and removed again; to go back to the tuned baseline, drop the trailing "chicken_beauty".
+STARTER_DECK = [
+    "strike", "strike", "strike", "strike", "strike",
+    "defend", "defend", "defend", "defend",
+    "bash", "chicken_beauty",
+]
 
 OP_HINTS = {
     OP_DAMAGE: "造成 {value} 点伤害",
