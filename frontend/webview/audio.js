@@ -16,6 +16,7 @@ const SAMPLES = {
   elbow: "/assets/audio/elbow_man.wav",
   quote: "/assets/audio/what_can_i_say.wav",
   chicken: "/assets/audio/chicken_quote.wav",
+  guts: "/assets/audio/guts_quote.wav",
 };
 const sampleBuffers = new Map();
 let samplesRequested = false;

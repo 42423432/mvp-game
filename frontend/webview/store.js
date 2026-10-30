@@ -332,6 +332,9 @@ export function createStore() {
       if (events.some((event) => event.kind === "card_played" && event.card === "chicken_beauty")) {
         audio.playSample("chicken");
       }
+      if (events.some((event) => event.kind === "card_played" && event.card === "fish_guts")) {
+        audio.playSample("guts");
+      }
       sync(payload);
       // The waste pile only cycles when the draw pile runs dry: say so, visibly and audibly.
       if (events.some((event) => event.kind === "reshuffle")) {
