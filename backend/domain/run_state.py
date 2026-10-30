@@ -10,6 +10,9 @@ from .events import trim
 from .rng import Rng
 
 START_HP = 64
+# Enough for one purchase at the first shop (common 35 / uncommon 50 / potion 30),
+# not enough for a rare card (70) or a relic (80) on day one.
+START_GOLD = 75
 
 # Bumped when a stored run needs a migration step; from_dict stays tolerant of missing keys,
 # so an old save without this field simply reads as version 1.
@@ -32,7 +35,7 @@ class RunState:
     floors_total: int = 5
     hp: int = START_HP
     max_hp: int = START_HP
-    gold: int = 0
+    gold: int = START_GOLD
     deck: list = field(default_factory=list)
     relics: list = field(default_factory=list)
     potions: list = field(default_factory=list)
@@ -108,7 +111,7 @@ class RunState:
             floors_total=int(data.get("floors_total", 5)),
             hp=int(data.get("hp", START_HP)),
             max_hp=int(data.get("max_hp", START_HP)),
-            gold=int(data.get("gold", 0)),
+            gold=int(data.get("gold", START_GOLD)),
             deck=[CardInstance.from_dict(item) for item in data.get("deck") or []],
             relics=list(data.get("relics") or []),
             potions=[p for p in (data.get("potions") or []) if isinstance(p, str)],

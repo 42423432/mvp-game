@@ -13,7 +13,7 @@ from . import story as storylib
 from .combat import heal, start_combat
 from .entities import CardInstance, bump
 from .events import COMBAT_WON, DEFEAT, FLOOR_ADVANCE, GOLD, MAX_HP, RELIC, REWARD, UPGRADE, ev, invalid
-from .run_state import START_HP, RunState
+from .run_state import START_GOLD, START_HP, RunState
 
 REST_FRACTION = 0.3
 GOLD_BY_KIND = {mapgen.BATTLE: 15, mapgen.ELITE: 30, mapgen.BOSS: 60}
@@ -33,7 +33,7 @@ def new_run(session_id: str, mode: str = modelib.DEFAULT_MODE, seed=None) -> Run
         floors_total=config.floors_total,
         hp=START_HP,
         max_hp=START_HP,
-        gold=0,
+        gold=START_GOLD,
         rng=None,
     )
     from .rng import Rng
