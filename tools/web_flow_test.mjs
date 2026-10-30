@@ -61,6 +61,9 @@ const sampleLevel = profileModule.levelInfo(sampleAward.profile.xp);
 if (baseLevel.level !== 1 || baseLevel.need !== 100) problems.push("profile level math is wrong");
 if (sampleAward.gained !== 100 || sampleLevel.level !== 2) problems.push("profile award math is wrong");
 if (!document.querySelector(".profile-level")) problems.push("the title screen shows no meta level");
+const sampleBonus = profileModule.bonusForLevel(10);
+if (sampleBonus.hp !== 4 || sampleBonus.gold !== 18) problems.push("profile bonus math is wrong");
+if (!document.querySelector(".profile-bonus")) problems.push("the title screen shows no meta bonus line");
 
 const modeCard = document.querySelector(".mode-card:not(.disabled)");
 if (!modeCard) problems.push("no enabled mode card to click");

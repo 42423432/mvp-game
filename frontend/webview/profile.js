@@ -23,6 +23,13 @@ export function levelInfo(totalXp) {
   return { level, xp: rest, need: xpToNext(level), total };
 }
 
+// Keep in sync with backend/domain/run_state.py::meta_bonus (the backend is the authority;
+// this copy only feeds the preview text on the title screen).
+export function bonusForLevel(level) {
+  const lv = Math.max(1, Math.min(99, Math.floor(Number(level) || 1)));
+  return { hp: Math.min(5, Math.floor((lv - 1) / 2)), gold: Math.min(20, (lv - 1) * 2) };
+}
+
 export function normalizeProfile(raw) {
   const stored = raw && typeof raw === "object" ? raw : {};
   return {

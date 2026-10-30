@@ -22,7 +22,7 @@ async function request(method, path, body) {
 
 export const api = {
   health: () => request("GET", "/health"),
-  create: (mode, seed) => request("POST", "/sessions", { mode, seed }),
+  create: (mode, seed, level) => request("POST", "/sessions", { mode, seed, level }),
   state: (sessionId) => request("GET", `/sessions/${sessionId}/state`),
   command: (sessionId, command) => request("POST", `/sessions/${sessionId}/commands`, command),
 };

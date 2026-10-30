@@ -1489,4 +1489,5 @@ html[data-reduced-motion="on"] .showcase img { animation-name: showcase-fade; }
   transition: width 260ms var(--ease);
 }
 .profile-meta { margin: 0; font-size: 10.5px; color: var(--muted); letter-spacing: 0.04em; }
+.profile-bonus { margin: 0; font-size: 11px; color: #ffe6a8; letter-spacing: 0.03em; }
 .award { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: #ffe6a8; letter-spacing: 0.05em; }

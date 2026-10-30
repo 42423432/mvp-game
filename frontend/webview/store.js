@@ -9,7 +9,7 @@ import { KIND } from "./input.js";
 import * as audio from "./audio.js";
 import { applySettings, loadSettings, saveSettings } from "./settings.js";
 import { describeRun, forgetRun, loadRunPointer, rememberRun } from "./session.js";
-import { awardRun, loadProfile, saveProfile } from "./profile.js";
+import { awardRun, levelInfo, loadProfile, saveProfile } from "./profile.js";
 
 const { reactive, computed } = Vue;
 
@@ -255,7 +255,7 @@ export function createStore() {
     try {
       // daily owns its own seed on the backend, so we must not send one.
       const seed = mode === "daily" ? null : Math.floor(Math.random() * 1_000_000);
-      const created = await api.create(mode, seed);
+      const created = await api.create(mode, seed, levelInfo(state.profile.xp).level);
       state.sessionId = created.session_id;
       state.mode = mode;
       state.seed = (created.state.session || {}).seed ?? seed;

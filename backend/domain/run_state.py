@@ -14,6 +14,21 @@ START_HP = 64
 # not enough for a rare card (70) or a relic (80) on day one.
 START_GOLD = 75
 
+# Meta level -> permanent run-start bonuses. Deliberately small: the ladder is a reward for
+# playing, not a difficulty switch. Level 1 (a fresh browser) is exactly the tuned baseline.
+META_HP_CAP = 5
+META_GOLD_CAP = 20
+
+
+def meta_bonus(level) -> dict:
+    """Start-of-run bonus for a player level; unknown/garbage levels clamp to 1."""
+    try:
+        lv = int(level)
+    except (TypeError, ValueError):
+        lv = 1
+    lv = max(1, min(99, lv))
+    return {"max_hp": min(META_HP_CAP, (lv - 1) // 2), "gold": min(META_GOLD_CAP, (lv - 1) * 2)}
+
 # Bumped when a stored run needs a migration step; from_dict stays tolerant of missing keys,
 # so an old save without this field simply reads as version 1.
 SAVE_VERSION = 1
@@ -46,6 +61,7 @@ class RunState:
     events: list = field(default_factory=list)
     outcome: object = None
     stats: dict = field(default_factory=empty_stats)
+    meta_level: int = 1
     uid_seq: int = 0
 
     @property
@@ -96,6 +112,7 @@ class RunState:
             "events": list(self.events),
             "outcome": self.outcome,
             "stats": dict(self.stats),
+            "meta_level": self.meta_level,
             "uid_seq": self.uid_seq,
         }
 
@@ -121,6 +138,7 @@ class RunState:
             events=[dict(item) for item in data.get("events") or []],
             outcome=data.get("outcome"),
             stats=stats,
+            meta_level=int(data.get("meta_level", 1)),
             uid_seq=int(data.get("uid_seq", 0)),
         )
         combat = data.get("combat")

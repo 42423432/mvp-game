@@ -15,8 +15,8 @@ def health(registry) -> dict:
     }
 
 
-def create(registry, mode=None, seed=None) -> dict:
-    session = registry.create(mode or modes.DEFAULT_MODE, seed)
+def create(registry, mode=None, seed=None, level=None) -> dict:
+    session = registry.create(mode or modes.DEFAULT_MODE, seed, level if level is not None else 1)
     return {"api_version": API_VERSION, "session_id": session.session_id, "state": session.state()}
 
 

@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { SettingsPanel } from "./settings_panel.js";
 import { KEYWORDS, MECHANICS } from "../keywords.js";
-import { levelInfo } from "../profile.js";
+import { bonusForLevel, levelInfo } from "../profile.js";
 
 // Bump when the bundle changes: the title screen prints it, so "am I looking at the new
 // build?" is answerable at a glance instead of being guessed (a stale browser bundle once
@@ -53,6 +53,12 @@ export const MenuView = {
       const info = this.levelInfo;
       return Math.min(100, (info.xp / info.need) * 100);
     },
+    bonus() {
+      return bonusForLevel(this.levelInfo.level);
+    },
+    nextBonus() {
+      return bonusForLevel(this.levelInfo.level + 1);
+    },
   },
   async mounted() {
     try {
@@ -94,6 +100,7 @@ export const MenuView = {
           <span class="profile-xp num">{{ levelInfo.xp }} / {{ levelInfo.need }}</span>
         </div>
         <div class="profile-bar"><i :style="{ width: levelPercent + '%' }"></i></div>
+        <p class="profile-bonus">本局加成：生命 +{{ bonus.hp }} · 金币 +{{ bonus.gold }}</p>
         <p class="profile-meta">{{ profile.runs }} 局 · {{ profile.wins }} 胜 · 最深层 {{ profile.bestFloor }}</p>
       </div>
 
