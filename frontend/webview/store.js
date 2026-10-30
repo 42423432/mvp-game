@@ -9,6 +9,7 @@ import { KIND } from "./input.js";
 import * as audio from "./audio.js";
 import { applySettings, loadSettings, saveSettings } from "./settings.js";
 import { describeRun, forgetRun, loadRunPointer, rememberRun } from "./session.js";
+import { awardRun, loadProfile, saveProfile } from "./profile.js";
 
 const { reactive, computed } = Vue;
 
@@ -91,6 +92,8 @@ export function createStore() {
     deckOpen: false,
     deckTab: "deck",
     settings: loadSettings(),
+    profile: loadProfile(),
+    lastAward: null,
     pointer,
     continueInfo: describeRun(pointer),
     otherTab: false,
@@ -219,6 +222,25 @@ export function createStore() {
       state.target = aliveEnemies.value.length ? aliveEnemies.value[0].id : null;
     }
     remember();
+    awardProfileIfFinished();
+  }
+
+  // Meta XP is granted once per session id, when the ledger screen first appears.
+  function awardProfileIfFinished() {
+    const view = state.view;
+    if (!view || !state.sessionId) return;
+    const screenName = view.screen;
+    if (screenName !== "victory" && screenName !== "defeat") return;
+    const sessionBlock = view.session || {};
+    const result = awardRun(state.profile, {
+      sessionId: state.sessionId,
+      floor: sessionBlock.floor || 0,
+      victory: screenName === "victory",
+    });
+    if (!result.gained) return;
+    state.profile = result.profile;
+    saveProfile(state.profile);
+    state.lastAward = { gained: result.gained, level: result.info.level, leveled: result.leveled };
   }
 
   async function start(mode = state.mode) {
@@ -226,6 +248,7 @@ export function createStore() {
     state.log = [];
     state.floats = [];
     state.turn = 0;
+    state.lastAward = null;
     state.pauseOpen = false;
     state.deckOpen = false;
     state.busy = true;

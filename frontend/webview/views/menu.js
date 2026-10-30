@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { SettingsPanel } from "./settings_panel.js";
 import { KEYWORDS, MECHANICS } from "../keywords.js";
+import { levelInfo } from "../profile.js";
 
 // Bump when the bundle changes: the title screen prints it, so "am I looking at the new
 // build?" is answerable at a glance instead of being guessed (a stale browser bundle once
@@ -42,6 +43,16 @@ export const MenuView = {
     mechanics() {
       return MECHANICS;
     },
+    profile() {
+      return this.store.state.profile;
+    },
+    levelInfo() {
+      return levelInfo(this.profile.xp);
+    },
+    levelPercent() {
+      const info = this.levelInfo;
+      return Math.min(100, (info.xp / info.need) * 100);
+    },
   },
   async mounted() {
     try {
@@ -76,6 +87,15 @@ export const MenuView = {
       <h1 class="logo">Card Depths</h1>
       <p class="logo-sub">卡牌深渊 · 回合制卡牌 Roguelike</p>
       <img class="lockup" src="/assets/generated/title_lockup.png" alt="">
+
+      <div class="profile-card">
+        <div class="profile-head">
+          <span class="profile-level">Lv.{{ levelInfo.level }}</span>
+          <span class="profile-xp num">{{ levelInfo.xp }} / {{ levelInfo.need }}</span>
+        </div>
+        <div class="profile-bar"><i :style="{ width: levelPercent + '%' }"></i></div>
+        <p class="profile-meta">{{ profile.runs }} 局 · {{ profile.wins }} 胜 · 最深层 {{ profile.bestFloor }}</p>
+      </div>
 
       <button class="continue-card" type="button" v-if="pointer" :disabled="busy" @click="resume">
         <span class="continue-title">继续上一局</span>

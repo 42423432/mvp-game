@@ -49,6 +49,19 @@ const menu = { modes: q(".mode-card").length, logo: text(".logo") };
 if (menu.modes < 1) problems.push("menu offers no mode cards");
 if (!/Card Depths/.test(menu.logo)) problems.push(`menu logo missing (got "${menu.logo}")`);
 
+// ---------- meta level (browser profile) ------------------------------------------------
+const profileModule = await import(pathToFileURL(path.join(WEB, "profile.js")).href);
+const baseLevel = profileModule.levelInfo(0);
+const sampleAward = profileModule.awardRun(profileModule.DEFAULT_PROFILE, {
+  sessionId: "flow-profile",
+  floor: 5,
+  victory: true,
+});
+const sampleLevel = profileModule.levelInfo(sampleAward.profile.xp);
+if (baseLevel.level !== 1 || baseLevel.need !== 100) problems.push("profile level math is wrong");
+if (sampleAward.gained !== 100 || sampleLevel.level !== 2) problems.push("profile award math is wrong");
+if (!document.querySelector(".profile-level")) problems.push("the title screen shows no meta level");
+
 const modeCard = document.querySelector(".mode-card:not(.disabled)");
 if (!modeCard) problems.push("no enabled mode card to click");
 else modeCard.click();
