@@ -183,6 +183,13 @@ def main():
                   if not cardlib.describe(card_id, False) or not cardlib.describe(card_id, True)]
     check("every card describes both levels", unreadable == [], unreadable[:3])
 
+    missing_faces = [
+        definition["art"] for definition in cardlib.CARD_DEFS.values()
+        if definition.get("art")
+        and not os.path.exists(os.path.join(ROOT, "assets", "generated", definition["art"] + ".png"))
+    ]
+    check("every custom card face has its PNG", missing_faces == [], missing_faces)
+
     bad_events = []
     for event_id, event in storylib.EVENTS.items():
         options = event.get("options") or []

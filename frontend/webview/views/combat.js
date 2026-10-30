@@ -263,6 +263,11 @@ export const CombatView = {
     </footer>
 
     <div class="banner" v-if="store.state.banner">{{ store.state.banner }}</div>
+
+    <div class="showcase" v-if="store.state.showcase" aria-hidden="true">
+      <img :src="store.assetUrl(store.state.showcase.art)" alt=""
+           :style="{ animationDuration: store.state.showcaseMs + 'ms' }">
+    </div>
   </div>
   `,
 };

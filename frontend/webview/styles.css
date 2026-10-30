@@ -1420,3 +1420,46 @@ html[data-reduced-motion="on"] .stage.is-shaking { animation: none; }
 }
 
 html[data-reduced-motion="on"] .piles.is-shuffling { animation: none; }
+
+/* ---------- special card-face showcase ---------- */
+
+.showcase {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.showcase img {
+  width: min(46vw, 420px);
+  aspect-ratio: 200 / 114;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 2px solid rgba(240, 180, 41, 0.55);
+  box-shadow:
+    0 0 0 6px rgba(0, 0, 0, 0.35),
+    0 26px 60px rgba(0, 0, 0, 0.75),
+    0 0 60px rgba(240, 180, 41, 0.25);
+  animation-name: showcase-pop;
+  animation-timing-function: cubic-bezier(0.22, 0.9, 0.28, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes showcase-pop {
+  0% { opacity: 0; transform: scale(0.82); filter: blur(10px); }
+  12% { opacity: 1; transform: scale(1.04); filter: blur(0); }
+  40% { transform: scale(1.0); }
+  65% { opacity: 1; transform: scale(1.02); filter: blur(0); }
+  100% { opacity: 0; transform: scale(1.12); filter: blur(16px); }
+}
+
+html[data-reduced-motion="on"] .showcase img { animation-name: showcase-fade; }
+
+@keyframes showcase-fade {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  72% { opacity: 1; }
+  100% { opacity: 0; }
+}

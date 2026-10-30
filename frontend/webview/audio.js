@@ -152,6 +152,11 @@ export function isAvailable() {
   return Boolean(context);
 }
 
+export function sampleDuration(name) {
+  const buffer = sampleBuffers.get(name);
+  return buffer ? buffer.duration : 0;
+}
+
 export function playSample(name) {
   if (!context || muted || volume <= 0) return;
   const buffer = sampleBuffers.get(name);

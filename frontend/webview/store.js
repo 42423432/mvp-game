@@ -66,6 +66,7 @@ export function createStore() {
   let shakeTimer = 0;
   let quoteTimer = 0;
   let shuffleTimer = 0;
+  let showcaseTimer = 0;
 
   const pointer = loadRunPointer();
 
@@ -84,6 +85,8 @@ export function createStore() {
     turn: 0,
     shake: false,
     shuffling: false,
+    showcase: null,
+    showcaseMs: 1800,
     pauseOpen: false,
     deckOpen: false,
     deckTab: "deck",
@@ -179,6 +182,22 @@ export function createStore() {
     state.shake = true;
     window.clearTimeout(shakeTimer);
     shakeTimer = window.setTimeout(() => (state.shake = false), milliseconds);
+  }
+
+  // Cards with a hand-made face get a beat: the art flies up over the field, then blurs away
+  // with the voice line. Duration follows the sample (and the elbow's delayed second line).
+  const SHOWCASE_SAMPLE = { elbow: "elbow", chicken_beauty: "chicken", fish_guts: "guts" };
+
+  function showCardShowcase(card) {
+    const sample = SHOWCASE_SAMPLE[card.card_id];
+    if (!sample) return;
+    const spoken = sample === "elbow"
+      ? 1150 + (audio.sampleDuration("quote") || 1.44) * 1000
+      : (audio.sampleDuration(sample) || 1.8) * 1000;
+    state.showcase = { art: card.art, card: card.card_id };
+    state.showcaseMs = Math.round(spoken + 220);
+    window.clearTimeout(showcaseTimer);
+    showcaseTimer = window.setTimeout(() => (state.showcase = null), state.showcaseMs);
   }
 
   function banner(text) {
@@ -321,6 +340,12 @@ export function createStore() {
       if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
       showFloats(events);
       playCues(events);
+      // The played card is still in the pre-command hand here, which is how we know its face.
+      for (const event of events) {
+        if (event.kind !== "card_played") continue;
+        const played = hand.value.find((card) => card.card_id === event.card && card.art);
+        if (played) showCardShowcase(played);
+      }
       if (events.some((event) => event.kind === "card_played" && event.card === "elbow")) {
         // "man ... what can I say": the second line lands after the first, and a fast repeat
         // replaces the pending quote instead of stacking phrases on top of each other.
