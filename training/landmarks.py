@@ -1,0 +1,141 @@
+"""Hand landmarks -> fixed-size feature vector.
+
+One frame becomes 128 floats: two hands x 21 points x (x, y, z), wrist-relative and scaled by
+hand size, plus a presence flag per hand. Works with either the legacy `mediapipe.solutions.hands`
+API or the newer `mediapipe.tasks` HandLandmarker (which needs a .task model file).
+"""
+
+import os
+import urllib.request
+
+import cv2
+import numpy as np
+
+MAX_HANDS = 2
+POINTS = 21
+FEATURE_DIM = MAX_HANDS * POINTS * 3 + MAX_HANDS  # 128
+
+MODEL_URL = (
+    "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
+    "hand_landmarker/float16/1/hand_landmarker.task"
+)
+DEFAULT_MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "hand_landmarker.task")
+
+
+def ensure_model(path=None, url=MODEL_URL):
+    path = path or DEFAULT_MODEL
+    if os.path.exists(path):
+        return path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    print(f"downloading {url} -> {path}")
+    urllib.request.urlretrieve(url, path)
+    return path
+
+
+def open_camera(index=0, width=640, height=480):
+    cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+    return cap
+
+
+class HandTracker:
+    def __init__(self, max_hands=MAX_HANDS, min_confidence=0.5, model_path=None, legacy=None):
+        self.max_hands = max_hands
+        self.legacy = legacy
+        self._hands = None
+        self._landmarker = None
+        self._timestamp = 0
+        if legacy is None:
+            solutions = getattr(mediapipe_module(), "solutions", None)
+            legacy = bool(solutions and hasattr(solutions, "hands"))
+        if legacy:
+            import mediapipe as mp
+
+            self._hands = mp.solutions.hands.Hands(
+                static_image_mode=False,
+                max_num_hands=max_hands,
+                min_detection_confidence=min_confidence,
+                min_tracking_confidence=0.5,
+                model_complexity=0,
+            )
+        else:
+            from mediapipe.tasks import python as mp_python
+            from mediapipe.tasks.python import vision
+
+            model_path = ensure_model(model_path)
+            base = mp_python.BaseOptions(model_asset_path=model_path)
+            self._landmarker = vision.HandLandmarker.create_from_options(
+                vision.HandLandmarkerOptions(
+                    base_options=base,
+                    running_mode=vision.RunningMode.VIDEO,
+                    num_hands=max_hands,
+                    min_hand_detection_confidence=min_confidence,
+                    min_hand_presence_confidence=0.5,
+                    min_tracking_confidence=0.5,
+                )
+            )
+
+    def process(self, frame_bgr):
+        """Return a list of (21, 3) float arrays, image-normalised."""
+        import mediapipe as mp
+
+        rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        hands = []
+        if self.legacy:
+            result = self._hands.process(rgb)
+            for item in result.multi_hand_landmarks or []:
+                hands.append(np.array([[p.x, p.y, p.z] for p in item.landmark], dtype=np.float32))
+            return hands
+        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+        self._timestamp += 33
+        result = self._landmarker.detect_for_video(image, self._timestamp)
+        for item in result.hand_landmarks or []:
+            hands.append(np.array([[p.x, p.y, p.z] for p in item], dtype=np.float32))
+        return hands
+
+    def vector(self, hands):
+        """Two-hand feature vector; order by wrist x so left/right stay stable."""
+        ordered = sorted(hands, key=lambda pts: float(pts[0, 0]))[: self.max_hands]
+        parts = []
+        flags = []
+        for index in range(self.max_hands):
+            if index < len(ordered):
+                pts = ordered[index].copy()
+                scale = float(np.linalg.norm(pts[:, :2] - pts[0, :2], axis=1).max()) or 1.0
+                parts.append((pts - pts[0]) / scale)
+                flags.append(1.0)
+            else:
+                parts.append(np.zeros((POINTS, 3), dtype=np.float32))
+                flags.append(0.0)
+        flat = np.concatenate([part.reshape(-1) for part in parts] + [np.array(flags, dtype=np.float32)])
+        return flat.astype(np.float32)
+
+    def draw(self, frame, hands):
+        height, width = frame.shape[:2]
+        for pts in hands:
+            for x, y, z in pts:
+                cv2.circle(frame, (int(x * width), int(y * height)), 3, (0, 255, 140), -1)
+            cv2.circle(frame, (int(pts[8, 0] * width), int(pts[8, 1] * height)), 6, (255, 200, 60), 1)
+        return frame
+
+    def close(self):
+        if self._landmarker is not None:
+            self._landmarker.close()
+        if self._hands is not None:
+            self._hands.close()
+
+
+def mediapipe_module():
+    import mediapipe
+
+    return mediapipe
+
+
+def target_from_hands(hands, width):
+    """Point/pinch targets map the index fingertip to one of three columns."""
+    if not hands:
+        return None
+    tip = hands[0][8]
+    column = min(2, max(0, int(float(tip[0]) * 3)))
+    return column + 1

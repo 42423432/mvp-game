@@ -1,0 +1,102 @@
+{
+  "note": "模型标签 -> 现有 gesture_mapper 手势。static 为可单帧判定的姿势；dynamic 需要时间窗口（滑动/双手外推/摆手）。",
+  "window_frames": 24,
+  "gestures": [
+    {
+      "label": "pinch",
+      "name": "捏合",
+      "gesture": "pinch",
+      "intent": "PlayCard",
+      "kind": "static",
+      "prompt": "拇指与食指捏合，其余手指自然收拢，保持 0.8 秒"
+    },
+    {
+      "label": "point",
+      "name": "指向",
+      "gesture": "point",
+      "intent": "SelectTarget",
+      "kind": "static",
+      "prompt": "食指伸出指向镜头，手掌朝下，保持 0.8 秒"
+    },
+    {
+      "label": "palm_push",
+      "name": "双手外推",
+      "gesture": "palm_push",
+      "intent": "EndTurn",
+      "kind": "dynamic",
+      "prompt": "双手掌心朝镜头，从胸前向镜头方向推出"
+    },
+    {
+      "label": "thumb_up",
+      "name": "竖拇指",
+      "gesture": "thumb_up",
+      "intent": "Confirm",
+      "kind": "static",
+      "prompt": "握拳竖起拇指，保持 0.8 秒"
+    },
+    {
+      "label": "wave_off",
+      "name": "摆手",
+      "gesture": "wave_off",
+      "intent": "Cancel",
+      "kind": "dynamic",
+      "prompt": "手掌朝镜头，左右摆动两次"
+    },
+    {
+      "label": "swipe_left",
+      "name": "左滑",
+      "gesture": "swipe_left",
+      "intent": "Navigate prev",
+      "kind": "dynamic",
+      "prompt": "手掌张开，从右向左水平快速划过"
+    },
+    {
+      "label": "swipe_right",
+      "name": "右滑",
+      "gesture": "swipe_right",
+      "intent": "Navigate next",
+      "kind": "dynamic",
+      "prompt": "手掌张开，从左向右水平快速划过"
+    },
+    {
+      "label": "fist",
+      "name": "握拳",
+      "gesture": "fist",
+      "intent": "Pause",
+      "kind": "static",
+      "prompt": "四指收拢握拳，拇指压在外侧，保持 0.8 秒"
+    },
+    {
+      "label": "fingers_1",
+      "name": "竖 1 指",
+      "gesture": "fingers_1",
+      "intent": "ChooseOption 1",
+      "kind": "static",
+      "prompt": "只伸出食指，保持 0.8 秒"
+    },
+    {
+      "label": "fingers_2",
+      "name": "竖 2 指",
+      "gesture": "fingers_2",
+      "intent": "ChooseOption 2",
+      "kind": "static",
+      "prompt": "伸出食指与中指，保持 0.8 秒"
+    },
+    {
+      "label": "fingers_3",
+      "name": "竖 3 指",
+      "gesture": "fingers_3",
+      "intent": "ChooseOption 3",
+      "kind": "static",
+      "prompt": "伸出食指、中指、无名指，保持 0.8 秒"
+    },
+    {
+      "label": "rest",
+      "name": "空手",
+      "gesture": null,
+      "intent": "None",
+      "kind": "static",
+      "prompt": "手离开画面或自然下垂（负样本）"
+    }
+  ]
+}

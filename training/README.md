@@ -1,0 +1,84 @@
+# 手势训练（Hand gesture training）
+
+把「摄像头 → 手部关键点 → 手势 → 语义意图」这一段补齐。识别结果直接走现有的
+`frontend/input/gesture.py`（3 帧稳定判定 + 冷却）和 `gesture_mapper.py`，
+**presenter / 回放 / 契约都不用改**。
+
+## 0. 环境
+
+训练用 `torch` conda 环境（Python 3.12，已带 torch/numpy）：
+
+```powershell
+& 'D:\Anaconda3\envs\torch\python.exe' -m pip install mediapipe scikit-learn joblib
+```
+
+`mediapipe` 会自带 `opencv-contrib-python`。本机摄像头为 XiaoMi Webcam（索引 0）。
+
+## 1. 手势词表
+
+| 标签 | 动作 | 映射意图 | 类型 |
+|---|---|---|---|
+| `pinch` | 拇指与食指捏合 | `PlayCard`（指向第 1/2/3 张） | 静态 |
+| `point` | 食指指向 | `SelectTarget`（指向敌人 1/2/3） | 静态 |
+| `palm_push` | 双手掌心朝镜头外推 | `EndTurn` | 动态 |
+| `thumb_up` | 竖拇指 | `Confirm` | 静态 |
+| `wave_off` | 手掌左右摆两下 | `Cancel` | 动态 |
+| `swipe_left` | 手掌从右向左划 | `Navigate(prev)` | 动态 |
+| `swipe_right` | 手掌从左向右划 | `Navigate(next)` | 动态 |
+| `fist` | 握拳 | `Pause` | 静态 |
+| `fingers_1/2/3` | 竖 1/2/3 指 | `ChooseOption(1/2/3)` | 静态 |
+| `rest` | 手离开画面 | 无 | 负样本 |
+
+以上与 `frontend/input/gesture_mapper.py` 的 11 个手势、9 个意图一一对应。
+
+## 2. 采数据
+
+```powershell
+& 'D:\Anaconda3\envs\torch\python.exe' training/collect.py --samples 30
+```
+
+- 预览窗口里按 **SPACE** 录一条；**Q/ESC** 退出；`--auto` 每 1.2 秒自动录一条。
+- 每条样本 = **24 帧 × 128 维**关键点（约 0.8 秒）；**只存关键点，不存视频**。
+- 数据写到 `training/data/gesture_data.npz`，可断点续录（每录一条就落盘）。
+- 建议每个手势 30 条，至少 20 条；`rest` 录 30 条（手离开画面）。
+- 换人/换摄像头/光照变化大时，补录 10 条再重训。
+
+## 3. 训练
+
+```powershell
+& 'D:\Anaconda3\envs\torch\python.exe' training/train.py --epochs 80
+```
+
+- 模型：128×24 → 512 → 256 → N 类 MLP（小数据集够用，CPU 秒级）。
+- 输出 `training/models/gesture_mlp.pt` 与同名 `.json`（标签、均值/方差、混淆矩阵、每类召回）。
+- 看 `val_acc` 与混淆矩阵；某类召回低就补该类样本，别急着加网络层数。
+
+## 4. 实时试跑
+
+```powershell
+& 'D:\Anaconda3\envs\torch\python.exe' training/live.py
+```
+
+- 每帧滑窗预测，连续 3 帧同标签才触发意图（复用 `GestureInput`），打印：
+
+```text
+PlayCard 1              conf=0.87 src=gesture raw=pinch
+EndTurn                 conf=0.91 src=gesture raw=palm_push
+```
+
+- `--threshold 0.7` 更保守；`--cooldown 8` 降低连击。
+
+## 5. 数据格式
+
+```text
+gesture_data.npz
+  X: float32 (N, 24, 128)   每帧：2 只手 × 21 点 × (x,y,z)，腕部相对、按手大小归一化，+2 个存在位
+  y: <U32   (N,)            标签，如 pinch / fist / rest
+```
+
+## 6. 已知限制
+
+- 静态手势（捏合/指向/竖指/握拳）用单帧窗口即可；滑动/外推/摆手依赖运动，采样本时要**连贯做完整个动作**。
+- 双手外推需要两只手都在画面内；单手时模型会偏向单手类别。
+- 光照、背景、手离镜头远近都会影响效果；数据要覆盖实际使用条件。
+- 目前只验证到「打印意图」；接进游戏还需要一个 `PoseFrameSource` 适配器（把 `WebcamSource` 传给 `legacy.gui --input gesture` 或 Web 端 socket），这是下一步。
