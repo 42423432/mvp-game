@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from landmarks import FEATURE_DIM, HandTracker, estimate_fingers, open_camera
+from pretrained import PretrainedGestures
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -53,7 +54,8 @@ def save_data(path, X, y):
 
 
 class CollectWindow(QMainWindow):
-    def __init__(self, gestures, out_path, target, window, camera, model_path="", threshold=0.6):
+    def __init__(self, gestures, out_path, target, window, camera, model_path="", threshold=0.6,
+                 use_pretrained=True):
         super().__init__()
         self.setWindowTitle("Card Depths · 手势采集")
         self.resize(1060, 640)
@@ -63,11 +65,14 @@ class CollectWindow(QMainWindow):
         self.window_frames = window
         self.model_path = model_path
         self.threshold = threshold
+        self.use_pretrained = use_pretrained
+        self.pretrained = None
         self.model = None
         self.labels = []
         self.mean = None
         self.std = None
         self.model_status = "未加载模型"
+        self.pretrained_status = "未加载预训练"
         self.predict_buffer = deque(maxlen=window)
         self._detection_state = None
         self._detection_text = ""
@@ -87,6 +92,7 @@ class CollectWindow(QMainWindow):
 
         self._build_ui()
         self._load_model()
+        self._load_pretrained()
         self._select(0)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
@@ -139,6 +145,10 @@ class CollectWindow(QMainWindow):
         )
         right.addWidget(self.detection)
         right.addWidget(QLabel("绿色框 = 识别到手势；黄色框 = 检测到手但未判定；无框 = 没手"))
+        self.mapping = QLabel("")
+        self.mapping.setWordWrap(True)
+        self.mapping.setStyleSheet("color:#8fb9c9;font-size:11px;")
+        right.addWidget(self.mapping)
 
         self.progress = QProgressBar()
         self.progress.setTextVisible(True)
@@ -193,7 +203,7 @@ class CollectWindow(QMainWindow):
         item = self._current()
         self.gesture_name.setText(item["name"])
         self.prompt.setText(item["prompt"])
-        self.kind.setText(f"类型：{item['kind']} · 标签：{item['label']}")
+        self.kind.setText(f"类型：{item['kind']} · 标签：{item['label']} · 意图：{item['intent']}")
         self.progress.setMaximum(self.target)
         self.progress.setValue(min(self.target, self._count()))
         self.progress_text.setText(f"{self._count()} / {self.target}")
@@ -244,6 +254,23 @@ class CollectWindow(QMainWindow):
             self.model_status = f"模型加载失败：{exc}"
             self.detection.setText("识别：模型加载失败")
 
+    def _load_pretrained(self):
+        if not self.use_pretrained:
+            self.pretrained_status = "预训练：关闭"
+            self.mapping.setText("预训练：关闭（--no-pretrained）")
+            return
+        try:
+            self.pretrained = PretrainedGestures()
+            self.pretrained_status = "预训练模型已加载"
+            self.mapping.setText(
+                "预训练映射：Closed_Fist→fist · Pointing_Up→point · Thumb_Up→thumb_up · "
+                "Victory→fingers_2；其余标签需自训练"
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.pretrained = None
+            self.pretrained_status = f"预训练不可用：{exc}"
+            self.mapping.setText(f"预训练不可用：{exc}")
+
     def _predict(self):
         if self.model is None or len(self.predict_buffer) < self.window_frames:
             return None, 0.0
@@ -291,21 +318,33 @@ class CollectWindow(QMainWindow):
             self._select(self.index + 1)
 
     # ---------------- frame loop ----------------
-    def _draw_indicator(self, frame, hands, recognized, confidence, label, fingers=None):
+    def _draw_indicator(self, frame, hands, recognized, confidence, label, fingers=None, pretrained=None):
         height, width = frame.shape[:2]
         if recognized:
-            cv2.rectangle(frame, (2, 2), (width - 3, height - 3), (80, 255, 140), 5)
+            color = (80, 255, 140)
+        elif pretrained:
+            color = (255, 220, 120)
+        else:
+            color = (60, 200, 255)
+        if recognized or pretrained:
+            cv2.rectangle(frame, (2, 2), (width - 3, height - 3), color, 5)
         elif hands:
-            cv2.rectangle(frame, (2, 2), (width - 3, height - 3), (60, 200, 255), 3)
+            cv2.rectangle(frame, (2, 2), (width - 3, height - 3), color, 3)
         for points in hands:
             xs = points[:, 0] * width
             ys = points[:, 1] * height
             pad = 14
             x0, y0 = max(0, int(xs.min()) - pad), max(0, int(ys.min()) - pad)
             x1, y1 = min(width - 1, int(xs.max()) + pad), min(height - 1, int(ys.max()) + pad)
-            color = (80, 255, 140) if recognized else (60, 200, 255)
             cv2.rectangle(frame, (x0, y0), (x1, y1), color, 2)
-            tag = f"{label} {confidence:.2f}" if recognized else (f"~{fingers}f" if fingers is not None else "hand")
+            if recognized:
+                tag = f"{label} {confidence:.2f}"
+            elif pretrained:
+                tag = f"{pretrained[0]} {pretrained[1]:.2f}*"
+            elif fingers is not None:
+                tag = f"~{fingers}f"
+            else:
+                tag = "hand"
             cv2.putText(frame, tag, (x0, max(16, y0 - 8)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
 
@@ -324,12 +363,25 @@ class CollectWindow(QMainWindow):
         fingers = max((estimate_fingers(points) for points in hands), default=None)
         label, confidence = self._predict()
         recognized = label if (label and label != "rest" and confidence >= self.threshold) else None
-        self._draw_indicator(frame, hands, recognized, confidence, label, fingers)
+        pretrained = None
+        raw = ""
+        if recognized is None and self.pretrained is not None:
+            found = self.pretrained.recognize(frame)
+            if found:
+                raw, score, mapped = max(found, key=lambda item: item[1])
+                if score >= self.threshold and mapped:
+                    pretrained = (mapped, score, raw)
+        self._draw_indicator(frame, hands, recognized, confidence, label, fingers, pretrained)
         if recognized:
-            text = f"识别：{label}  {confidence:.2f}"
+            text = f"识别：{label}  {confidence:.2f}（自训练）"
             style = ("font-size:14px;font-weight:700;color:#39ff88;padding:6px 8px;"
                      "border:1px solid #2f6f4a;border-radius:6px;background:#12201a;")
             state = "rec"
+        elif pretrained:
+            text = f"预训练：{raw} → {pretrained[0]}  {pretrained[1]:.2f}"
+            style = ("font-size:14px;font-weight:700;color:#6fe3ff;padding:6px 8px;"
+                     "border:1px solid #2f5f6f;border-radius:6px;background:#12202a;")
+            state = "pretrain"
         elif hands:
             text = f"检测到 {len(hands)} 只手 · 约 {fingers} 指 · 未判定"
             style = ("font-size:14px;font-weight:700;color:#ffc857;padding:6px 8px;"
@@ -384,6 +436,8 @@ class CollectWindow(QMainWindow):
             self.capture.release()
         if self.tracker is not None:
             self.tracker.close()
+        if self.pretrained is not None:
+            self.pretrained.close()
         save_data(self.out_path, self.X, self.y)
         super().closeEvent(event)
 
@@ -399,6 +453,7 @@ def main():
     parser.add_argument("--model", default=os.path.join(HERE, "models", "gesture_mlp.pt"),
                         help="optional trained model for the live recognition chip")
     parser.add_argument("--threshold", type=float, default=0.6)
+    parser.add_argument("--no-pretrained", action="store_true", help="disable the MediaPipe gesture recognizer")
     parser.add_argument("--smoke", type=float, default=0.0, help="auto-quit after N seconds (CI)")
     parser.add_argument("--shot", default="", help="save one screenshot to this path then quit")
     args = parser.parse_args()
@@ -411,7 +466,7 @@ def main():
         if not gestures:
             raise SystemExit(f"no gestures matched --only {args.only}")
     window = CollectWindow(gestures, args.out, args.samples, args.window, args.camera,
-                           args.model, args.threshold)
+                           args.model, args.threshold, use_pretrained=not args.no_pretrained)
     window.show()
     if args.shot:
         def grab_and_close():

@@ -31,6 +31,24 @@
 
 以上与 `frontend/input/gesture_mapper.py` 的 11 个手势、9 个意图一一对应。
 
+## 1.5 预训练冷启动（没有数据也能识别一部分）
+
+采集窗口默认加载 MediaPipe 的 Gesture Recognizer（`training/models/gesture_recognizer.task`），
+把它的标准类别映射到我们的标签：
+
+| MediaPipe 类别 | 我们的标签 | 对应意图 |
+|---|---|---|
+| `Closed_Fist` | `fist` | `Pause` |
+| `Pointing_Up` | `point` | `SelectTarget` |
+| `Thumb_Up` | `thumb_up` | `Confirm` |
+| `Victory` | `fingers_2` | `ChooseOption 2` |
+| `Open_Palm` | `open_palm`（不在意图表） | — |
+| `Thumb_Down` / `ILoveYou` | 不映射 | — |
+
+所以**不需要先录数据**就能看到 4 个手势被识别（青色框 + `*` 后缀）。其余标签
+（`pinch`、`fingers_1`、`fingers_3`、`palm_push`、`wave_off`、`swipe_left/right`、`rest`）
+仍然要采集样本并训练自模型（绿色框）。
+
 ## 2. 采数据
 
 推荐用 PySide6 窗口（能看到摄像头画面、手部关键点、当前手势和进度）：
