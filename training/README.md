@@ -33,6 +33,19 @@
 
 ## 2. 采数据
 
+推荐用 PySide6 窗口（能看到摄像头画面、手部关键点、当前手势和进度）：
+
+```powershell
+& 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py
+```
+
+- 左侧：实时画面 + 手部关键点；右侧：当前手势、提示、进度条、各手势计数列表。
+- **识别标识**：绿色框 = 模型识别到手势（标签 + 置信度）；黄色框 = 检测到手但未判定；框旁 `~Nf` 是姿态估计的手指数（采集辅助）。模型存在时会自动加载 `training/models/gesture_mlp.pt`，也可用 `--model` 指定。
+- **SPACE** 录一条，**N** 切下一条，**Q** 退出；勾选「自动采集」后每 1.2 秒自动录一条。
+- 目标数量默认 30 条/手势，可改 `--samples`；数据同样写到 `training/data/gesture_data.npz`，可断点续录。
+
+命令行版（无 GUI，适合远程/低配）：
+
 ```powershell
 & 'D:\Anaconda3\envs\torch\python.exe' training/collect.py --samples 30
 ```

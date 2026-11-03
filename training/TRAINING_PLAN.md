@@ -130,7 +130,10 @@
 ## 7. 今天就能跑的命令
 
 ```powershell
-# 1) 静态类先采一小批，验证采集链路
+# 1) 用 PySide 采集窗口先采一小批静态类，验证采集链路
+& 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --samples 10 --only pinch,point,fist,rest
+
+# 1b) 无 GUI 的命令行版本（远程/低配）
 & 'D:\Anaconda3\envs\torch\python.exe' training/collect.py --samples 10 --only pinch,point,fist,rest
 
 # 2) 看数据文件
@@ -143,4 +146,4 @@
 & 'D:\Anaconda3\envs\torch\python.exe' training/live.py
 ```
 
-采集时预览窗口按 **SPACE** 录一条、**Q** 退出；`--auto` 可连续录。
+采集窗口里 **SPACE** 录一条、**N** 切下一条、**Q** 退出；勾选「自动采集」可连续录。

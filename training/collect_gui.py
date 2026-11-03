@@ -1,0 +1,429 @@
+"""PySide6 collection window for hand-gesture samples.
+
+Shows the live camera with hand landmarks, the current gesture prompt, a per-gesture progress bar
+and the recorded counts. SPACE records one 24-frame sample, N skips to the next gesture, Q quits.
+Data goes to the same npz as collect.py, so both windows can share a dataset.
+"""
+
+import argparse
+import json
+import os
+import time
+from collections import Counter, deque
+
+import cv2
+import numpy as np
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from landmarks import FEATURE_DIM, HandTracker, estimate_fingers, open_camera
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_gestures(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)["gestures"]
+
+
+def load_data(path):
+    if not os.path.exists(path):
+        return np.zeros((0, 0, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
+    data = np.load(path, allow_pickle=False)
+    return data["X"], data["y"]
+
+
+def save_data(path, X, y):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    np.savez_compressed(path, X=X, y=y)
+
+
+class CollectWindow(QMainWindow):
+    def __init__(self, gestures, out_path, target, window, camera, model_path="", threshold=0.6):
+        super().__init__()
+        self.setWindowTitle("Card Depths · 手势采集")
+        self.resize(1060, 640)
+        self.gestures = gestures
+        self.out_path = out_path
+        self.target = target
+        self.window_frames = window
+        self.model_path = model_path
+        self.threshold = threshold
+        self.model = None
+        self.labels = []
+        self.mean = None
+        self.std = None
+        self.model_status = "未加载模型"
+        self.predict_buffer = deque(maxlen=window)
+        self._detection_state = None
+        self._detection_text = ""
+        self.index = 0
+        self.collecting = False
+        self.buffer = []
+        self.auto = False
+        self.auto_clock = 0.0
+        self.X, self.y = load_data(out_path)
+        self.counts = Counter(self.y.tolist()) if len(self.y) else Counter()
+        self.capture = open_camera(camera)
+        self.camera_ok = self.capture.isOpened()
+        self.tracker = None if not self.camera_ok else HandTracker(max_hands=2)
+        self.frames_seen = 0
+        self.frames_stamp = time.time()
+        self.fps = 0.0
+
+        self._build_ui()
+        self._load_model()
+        self._select(0)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(33)
+
+        for key, slot in (("Space", self.start_recording), ("N", self.next_gesture), ("Q", self.close)):
+            shortcut = QShortcut(QKeySequence(key), self)
+            shortcut.setContext(Qt.ApplicationShortcut)
+            shortcut.activated.connect(slot)
+
+    # ---------------- UI ----------------
+    def _build_ui(self):
+        central = QWidget()
+        root = QHBoxLayout(central)
+        root.setContentsMargins(14, 14, 14, 14)
+        root.setSpacing(14)
+
+        left = QVBoxLayout()
+        self.preview = QLabel("camera…")
+        self.preview.setMinimumSize(640, 480)
+        self.preview.setAlignment(Qt.AlignCenter)
+        self.preview.setStyleSheet("background:#12100d;color:#c9b98f;border:1px solid #3a3026;")
+        left.addWidget(self.preview, 1)
+        self.status = QLabel("")
+        self.status.setStyleSheet("color:#b9a983;")
+        left.addWidget(self.status)
+        left_widget = QWidget()
+        left_widget.setLayout(left)
+        root.addWidget(left_widget, 3)
+
+        right = QVBoxLayout()
+        title = QLabel("手势采集")
+        title.setStyleSheet("font-size:20px;font-weight:700;color:#f1dfb8;")
+        right.addWidget(title)
+        self.gesture_name = QLabel("")
+        self.gesture_name.setStyleSheet("font-size:17px;font-weight:700;color:#ffd977;")
+        right.addWidget(self.gesture_name)
+        self.prompt = QLabel("")
+        self.prompt.setWordWrap(True)
+        self.prompt.setStyleSheet("color:#cdbd9b;")
+        right.addWidget(self.prompt)
+        self.kind = QLabel("")
+        self.kind.setStyleSheet("color:#8f7f63;font-size:12px;")
+        right.addWidget(self.kind)
+
+        self.detection = QLabel("识别：—")
+        self.detection.setStyleSheet(
+            "font-size:14px;font-weight:700;color:#8d7f66;padding:6px 8px;"
+            "border:1px solid #3a3026;border-radius:6px;background:#17130e;"
+        )
+        right.addWidget(self.detection)
+        right.addWidget(QLabel("绿色框 = 识别到手势；黄色框 = 检测到手但未判定；无框 = 没手"))
+
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(True)
+        right.addWidget(self.progress)
+        self.progress_text = QLabel("")
+        self.progress_text.setStyleSheet("color:#e8d8b0;")
+        right.addWidget(self.progress_text)
+
+        self.list = QListWidget()
+        self.list.setStyleSheet(
+            "QListWidget{background:#17130e;color:#d9c8a4;border:1px solid #3a3026;font-size:13px;}"
+            "QListWidget::item:selected{background:#2d2417;color:#ffe6a8;}"
+        )
+        self.list.itemClicked.connect(self._pick)
+        right.addWidget(self.list, 1)
+
+        buttons = QHBoxLayout()
+        self.record_button = QPushButton("录制一条 (Space)")
+        self.record_button.clicked.connect(self.start_recording)
+        buttons.addWidget(self.record_button)
+        self.next_button = QPushButton("下一条 (N)")
+        self.next_button.clicked.connect(self.next_gesture)
+        buttons.addWidget(self.next_button)
+        right.addLayout(buttons)
+
+        self.auto_box = QCheckBox("自动采集（每 1.2 秒一条）")
+        self.auto_box.stateChanged.connect(self._toggle_auto)
+        right.addWidget(self.auto_box)
+
+        self.log = QLabel("SPACE 录一条 · N 下一条 · Q 退出")
+        self.log.setWordWrap(True)
+        self.log.setStyleSheet("color:#9c8d72;font-size:12px;")
+        right.addWidget(self.log)
+        right_widget = QWidget()
+        right_widget.setLayout(right)
+        right_widget.setMinimumWidth(360)
+        root.addWidget(right_widget, 2)
+
+        self.setCentralWidget(central)
+        if not self.camera_ok:
+            self.log.setText("摄像头打不开：检查索引/占用后重启")
+
+    # ---------------- state ----------------
+    def _current(self):
+        return self.gestures[self.index]
+
+    def _count(self, label=None):
+        return self.counts.get(label or self._current()["label"], 0)
+
+    def _select(self, index):
+        self.index = max(0, min(len(self.gestures) - 1, index))
+        item = self._current()
+        self.gesture_name.setText(item["name"])
+        self.prompt.setText(item["prompt"])
+        self.kind.setText(f"类型：{item['kind']} · 标签：{item['label']}")
+        self.progress.setMaximum(self.target)
+        self.progress.setValue(min(self.target, self._count()))
+        self.progress_text.setText(f"{self._count()} / {self.target}")
+        self.list.clear()
+        for position, gesture in enumerate(self.gestures):
+            count = self.counts.get(gesture["label"], 0)
+            row = QListWidgetItem(f"{gesture['name']:<8} {count:>3} / {self.target}")
+            self.list.addItem(row)
+        self.list.setCurrentRow(self.index)
+        self.log.setText(f"目标：{item['name']} — {item['prompt']}")
+
+    def _pick(self, item):
+        if self.collecting:
+            return
+        self._select(self.list.row(item))
+
+    def next_gesture(self):
+        if self.collecting:
+            self.log.setText("正在录制，等这一条结束")
+            return
+        self._select((self.index + 1) % len(self.gestures))
+
+    def _toggle_auto(self, state):
+        self.auto = bool(state)
+        self.auto_clock = time.time()
+        self.log.setText("自动采集开：保持手势，每 1.2 秒录一条" if self.auto else "自动采集关")
+
+    # ---------------- model ----------------
+    def _load_model(self):
+        if not self.model_path or not os.path.exists(self.model_path):
+            self.model_status = "未训练模型：只显示手部检测"
+            self.detection.setText("识别：未训练模型")
+            return
+        try:
+            import torch
+            from train import GestureMLP
+
+            checkpoint = torch.load(self.model_path, map_location="cpu", weights_only=False)
+            self.labels = checkpoint["labels"]
+            self.mean = np.array(checkpoint["mean"], dtype=np.float32)
+            self.std = np.array(checkpoint["std"], dtype=np.float32)
+            self.model = GestureMLP(int(checkpoint["input_dim"]), len(self.labels))
+            self.model.load_state_dict(checkpoint["state_dict"])
+            self.model.eval()
+            self.model_status = f"模型：{os.path.basename(self.model_path)}（{len(self.labels)} 类）"
+            self.detection.setText("识别：等待手势")
+        except Exception as exc:  # noqa: BLE001
+            self.model_status = f"模型加载失败：{exc}"
+            self.detection.setText("识别：模型加载失败")
+
+    def _predict(self):
+        if self.model is None or len(self.predict_buffer) < self.window_frames:
+            return None, 0.0
+        import torch
+
+        window = (np.stack(self.predict_buffer)[None].astype(np.float32) - self.mean) / self.std
+        with torch.no_grad():
+            probabilities = torch.softmax(self.model(torch.from_numpy(window)), dim=1)[0].numpy()
+        index = int(probabilities.argmax())
+        return self.labels[index], float(probabilities[index])
+
+    # ---------------- recording ----------------
+    def start_recording(self):
+        if self.collecting or not self.camera_ok:
+            return
+        if self._count() >= self.target:
+            self.log.setText("这个手势已经够了；按 N 切下一个，或继续录额外的样本")
+        self.collecting = True
+        self.buffer = []
+        self.record_button.setEnabled(False)
+        self.auto_clock = time.time()
+        self.log.setText(f"录制中… {self._current()['name']}")
+
+    def _finish_sample(self):
+        label = self._current()["label"]
+        if len(self.buffer) >= self.window_frames:
+            sample = np.stack(self.buffer[: self.window_frames])[None].astype(np.float32)
+            self.X = np.concatenate([self.X, sample], axis=0)
+            self.y = np.append(self.y, label)
+            self.counts[label] = self.counts.get(label, 0) + 1
+            save_data(self.out_path, self.X, self.y)
+            self.log.setText(f"+1 {self._current()['name']}（{self.counts[label]} / {self.target}）")
+        else:
+            self.log.setText("采集不完整，已丢弃")
+        self.collecting = False
+        self.buffer = []
+        self.record_button.setEnabled(True)
+        self.progress.setValue(min(self.target, self._count()))
+        self.progress_text.setText(f"{self._count()} / {self.target}")
+        row = self.list.item(self.index)
+        if row is not None:
+            row.setText(f"{self._current()['name']:<8} {self._count():>3} / {self.target}")
+        self.list.setCurrentRow(self.index)
+        if self.auto and self._count() >= self.target and self.index + 1 < len(self.gestures):
+            self._select(self.index + 1)
+
+    # ---------------- frame loop ----------------
+    def _draw_indicator(self, frame, hands, recognized, confidence, label, fingers=None):
+        height, width = frame.shape[:2]
+        if recognized:
+            cv2.rectangle(frame, (2, 2), (width - 3, height - 3), (80, 255, 140), 5)
+        elif hands:
+            cv2.rectangle(frame, (2, 2), (width - 3, height - 3), (60, 200, 255), 3)
+        for points in hands:
+            xs = points[:, 0] * width
+            ys = points[:, 1] * height
+            pad = 14
+            x0, y0 = max(0, int(xs.min()) - pad), max(0, int(ys.min()) - pad)
+            x1, y1 = min(width - 1, int(xs.max()) + pad), min(height - 1, int(ys.max()) + pad)
+            color = (80, 255, 140) if recognized else (60, 200, 255)
+            cv2.rectangle(frame, (x0, y0), (x1, y1), color, 2)
+            tag = f"{label} {confidence:.2f}" if recognized else (f"~{fingers}f" if fingers is not None else "hand")
+            cv2.putText(frame, tag, (x0, max(16, y0 - 8)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+
+    def _tick(self):
+        if not self.camera_ok:
+            return
+        ok, frame = self.capture.read()
+        if not ok:
+            self.log.setText("读不到摄像头帧")
+            return
+        frame = cv2.flip(frame, 1)
+        hands = self.tracker.process(frame)
+        vector = self.tracker.vector(hands)
+        self.tracker.draw(frame, hands)
+        self.predict_buffer.append(vector)
+        fingers = max((estimate_fingers(points) for points in hands), default=None)
+        label, confidence = self._predict()
+        recognized = label if (label and label != "rest" and confidence >= self.threshold) else None
+        self._draw_indicator(frame, hands, recognized, confidence, label, fingers)
+        if recognized:
+            text = f"识别：{label}  {confidence:.2f}"
+            style = ("font-size:14px;font-weight:700;color:#39ff88;padding:6px 8px;"
+                     "border:1px solid #2f6f4a;border-radius:6px;background:#12201a;")
+            state = "rec"
+        elif hands:
+            text = f"检测到 {len(hands)} 只手 · 约 {fingers} 指 · 未判定"
+            style = ("font-size:14px;font-weight:700;color:#ffc857;padding:6px 8px;"
+                     "border:1px solid #6f5a2f;border-radius:6px;background:#201a12;")
+            state = "hand"
+        else:
+            text = "识别：—"
+            style = ("font-size:14px;font-weight:700;color:#8d7f66;padding:6px 8px;"
+                     "border:1px solid #3a3026;border-radius:6px;background:#17130e;")
+            state = "none"
+        if text != self._detection_text:
+            self._detection_text = text
+            self.detection.setText(text)
+        if state != self._detection_state:
+            self._detection_state = state
+            self.detection.setStyleSheet(style)
+
+        if self.collecting:
+            self.buffer.append(vector)
+            cv2.putText(frame, f"REC {len(self.buffer)}/{self.window_frames}", (14, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (80, 220, 255), 2)
+            if len(self.buffer) >= self.window_frames:
+                self._finish_sample()
+        else:
+            if self.auto and time.time() - self.auto_clock > 1.2 and self._count() < self.target:
+                self.start_recording()
+            cv2.putText(frame, f"{self._current()['label']}  {self._count()}/{self.target}",
+                        (14, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (240, 200, 60), 2)
+
+        self.frames_seen += 1
+        now = time.time()
+        if now - self.frames_stamp >= 1.0:
+            self.fps = self.frames_seen / (now - self.frames_stamp)
+            self.frames_seen = 0
+            self.frames_stamp = now
+        self.status.setText(f"检测到手：{len(hands)} 只 · {self.fps:.0f} FPS · 已存 {len(self.y)} 条")
+        self._show(frame)
+
+    def _show(self, frame_bgr):
+        rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        height, width, channels = rgb.shape
+        image = QImage(rgb.data, width, height, channels * width, QImage.Format_RGB888).copy()
+        pixmap = QPixmap.fromImage(image).scaled(
+            self.preview.width(), self.preview.height(), Qt.KeepAspectRatio, Qt.SmoothTransformation
+        )
+        self.preview.setPixmap(pixmap)
+
+    # ---------------- shutdown ----------------
+    def closeEvent(self, event):
+        self.timer.stop()
+        if self.camera_ok:
+            self.capture.release()
+        if self.tracker is not None:
+            self.tracker.close()
+        save_data(self.out_path, self.X, self.y)
+        super().closeEvent(event)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gestures", default=os.path.join(HERE, "gestures.json"))
+    parser.add_argument("--out", default=os.path.join(HERE, "data", "gesture_data.npz"))
+    parser.add_argument("--samples", type=int, default=30)
+    parser.add_argument("--window", type=int, default=24)
+    parser.add_argument("--camera", type=int, default=0)
+    parser.add_argument("--only", default="", help="comma separated labels to collect")
+    parser.add_argument("--model", default=os.path.join(HERE, "models", "gesture_mlp.pt"),
+                        help="optional trained model for the live recognition chip")
+    parser.add_argument("--threshold", type=float, default=0.6)
+    parser.add_argument("--smoke", type=float, default=0.0, help="auto-quit after N seconds (CI)")
+    parser.add_argument("--shot", default="", help="save one screenshot to this path then quit")
+    args = parser.parse_args()
+
+    app = QApplication([])
+    gestures = load_gestures(args.gestures)
+    if args.only:
+        wanted = {part.strip() for part in args.only.split(",") if part.strip()}
+        gestures = [gesture for gesture in gestures if gesture["label"] in wanted]
+        if not gestures:
+            raise SystemExit(f"no gestures matched --only {args.only}")
+    window = CollectWindow(gestures, args.out, args.samples, args.window, args.camera,
+                           args.model, args.threshold)
+    window.show()
+    if args.shot:
+        def grab_and_close():
+            window.grab().save(args.shot)
+            window.close()
+        QTimer.singleShot(1500, grab_and_close)
+    elif args.smoke:
+        QTimer.singleShot(int(args.smoke * 1000), window.close)
+    code = app.exec()
+    print("saved samples:", len(window.y), "labels:", dict(sorted(window.counts.items())))
+    raise SystemExit(code)
+
+
+if __name__ == "__main__":
+    main()

@@ -139,3 +139,19 @@ def target_from_hands(hands, width):
     tip = hands[0][8]
     column = min(2, max(0, int(float(tip[0]) * 3)))
     return column + 1
+
+
+def estimate_fingers(points):
+    """Rough extended-finger count (0..5) from normalised landmarks.
+
+    A collection aid, not a classifier: it only helps the user hold the intended shape. Tips are
+    compared against the wrist and the thumb against the index metacarpal.
+    """
+    wrist = points[0][:2]
+    extended = 0
+    for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)):
+        if np.linalg.norm(points[tip][:2] - wrist) > np.linalg.norm(points[pip][:2] - wrist) * 1.12:
+            extended += 1
+    if np.linalg.norm(points[4][:2] - points[9][:2]) > np.linalg.norm(points[3][:2] - points[9][:2]) * 1.15:
+        extended += 1
+    return extended
