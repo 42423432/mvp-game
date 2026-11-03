@@ -31,6 +31,23 @@
 
 以上与 `frontend/input/gesture_mapper.py` 的 11 个手势、9 个意图一一对应。
 
+## 1.4 渐进阶段（推荐按这个顺序练）
+
+| 阶段 | 手势 | 预训练覆盖 | 需要训练？ |
+|---|---|---|---|
+| `basic` | `fist` / `point` / `thumb_up` / `rest` | 全部可识别 | 先不用；验证「手势→标签」链路 |
+| `static` | 再加 `pinch` / `fingers_1` / `fingers_2` / `fingers_3` | 仅 `fingers_2`（Victory） | 每类采 30 条后训练 |
+| `full` | 再加 `palm_push` / `wave_off` / `swipe_left` / `swipe_right` | 否 | 采数据训练；弱类用规则兜底 |
+
+```powershell
+# 默认 basic：只显示 4 个基础手势
+& 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --stage basic
+# 静态扩展
+& 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --stage static
+# 全量
+& 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --stage full
+```
+
 ## 1.5 预训练冷启动（没有数据也能识别一部分）
 
 采集窗口默认加载 MediaPipe 的 Gesture Recognizer（`training/models/gesture_recognizer.task`），

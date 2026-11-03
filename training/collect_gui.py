@@ -35,17 +35,28 @@ from pretrained import PretrainedGestures
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+# Progressive stages: start with poses the pretrained recognizer already knows, then add the
+# custom ones (needs data), then the dynamic ones (needs data + rules).
+STAGES = {
+    "basic": ("fist", "point", "thumb_up", "rest"),
+    "static": ("pinch", "point", "thumb_up", "fist", "fingers_1", "fingers_2", "fingers_3", "rest"),
+    "full": None,
+}
+
 
 def load_gestures(path):
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)["gestures"]
 
 
-def load_data(path):
+def load_data(path, window):
     if not os.path.exists(path):
-        return np.zeros((0, 0, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
+        return np.zeros((0, window, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
     data = np.load(path, allow_pickle=False)
-    return data["X"], data["y"]
+    X, y = data["X"], data["y"]
+    if X.ndim == 3 and X.shape[1] != window:
+        raise SystemExit(f"dataset uses window {X.shape[1]}, this window uses {window}")
+    return X, y
 
 
 def save_data(path, X, y):
@@ -81,7 +92,7 @@ class CollectWindow(QMainWindow):
         self.buffer = []
         self.auto = False
         self.auto_clock = 0.0
-        self.X, self.y = load_data(out_path)
+        self.X, self.y = load_data(out_path, window)
         self.counts = Counter(self.y.tolist()) if len(self.y) else Counter()
         self.capture = open_camera(camera)
         self.camera_ok = self.capture.isOpened()
@@ -404,7 +415,13 @@ class CollectWindow(QMainWindow):
             cv2.putText(frame, f"REC {len(self.buffer)}/{self.window_frames}", (14, 30),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (80, 220, 255), 2)
             if len(self.buffer) >= self.window_frames:
-                self._finish_sample()
+                try:
+                    self._finish_sample()
+                except Exception as exc:  # noqa: BLE001
+                    self.collecting = False
+                    self.buffer = []
+                    self.record_button.setEnabled(True)
+                    self.log.setText(f"保存失败：{exc}")
         else:
             if self.auto and time.time() - self.auto_clock > 1.2 and self._count() < self.target:
                 self.start_recording()
@@ -450,29 +467,41 @@ def main():
     parser.add_argument("--window", type=int, default=24)
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--only", default="", help="comma separated labels to collect")
+    parser.add_argument("--stage", choices=("basic", "static", "full"), default="basic",
+                        help="basic = pretrained poses only; static adds custom poses; full adds motion")
     parser.add_argument("--model", default=os.path.join(HERE, "models", "gesture_mlp.pt"),
                         help="optional trained model for the live recognition chip")
     parser.add_argument("--threshold", type=float, default=0.6)
     parser.add_argument("--no-pretrained", action="store_true", help="disable the MediaPipe gesture recognizer")
     parser.add_argument("--smoke", type=float, default=0.0, help="auto-quit after N seconds (CI)")
+    parser.add_argument("--smoke-record", action="store_true", help="record one sample then quit (CI)")
     parser.add_argument("--shot", default="", help="save one screenshot to this path then quit")
     args = parser.parse_args()
 
     app = QApplication([])
     gestures = load_gestures(args.gestures)
+    if args.stage != "full":
+        wanted_stage = set(STAGES[args.stage])
+        gestures = [gesture for gesture in gestures if gesture["label"] in wanted_stage]
+        order = {label: index for index, label in enumerate(STAGES[args.stage])}
+        gestures.sort(key=lambda item: order[item["label"]])
     if args.only:
         wanted = {part.strip() for part in args.only.split(",") if part.strip()}
         gestures = [gesture for gesture in gestures if gesture["label"] in wanted]
-        if not gestures:
-            raise SystemExit(f"no gestures matched --only {args.only}")
+    if not gestures:
+        raise SystemExit("no gestures selected")
     window = CollectWindow(gestures, args.out, args.samples, args.window, args.camera,
                            args.model, args.threshold, use_pretrained=not args.no_pretrained)
+    window.setWindowTitle(f"Card Depths · 手势采集 · {args.stage}")
     window.show()
     if args.shot:
         def grab_and_close():
             window.grab().save(args.shot)
             window.close()
         QTimer.singleShot(1500, grab_and_close)
+    elif args.smoke_record:
+        QTimer.singleShot(800, window.start_recording)
+        QTimer.singleShot(2600, window.close)
     elif args.smoke:
         QTimer.singleShot(int(args.smoke * 1000), window.close)
     code = app.exec()

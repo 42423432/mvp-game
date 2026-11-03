@@ -24,11 +24,14 @@ def load_gestures(path):
         return json.load(handle)
 
 
-def load_data(path):
+def load_data(path, window):
     if not os.path.exists(path):
-        return np.zeros((0, 0, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
+        return np.zeros((0, window, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
     data = np.load(path, allow_pickle=False)
-    return data["X"], data["y"]
+    X, y = data["X"], data["y"]
+    if X.ndim == 3 and X.shape[1] != window:
+        raise SystemExit(f"dataset uses window {X.shape[1]}, this run uses {window}; pass --window {X.shape[1]}")
+    return X, y
 
 
 def save_data(path, X, y):
@@ -80,7 +83,7 @@ def main():
               if not args.only or item["label"] in {part.strip() for part in args.only.split(",")}]
     if args.reset and os.path.exists(args.out):
         os.remove(args.out)
-    X, y = load_data(args.out)
+    X, y = load_data(args.out, args.window)
     counts = Counter(y.tolist()) if len(y) else Counter()
     tracker = HandTracker(max_hands=2)
     cap = open_camera(args.camera)
