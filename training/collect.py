@@ -29,7 +29,9 @@ def load_data(path, window):
         return np.zeros((0, window, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
     data = np.load(path, allow_pickle=False)
     X, y = data["X"], data["y"]
-    if X.ndim == 3 and X.shape[1] != window:
+    if X.ndim != 3 or X.shape[0] == 0:
+        return np.zeros((0, window, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
+    if X.shape[1] != window:
         raise SystemExit(f"dataset uses window {X.shape[1]}, this run uses {window}; pass --window {X.shape[1]}")
     return X, y
 

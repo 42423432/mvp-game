@@ -54,7 +54,11 @@ def load_data(path, window):
         return np.zeros((0, window, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
     data = np.load(path, allow_pickle=False)
     X, y = data["X"], data["y"]
-    if X.ndim == 3 and X.shape[1] != window:
+    if X.ndim != 3:
+        return np.zeros((0, window, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
+    if X.shape[0] == 0:
+        return np.zeros((0, window, FEATURE_DIM), dtype=np.float32), np.zeros((0,), dtype="<U32")
+    if X.shape[1] != window:
         raise SystemExit(f"dataset uses window {X.shape[1]}, this window uses {window}")
     return X, y
 
@@ -501,7 +505,7 @@ def main():
         QTimer.singleShot(1500, grab_and_close)
     elif args.smoke_record:
         QTimer.singleShot(800, window.start_recording)
-        QTimer.singleShot(2600, window.close)
+        QTimer.singleShot(6000, window.close)
     elif args.smoke:
         QTimer.singleShot(int(args.smoke * 1000), window.close)
     code = app.exec()
