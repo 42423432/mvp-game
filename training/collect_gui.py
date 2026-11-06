@@ -8,12 +8,13 @@ Data goes to the same npz as collect.py, so both windows can share a dataset.
 import argparse
 import json
 import os
+import sys
 import time
 from collections import Counter, deque
 
 import cv2
 import numpy as np
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QProcess, Qt, QTimer
 from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -82,6 +83,8 @@ class CollectWindow(QMainWindow):
         self.threshold = threshold
         self.use_pretrained = use_pretrained
         self.pretrained = None
+        self.training = False
+        self.train_process = None
         self.model = None
         self.labels = []
         self.mean = None
@@ -100,6 +103,8 @@ class CollectWindow(QMainWindow):
         self.counts = Counter(self.y.tolist()) if len(self.y) else Counter()
         self.capture = open_camera(camera)
         self.camera_ok = self.capture.isOpened()
+        self.camera_index = camera
+        self._last_camera_try = 0.0
         self.tracker = None if not self.camera_ok else HandTracker(max_hands=2)
         self.frames_seen = 0
         self.frames_stamp = time.time()
@@ -113,7 +118,8 @@ class CollectWindow(QMainWindow):
         self.timer.timeout.connect(self._tick)
         self.timer.start(33)
 
-        for key, slot in (("Space", self.start_recording), ("N", self.next_gesture), ("Q", self.close)):
+        for key, slot in (("Space", self.start_recording), ("N", self.next_gesture),
+                          ("T", self.train_model), ("Q", self.close)):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.setContext(Qt.ApplicationShortcut)
             shortcut.activated.connect(slot)
@@ -189,6 +195,10 @@ class CollectWindow(QMainWindow):
         buttons.addWidget(self.next_button)
         right.addLayout(buttons)
 
+        self.train_button = QPushButton("训练并重载 (T)")
+        self.train_button.clicked.connect(self.train_model)
+        right.addWidget(self.train_button)
+
         self.auto_box = QCheckBox("自动采集（每 1.2 秒一条）")
         self.auto_box.stateChanged.connect(self._toggle_auto)
         right.addWidget(self.auto_box)
@@ -213,15 +223,20 @@ class CollectWindow(QMainWindow):
     def _count(self, label=None):
         return self.counts.get(label or self._current()["label"], 0)
 
+    def _refresh_progress(self):
+        count = self._count()
+        self.progress.setMaximum(max(self.target, count))
+        self.progress.setValue(count)
+        suffix = " · 已达标" if count >= self.target else ""
+        self.progress_text.setText(f"{count} / {self.target}{suffix}")
+
     def _select(self, index):
         self.index = max(0, min(len(self.gestures) - 1, index))
         item = self._current()
         self.gesture_name.setText(item["name"])
         self.prompt.setText(item["prompt"])
         self.kind.setText(f"类型：{item['kind']} · 标签：{item['label']} · 意图：{item['intent']}")
-        self.progress.setMaximum(self.target)
-        self.progress.setValue(min(self.target, self._count()))
-        self.progress_text.setText(f"{self._count()} / {self.target}")
+        self._refresh_progress()
         self.list.clear()
         for position, gesture in enumerate(self.gestures):
             count = self.counts.get(gesture["label"], 0)
@@ -248,6 +263,7 @@ class CollectWindow(QMainWindow):
 
     # ---------------- model ----------------
     def _load_model(self):
+        self.predict_buffer.clear()
         if not self.model_path or not os.path.exists(self.model_path):
             self.model_status = "未训练模型：只显示手部检测"
             self.detection.setText("识别：未训练模型")
@@ -286,6 +302,45 @@ class CollectWindow(QMainWindow):
             self.pretrained_status = f"预训练不可用：{exc}"
             self.mapping.setText(f"预训练不可用：{exc}")
 
+    def _drain_train_output(self, process, is_error):
+        stream = process.readAllStandardError() if is_error else process.readAllStandardOutput()
+        text = bytes(stream).decode("utf-8", "replace")
+        for line in text.splitlines():
+            line = line.strip()
+            if line and ("val_acc" in line or line.startswith("labels") or "saved" in line or "recall" in line):
+                self.log.setText(line[-120:])
+
+    def train_model(self):
+        if self.training or self.collecting:
+            return
+        if len(self.y) < 8 or len(set(self.y.tolist())) < 2:
+            self.log.setText("样本太少：至少两个类别、每类几条再训练")
+            return
+        self.training = True
+        self.train_button.setEnabled(False)
+        self.record_button.setEnabled(False)
+        self.log.setText("训练中…（后台，完成后自动重载模型）")
+        process = QProcess(self)
+        process.setWorkingDirectory(HERE)
+        process.setProgram(sys.executable)
+        process.setArguments([os.path.join(HERE, "train.py"), "--epochs", "60", "--min-samples", "2"])
+        process.readyReadStandardOutput.connect(lambda: self._drain_train_output(process, False))
+        process.readyReadStandardError.connect(lambda: self._drain_train_output(process, True))
+        process.finished.connect(self._on_trained)
+        self.train_process = process
+        process.start()
+
+    def _on_trained(self, code, status):
+        self.training = False
+        self.train_button.setEnabled(True)
+        self.record_button.setEnabled(True)
+        if code == 0:
+            self._load_model()
+            self.log.setText(f"训练完成，已重载模型（{len(self.labels)} 类）")
+        else:
+            self.log.setText(f"训练失败（exit {code}），看控制台输出")
+        self.train_process = None
+
     def _predict(self):
         if self.model is None or len(self.predict_buffer) < self.window_frames:
             return None, 0.0
@@ -299,7 +354,7 @@ class CollectWindow(QMainWindow):
 
     # ---------------- recording ----------------
     def start_recording(self):
-        if self.collecting or not self.camera_ok:
+        if self.collecting or not self.camera_ok or self.training:
             return
         if self._count() >= self.target:
             self.log.setText("这个手势已经够了；按 N 切下一个，或继续录额外的样本")
@@ -323,14 +378,32 @@ class CollectWindow(QMainWindow):
         self.collecting = False
         self.buffer = []
         self.record_button.setEnabled(True)
-        self.progress.setValue(min(self.target, self._count()))
-        self.progress_text.setText(f"{self._count()} / {self.target}")
+        self._refresh_progress()
         row = self.list.item(self.index)
         if row is not None:
             row.setText(f"{self._current()['name']:<8} {self._count():>3} / {self.target}")
         self.list.setCurrentRow(self.index)
         if self.auto and self._count() >= self.target and self.index + 1 < len(self.gestures):
             self._select(self.index + 1)
+
+    def _retry_camera(self):
+        now = time.time()
+        if now - self._last_camera_try < 2.0:
+            return False
+        self._last_camera_try = now
+        try:
+            self.capture.release()
+        except Exception:  # noqa: BLE001
+            pass
+        self.capture = open_camera(self.camera_index)
+        if self.capture.isOpened():
+            self.camera_ok = True
+            if self.tracker is None:
+                self.tracker = HandTracker(max_hands=2)
+            self.log.setText("摄像头已连接")
+            return True
+        self.log.setText("摄像头被占用/打不开，每 2 秒重试…")
+        return False
 
     # ---------------- frame loop ----------------
     def _draw_indicator(self, frame, hands, recognized, confidence, label, fingers=None, pretrained=None):
@@ -364,7 +437,7 @@ class CollectWindow(QMainWindow):
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
 
     def _tick(self):
-        if not self.camera_ok:
+        if not self.camera_ok and not self._retry_camera():
             return
         ok, frame = self.capture.read()
         if not ok:
@@ -427,7 +500,7 @@ class CollectWindow(QMainWindow):
                     self.record_button.setEnabled(True)
                     self.log.setText(f"保存失败：{exc}")
         else:
-            if self.auto and time.time() - self.auto_clock > 1.2 and self._count() < self.target:
+            if self.auto and not self.training and time.time() - self.auto_clock > 1.2 and self._count() < self.target:
                 self.start_recording()
             cv2.putText(frame, f"{self._current()['label']}  {self._count()}/{self.target}",
                         (14, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (240, 200, 60), 2)
@@ -453,6 +526,8 @@ class CollectWindow(QMainWindow):
     # ---------------- shutdown ----------------
     def closeEvent(self, event):
         self.timer.stop()
+        if self.train_process is not None and self.train_process.state() != QProcess.NotRunning:
+            self.train_process.kill()
         if self.camera_ok:
             self.capture.release()
         if self.tracker is not None:
@@ -461,6 +536,22 @@ class CollectWindow(QMainWindow):
             self.pretrained.close()
         save_data(self.out_path, self.X, self.y)
         super().closeEvent(event)
+
+
+def acquire_single_instance():
+    """Windows named mutex: a second collection window exits instead of fighting over the camera."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.CreateMutexW(None, False, "CardDepthsGestureCollector")
+    if not handle:
+        return None
+    if kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        kernel32.CloseHandle(handle)
+        return False
+    return handle
 
 
 def main():
@@ -479,8 +570,14 @@ def main():
     parser.add_argument("--no-pretrained", action="store_true", help="disable the MediaPipe gesture recognizer")
     parser.add_argument("--smoke", type=float, default=0.0, help="auto-quit after N seconds (CI)")
     parser.add_argument("--smoke-record", action="store_true", help="record one sample then quit (CI)")
+    parser.add_argument("--smoke-train", action="store_true", help="train once then quit (CI)")
     parser.add_argument("--shot", default="", help="save one screenshot to this path then quit")
     args = parser.parse_args()
+
+    lock = acquire_single_instance()
+    if lock is False:
+        print("another collection window is already running; close it first")
+        raise SystemExit(2)
 
     app = QApplication([])
     gestures = load_gestures(args.gestures)
@@ -506,10 +603,14 @@ def main():
     elif args.smoke_record:
         QTimer.singleShot(800, window.start_recording)
         QTimer.singleShot(6000, window.close)
+    elif args.smoke_train:
+        QTimer.singleShot(1200, window.train_model)
+        QTimer.singleShot(20000, window.close)
     elif args.smoke:
         QTimer.singleShot(int(args.smoke * 1000), window.close)
     code = app.exec()
     print("saved samples:", len(window.y), "labels:", dict(sorted(window.counts.items())))
+    print("model:", window.model_status, "classes:", window.labels)
     raise SystemExit(code)
 
 

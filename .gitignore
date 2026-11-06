@@ -10,3 +10,4 @@ assets/.npm-cache/
 node_modules/
 training/data/
 training/models/
+training/.collect.lock

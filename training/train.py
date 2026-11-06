@@ -1,4 +1,4 @@
-"""Train a small MLP on recorded landmark windows.
+﻿"""Train a small MLP on recorded landmark windows.
 
 Input: (window, 128) vectors from collect.py. Output: one gesture label per window. The model is
 deliberately small (two hidden layers) because the dataset is hundreds of samples, not millions.
@@ -126,7 +126,7 @@ def main():
             loss = criterion(model(xb), yb)
             loss.backward()
             optimiser.step()
-            running += float(loss) * len(xb)
+            running += float(loss.detach()) * len(xb)
         val_acc, val_loss, _ = evaluate(model, val_loader, criterion)
         if val_acc >= best_acc:
             best_acc = val_acc
@@ -173,3 +173,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
