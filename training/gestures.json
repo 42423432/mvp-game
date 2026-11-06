@@ -96,7 +96,15 @@
       "gesture": null,
       "intent": "None",
       "kind": "static",
-      "prompt": "手离开画面或自然下垂（负样本）"
+      "prompt": "手完全离开画面（负样本：画面里不要有手）"
+    },
+    {
+      "label": "idle_hand",
+      "name": "空闲手",
+      "gesture": null,
+      "intent": "None",
+      "kind": "static",
+      "prompt": "手在画面里但不做手势：自然垂放/托腮/拿手机/打字（不要握拳）"
     }
   ]
 }

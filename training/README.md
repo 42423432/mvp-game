@@ -37,6 +37,7 @@
 |---|---|---|---|
 | `basic` | `fist` / `point` / `thumb_up` / `rest` | 全部可识别 | 先不用；验证「手势→标签」链路 |
 | `static` | 再加 `pinch` / `fingers_1` / `fingers_2` / `fingers_3` | 仅 `fingers_2`（Victory） | 每类采 30 条后训练 |
+| `negatives` | `rest`（手出画面）/ `idle_hand`（手在画面但闲着） | 否 | 采 30+ 条后训练，专门压误报 |
 | `full` | 再加 `palm_push` / `wave_off` / `swipe_left` / `swipe_right` | 否 | 采数据训练；弱类用规则兜底 |
 
 ```powershell
@@ -44,6 +45,8 @@
 & 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --stage basic
 # 静态扩展
 & 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --stage static
+# 只录负样本（rest 手出画面 / idle_hand 手在画面）
+& 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --stage negatives
 # 全量
 & 'D:\Anaconda3\envs\torch\python.exe' training/collect_gui.py --stage full
 ```
