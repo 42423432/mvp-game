@@ -99,6 +99,8 @@ class CollectWindow(QMainWindow):
         self.buffer = []
         self.auto = False
         self.auto_clock = 0.0
+        self.recording_label = None
+        self.recording_name = ""
         self.X, self.y = load_data(out_path, window)
         self.counts = Counter(self.y.tolist()) if len(self.y) else Counter()
         self.capture = open_camera(camera)
@@ -113,7 +115,7 @@ class CollectWindow(QMainWindow):
         self._build_ui()
         self._load_model()
         self._load_pretrained()
-        self._select(0)
+        self._select(self._first_needed())
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(33)
@@ -151,6 +153,13 @@ class CollectWindow(QMainWindow):
         self.gesture_name = QLabel("")
         self.gesture_name.setStyleSheet("font-size:17px;font-weight:700;color:#ffd977;")
         right.addWidget(self.gesture_name)
+        self.current_badge = QLabel("")
+        self.current_badge.setWordWrap(True)
+        self.current_badge.setStyleSheet(
+            "font-size:14px;font-weight:700;color:#39ff88;padding:6px 8px;"
+            "border:1px solid #2f6f4a;border-radius:6px;background:#12201a;"
+        )
+        right.addWidget(self.current_badge)
         self.prompt = QLabel("")
         self.prompt.setWordWrap(True)
         self.prompt.setStyleSheet("color:#cdbd9b;")
@@ -223,6 +232,15 @@ class CollectWindow(QMainWindow):
     def _count(self, label=None):
         return self.counts.get(label or self._current()["label"], 0)
 
+    def _first_needed(self):
+        """Start on the class that is furthest from its target (usually rest)."""
+        incomplete = [
+            (self.counts.get(gesture["label"], 0), index)
+            for index, gesture in enumerate(self.gestures)
+            if self.counts.get(gesture["label"], 0) < self.target
+        ]
+        return min(incomplete)[1] if incomplete else 0
+
     def _refresh_progress(self):
         count = self._count()
         self.progress.setMaximum(max(self.target, count))
@@ -237,6 +255,9 @@ class CollectWindow(QMainWindow):
         self.prompt.setText(item["prompt"])
         self.kind.setText(f"类型：{item['kind']} · 标签：{item['label']} · 意图：{item['intent']}")
         self._refresh_progress()
+        count = self._count()
+        state = "已达标，可切下一个" if count >= self.target else f"{count} / {self.target}"
+        self.current_badge.setText(f"当前录入：{item['name']} · {item['label']} · {state}")
         self.list.clear()
         for position, gesture in enumerate(self.gestures):
             count = self.counts.get(gesture["label"], 0)
@@ -359,26 +380,36 @@ class CollectWindow(QMainWindow):
         if self._count() >= self.target:
             self.log.setText("这个手势已经够了；按 N 切下一个，或继续录额外的样本")
         self.collecting = True
+        self.recording_label = self._current()["label"]
+        self.recording_name = self._current()["name"]
         self.buffer = []
         self.record_button.setEnabled(False)
+        self.list.setEnabled(False)
         self.auto_clock = time.time()
-        self.log.setText(f"录制中… {self._current()['name']}")
+        self.log.setText(f"录制中… {self.recording_name}（{self.recording_label}）")
 
     def _finish_sample(self):
-        label = self._current()["label"]
+        label = self.recording_label or self._current()["label"]
+        name = self.recording_name or self._current()["name"]
         if len(self.buffer) >= self.window_frames:
             sample = np.stack(self.buffer[: self.window_frames])[None].astype(np.float32)
             self.X = np.concatenate([self.X, sample], axis=0)
             self.y = np.append(self.y, label)
             self.counts[label] = self.counts.get(label, 0) + 1
             save_data(self.out_path, self.X, self.y)
-            self.log.setText(f"+1 {self._current()['name']}（{self.counts[label]} / {self.target}）")
+            self.log.setText(f"+1 {name}（{self.counts[label]} / {self.target}）")
         else:
             self.log.setText("采集不完整，已丢弃")
         self.collecting = False
         self.buffer = []
+        self.recording_label = None
+        self.recording_name = ""
         self.record_button.setEnabled(True)
+        self.list.setEnabled(True)
         self._refresh_progress()
+        item = self._current()
+        state = "已达标，可切下一个" if self._count() >= self.target else f"{self._count()} / {self.target}"
+        self.current_badge.setText(f"当前录入：{item['name']} · {item['label']} · {state}")
         row = self.list.item(self.index)
         if row is not None:
             row.setText(f"{self._current()['name']:<8} {self._count():>3} / {self.target}")
@@ -497,7 +528,10 @@ class CollectWindow(QMainWindow):
                 except Exception as exc:  # noqa: BLE001
                     self.collecting = False
                     self.buffer = []
+                    self.recording_label = None
+                    self.recording_name = ""
                     self.record_button.setEnabled(True)
+                    self.list.setEnabled(True)
                     self.log.setText(f"保存失败：{exc}")
         else:
             if self.auto and not self.training and time.time() - self.auto_clock > 1.2 and self._count() < self.target:
