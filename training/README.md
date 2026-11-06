@@ -97,6 +97,9 @@
 & 'D:\Anaconda3\envs\torch\python.exe' training/train.py --epochs 80
 ```
 
+也可以直接在采集窗口点 **「训练并重载 (T)」**：后台跑 `train.py`，完成后自动重载模型，
+不用关窗；日志会显示 `val_acc` / 混淆矩阵的进度。
+
 - 模型：128×24 → 512 → 256 → N 类 MLP（小数据集够用，CPU 秒级）。
 - 输出 `training/models/gesture_mlp.pt` 与同名 `.json`（标签、均值/方差、混淆矩阵、每类召回）。
 - 看 `val_acc` 与混淆矩阵；某类召回低就补该类样本，别急着加网络层数。
