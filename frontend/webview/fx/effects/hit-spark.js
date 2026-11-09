@@ -16,7 +16,7 @@ export const hitSpark = {
     const ps = Particles(o.seed);
     const lights = Lights();
     ps.burst(0, 0, 22, C.slice(2), 240, 0.4);
-    lights.add(0, 0, 26, C[4], 0.9, 0.3);
+    lights.add(0, 0, 40, C[4], 0.9, 0.35);
     let t = 0;
     return {
       update(dt) { t += dt; ps.update(dt); lights.update(dt); },
@@ -24,7 +24,7 @@ export const hitSpark = {
         if (t < 0.06) {
           const k = 1 - t / 0.06;
           p.circle(0, 0, 4 * k, C[6], 0.9 * k);
-          p.glow(0, 0, 16 * k + 4, C[6], 0.9 * k);
+          p.glow(0, 0, 26 * k + 6, C[6], 0.9 * k);
         }
         ps.draw(p);
         lights.draw(p);

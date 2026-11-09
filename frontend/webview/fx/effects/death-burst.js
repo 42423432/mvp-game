@@ -16,7 +16,7 @@ export const deathBurst = {
     const lights = Lights();
     ps.debris(0, 0, 26, C.slice(3, 7));
     for (let i = 0; i < 10; i++) ps.spawn("smoke", 0, 0, (i - 5) * 6, -30 - i * 4, 0.6 + i * 0.05, C[0], 3 + (i % 3));
-    lights.add(0, 0, 34, C[4], 0.9, 0.5);
+    lights.add(0, 0, 54, C[4], 0.9, 0.55);
     let t = 0;
     return {
       update(dt) { t += dt; ps.update(dt); lights.update(dt); },

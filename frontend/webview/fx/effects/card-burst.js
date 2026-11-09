@@ -15,7 +15,7 @@ export const cardBurst = {
     const ps = Particles(o.seed, 30);
     const lights = Lights();
     ps.burst(0, 0, 16, C.slice(1), 170, 0.4);
-    lights.add(0, 0, 22, C[3], 0.7, 0.25);
+    lights.add(0, 0, 34, C[3], 0.7, 0.3);
     let t = 0;
     return {
       update(dt) { t += dt; ps.update(dt); lights.update(dt); },
