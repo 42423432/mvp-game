@@ -222,7 +222,6 @@ Append to `frontend/webview/fx/fx.test.mjs`:
 
 ```js
 import { createFrame, clearFrame, composite } from "./frame.js";
-import { rgba } from "./color.js";
 
 test("createFrame allocates color and light buffers", () => {
   const f = createFrame(4, 3);
@@ -327,7 +326,6 @@ Append to `frontend/webview/fx/fx.test.mjs`:
 
 ```js
 import { painter } from "./painter.js";
-import { rgba } from "./color.js";
 
 test("painter clips outside the frame", () => {
   const f = createFrame(8, 8);
@@ -352,7 +350,7 @@ test("painter offset shifts drawing", () => {
 test("painter line covers both endpoints", () => {
   const f = createFrame(20, 20);
   const p = painter(f);
-  p.line(2, 2, 10, 2, 0xffffffff);
+  p.line(2, 2, 10, 2, [255, 255, 255]);
   assert.equal(f.color[2 * 20 + 2], 0xffffffff);
   assert.equal(f.color[2 * 20 + 10], 0xffffffff);
 });
@@ -618,7 +616,7 @@ import { createFx } from "./index.js";
 import { hitSpark } from "./effects/hit-spark.js";
 
 test("createFx runs an effect to completion", () => {
-  const fx = createFx(hitSpark, { palette: ["#000", "#fff", "#fff", "#fff", "#fff"] });
+  const fx = createFx(hitSpark, { palette: ["#000", "#222", "#444", "#666", "#888", "#aaa", "#ccc", "#fff"] });
   const f = createFrame(64, 64);
   let frames = 0;
   while (!fx.done() && frames < 100) { fx.update(1 / 30); fx.draw(painter(f)); frames++; }
