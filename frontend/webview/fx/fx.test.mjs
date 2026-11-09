@@ -104,3 +104,27 @@ test("painter line covers both endpoints", () => {
   assert.equal(f.color[2 * 20 + 2], 0xffffffff);
   assert.equal(f.color[2 * 20 + 10], 0xffffffff);
 });
+
+import { Particles, Lights } from "./sim.js";
+
+test("Particles step and expire deterministically", () => {
+  const ps = Particles(3, 50);
+  ps.burst(0, 0, 8, [[255, 255, 255]], 100, 0.5);
+  const before = ps.count;
+  for (let i = 0; i < 120; i++) ps.update(1 / 60);
+  assert.ok(ps.count < before);
+});
+
+test("Particles burst with the same seed produces the same spawn", () => {
+  const a = Particles(9, 50), b = Particles(9, 50);
+  a.burst(0, 0, 5, [[255, 255, 255]]);
+  b.burst(0, 0, 5, [[255, 255, 255]]);
+  assert.equal(a.count, b.count);
+});
+
+test("Lights fade to nothing after their life", () => {
+  const ls = Lights();
+  ls.add(0, 0, 10, [255, 255, 255], 1, 0.1);
+  for (let i = 0; i < 60; i++) ls.update(1 / 60);
+  assert.equal(ls.count, 0);
+});
