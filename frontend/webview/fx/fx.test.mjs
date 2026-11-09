@@ -48,3 +48,29 @@ test("PAL has the ramps effects need", () => {
     assert.ok(Array.isArray(PAL[key]) && PAL[key].length >= 4, key);
   }
 });
+
+import { createFrame, clearFrame, composite } from "./frame.js";
+
+test("createFrame allocates color and light buffers", () => {
+  const f = createFrame(4, 3);
+  assert.equal(f.w, 4);
+  assert.equal(f.h, 3);
+  assert.equal(f.color.length, 12);
+  assert.equal(f.light.length, 12);
+});
+
+test("composite layers color over background then adds light", () => {
+  const f = createFrame(1, 1);
+  // opaque red color over a dark background
+  f.color[0] = rgba(255, 0, 0, 255);
+  f.light[0] = 0;
+  const out = new Uint8ClampedArray(4);
+  composite(f, out, [10, 10, 10]);
+  assert.deepEqual([out[0], out[1], out[2]], [255, 0, 0]);
+
+  // additive light: blue light of full intensity raises the channel
+  f.color[0] = 0;
+  f.light[0] = rgba(0, 0, 255, 255);
+  composite(f, out, [0, 0, 0]);
+  assert.equal(out[2], 255);
+});
