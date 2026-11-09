@@ -8,7 +8,7 @@ export const hitSpark = {
     size: [48, 48],
     origin: [24, 24],
     duration: 0.45,
-    options: { palette: ["#2a0508", "#5c0d10", "#a3161a", "#e23a22", "#ff8a3c", "#ffd27a", "#fff6d6", "#ffffff"], seed: 1 },
+    options: { palette: ["#1f0303", "#4a0808", "#7a0e0e", "#b01515", "#e01f1f", "#ff3333", "#ff6666", "#ffffff"], seed: 1 },
   },
 
   create(o) {
