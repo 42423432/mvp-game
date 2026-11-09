@@ -128,3 +128,15 @@ test("Lights fade to nothing after their life", () => {
   for (let i = 0; i < 60; i++) ls.update(1 / 60);
   assert.equal(ls.count, 0);
 });
+
+import { createFx } from "./index.js";
+import { hitSpark } from "./effects/hit-spark.js";
+
+test("createFx runs an effect to completion", () => {
+  const fx = createFx(hitSpark, { palette: ["#000", "#fff", "#fff", "#fff", "#fff", "#fff", "#fff", "#fff"] });
+  const f = createFrame(64, 64);
+  let frames = 0;
+  while (!fx.done() && frames < 100) { fx.update(1 / 30); fx.draw(painter(f)); frames++; }
+  assert.ok(frames > 0);
+  assert.ok(fx.done());
+});
