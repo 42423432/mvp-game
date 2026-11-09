@@ -865,6 +865,7 @@ export const FxLayer = {
       const canvas = this.el();
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
+      if (!ctx) return;
       clearFrame(this._frame);
       const p = painter(this._frame);
       const keep = [];
@@ -890,6 +891,8 @@ export const FxLayer = {
   },
   mounted() {
     this._frame = createFrame(FX_W, FX_H);
+    // jsdom (the flow test) has no ImageData or canvas 2D context; skip the RAF loop there.
+    if (typeof ImageData === "undefined") return;
     this._img = new ImageData(FX_W, FX_H);
     this._raf = requestAnimationFrame(this.tick);
   },
