@@ -1051,18 +1051,6 @@ Create `frontend/webview/fx/preview.html` (a dev-only page, loaded as a module):
     const frame = createFrame(W, H);
     const img = new ImageData(W, H);
 
-    function drawFx(effect, t) {
-      const fx = createFx(effect, {});
-      const p = painter(frame);
-      clearFrame(frame);
-      p.setOffset(W / 2 - fx.meta.origin[0], H / 2 - fx.meta.origin[1]);
-      let dt = 1 / 60;
-      while (fx.t < t) { fx.update(dt); }
-      fx.draw(p);
-      composite(frame, img.data, BG);
-      ctx.putImageData(img, 0, 0);
-    }
-
     document.getElementById("play").onclick = () => {
       const fx = createFx(EFFECTS[document.getElementById("effect").value], {});
       const p = painter(frame);
