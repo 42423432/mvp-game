@@ -74,3 +74,33 @@ test("composite layers color over background then adds light", () => {
   composite(f, out, [0, 0, 0]);
   assert.equal(out[2], 255);
 });
+
+import { painter } from "./painter.js";
+
+test("painter clips outside the frame", () => {
+  const f = createFrame(8, 8);
+  const p = painter(f);
+  p.px(-1, 0, 0xffffffff);
+  p.px(0, 99, 0xffffffff);
+  p.px(3, 3, 0xffffffff);
+  assert.equal(f.color[3 * 8 + 3], 0xffffffff);
+});
+
+test("painter offset shifts drawing", () => {
+  const f = createFrame(16, 16);
+  const p = painter(f);
+  p.setOffset(5, 6);
+  p.px(0, 0, 0xffffffff);
+  assert.equal(f.color[6 * 16 + 5], 0xffffffff);
+  p.setOffset(0, 0);
+  p.px(0, 0, 0xffffffff);
+  assert.equal(f.color[0], 0xffffffff);
+});
+
+test("painter line covers both endpoints", () => {
+  const f = createFrame(20, 20);
+  const p = painter(f);
+  p.line(2, 2, 10, 2, [255, 255, 255]);
+  assert.equal(f.color[2 * 20 + 2], 0xffffffff);
+  assert.equal(f.color[2 * 20 + 10], 0xffffffff);
+});
