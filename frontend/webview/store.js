@@ -9,6 +9,7 @@ import { KIND } from "./input.js";
 import * as audio from "./audio.js";
 import { applySettings, loadSettings, saveSettings } from "./settings.js";
 import { describeRun, forgetRun, loadRunPointer, rememberRun } from "./session.js";
+import { PAL } from "./fx/color.js";
 
 const { reactive, computed } = Vue;
 
@@ -84,6 +85,7 @@ export function createStore() {
     turn: 0,
     shake: false,
     shuffling: false,
+    fx: [],
     pauseOpen: false,
     deckOpen: false,
     deckTab: "deck",
@@ -161,6 +163,27 @@ export function createStore() {
       }, 900);
     }
     if (state.floats.length > 16) state.floats.splice(0, state.floats.length - 16);
+  }
+
+  const KIND_PALETTE = { attack: PAL.attack, skill: PAL.skill, power: PAL.power };
+
+  function spawnFx(effect, target, opts = {}) {
+    state.fx.push({ effect, target, ...opts });
+  }
+
+  function spawnEffects(events) {
+    for (const event of events) {
+      if (event.kind === "damage" && event.target !== "player") {
+        spawnFx("hit-spark", event.target);
+      } else if (event.kind === "enemy_died") {
+        spawnFx("death-burst", event.target);
+      } else if (event.kind === "card_played") {
+        // event.card is the card_id (e.g. "elbow"); hand cards carry both uid and card_id.
+        const card = hand.value.find((c) => c.card_id === event.card);
+        const kind = card ? card.kind : "attack";
+        spawnFx("card-burst", "player", { palette: KIND_PALETTE[kind] });
+      }
+    }
   }
 
   function playCues(events) {
@@ -320,6 +343,7 @@ export function createStore() {
       for (const line of events.flatMap(formatEvent)) state.log.push(line);
       if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
       showFloats(events);
+      spawnEffects(events);
       playCues(events);
       if (events.some((event) => event.kind === "card_played" && event.card === "elbow")) {
         // "man ... what can I say": the second line lands after the first, and a fast repeat

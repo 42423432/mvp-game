@@ -1,0 +1,94 @@
+// A low-res pixel canvas overlaying the combat stage. It reads store.state.fx (a list of spawn
+// requests), resolves each target's DOM position into canvas coordinates, and steps the active
+// effects with requestAnimationFrame. The canvas is upscaled with image-rendering: pixelated.
+import { createFrame, clearFrame, composite } from "../fx/frame.js";
+import { painter } from "../fx/painter.js";
+import { createFx } from "../fx/index.js";
+import { hitSpark } from "../fx/effects/hit-spark.js";
+import { deathBurst } from "../fx/effects/death-burst.js";
+import { cardBurst } from "../fx/effects/card-burst.js";
+
+const EFFECTS = { "hit-spark": hitSpark, "death-burst": deathBurst, "card-burst": cardBurst };
+const FX_W = 480, FX_H = 270;
+const BG = [16, 16, 24];
+
+export const FxLayer = {
+  props: ["store"],
+  data() {
+    return { active: [], seq: 0 };
+  },
+  methods: {
+    el() {
+      return this.$refs.canvas;
+    },
+    anchorRect(target) {
+      // The store keeps a {target} that is either an enemy id or "player"; find that element.
+      const sel = target === "player" ? ".hero-wrap" : `.enemy[data-id="${target}"]`;
+      const el = document.querySelector(sel);
+      if (!el || !this.el()) return null;
+      const stage = this.el().getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2 - stage.left, y: r.top + r.height / 2 - stage.top, w: r.width, h: r.height };
+    },
+    spawn(req) {
+      const effect = EFFECTS[req.effect];
+      if (!effect) return;
+      const rect = this.anchorRect(req.target);
+      if (!rect) return;
+      const fx = createFx(effect, { palette: req.palette || effect.meta.options.palette, seed: (req.seed ?? 0) + this.seq++ });
+      fx.x = rect.x * (FX_W / this.el().clientWidth);
+      fx.y = rect.y * (FX_H / this.el().clientHeight);
+      fx.target = req.target;
+      this.active.push(fx);
+    },
+    tick(now) {
+      const dt = Math.min(0.05, (now - (this._last || now)) / 1000);
+      this._last = now;
+      // Drain pending spawns each frame (no $watch: mutating the queue inside a watcher
+      // would re-trigger it).
+      const pending = this.store.state.fx;
+      if (pending && pending.length) {
+        for (const req of pending) this.spawn(req);
+        pending.splice(0, pending.length);
+      }
+      const canvas = this.el();
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      clearFrame(this._frame);
+      const p = painter(this._frame);
+      const keep = [];
+      for (const fx of this.active) {
+        // follow the target so hits land even if the layout settles a frame later
+        const rect = this.anchorRect(fx.target);
+        if (rect) {
+          fx.x = rect.x * (FX_W / canvas.clientWidth);
+          fx.y = rect.y * (FX_H / canvas.clientHeight);
+        }
+        fx.update(dt);
+        if (!fx.done()) {
+          p.setOffset(fx.x - fx.meta.origin[0], fx.y - fx.meta.origin[1]);
+          fx.draw(p);
+          keep.push(fx);
+        }
+      }
+      this.active = keep;
+      composite(this._frame, this._img.data, BG);
+      ctx.putImageData(this._img, 0, 0);
+      this._raf = requestAnimationFrame(this.tick);
+    },
+  },
+  mounted() {
+    this._frame = createFrame(FX_W, FX_H);
+    // jsdom (the flow test) has no ImageData or canvas 2D context; skip the RAF loop there.
+    if (typeof ImageData === "undefined") return;
+    this._img = new ImageData(FX_W, FX_H);
+    this._raf = requestAnimationFrame(this.tick);
+  },
+  beforeUnmount() {
+    cancelAnimationFrame(this._raf);
+  },
+  template: `
+  <canvas ref="canvas" class="fx-canvas" :width="480" :height="270" aria-hidden="true"></canvas>
+  `,
+};

@@ -1420,3 +1420,15 @@ html[data-reduced-motion="on"] .stage.is-shaking { animation: none; }
 }
 
 html[data-reduced-motion="on"] .piles.is-shuffling { animation: none; }
+
+/* ---------- pixel fx overlay ---------- */
+
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 5;
+}

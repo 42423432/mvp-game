@@ -3,11 +3,12 @@ import { input } from "../input.js";
 import { FloatLayer } from "./float.js";
 import { LogRibbon } from "./log.js";
 import { DeckPanel } from "./deck.js";
+import { FxLayer } from "./fx-layer.js";
 import { keywordFor } from "../keywords.js";
 
 export const CombatView = {
   props: ["store"],
-  components: { FloatLayer, LogRibbon, DeckPanel },
+  components: { FloatLayer, LogRibbon, DeckPanel, FxLayer },
   computed: {
     session() {
       return this.store.session.value;
@@ -119,6 +120,7 @@ export const CombatView = {
   },
   template: `
   <div class="stage" :class="{ 'is-busy': store.state.busy, 'is-shaking': store.state.shake }">
+    <fx-layer :store="store" />
     <div class="bg-vignette" aria-hidden="true"></div>
     <div class="bg-dust" aria-hidden="true"></div>
     <div class="bg-runes" aria-hidden="true"></div>
@@ -176,6 +178,7 @@ export const CombatView = {
           class="enemy"
           v-for="(enemy, index) in enemies"
           :key="enemy.id"
+          :data-id="enemy.id"
           :class="{ targeted: selected(enemy), dead: !enemy.alive }"
           role="button"
           tabindex="0"
