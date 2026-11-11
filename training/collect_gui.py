@@ -404,49 +404,18 @@ class CollectWindow(QMainWindow):
         self.auto_clock = time.time()
         self.log.setText(f"录制中… {self.recording_name}（{self.recording_label}）")
 
-    def _recorded_shape(self):
-        frames = []
-        for vector in self.buffer[: self.window_frames]:
-            for hand in range(2):
-                if vector[126 + hand] > 0.5:
-                    frames.append(hand_shape(vector[hand * 63:(hand + 1) * 63].reshape(21, 3)))
-        if not frames:
-            return None
-        return {key: sum(1 for frame in frames if frame[key]) / len(frames) for key in frames[0]}
-
-    def _shape_matches(self, label, shape):
-        if label == "rest":
-            return shape is None
-        if label == "idle_hand":
-            return shape is not None
-        if shape is None:
-            return False
-        if label == "point":
-            return (shape["thumb"] >= 0.6 and shape["index"] >= 0.6 and shape["middle"] >= 0.6
-                    and max(shape["ring"], shape["pinky"]) <= 0.4)
-        if label == "thumb_up":
-            return (shape["thumb"] >= 0.6 and shape["index"] <= 0.3
-                    and max(shape["middle"], shape["ring"], shape["pinky"]) <= 0.4)
-        if label == "fist":
-            return max(shape["index"], shape["middle"], shape["ring"], shape["pinky"]) <= 0.4
-        return True
-
     def _finish_sample(self):
         label = self.recording_label or self._current()["label"]
         name = self.recording_name or self._current()["name"]
-        complete = len(self.buffer) >= self.window_frames
-        shape = self._recorded_shape() if complete else None
-        if complete and self._shape_matches(label, shape):
+        if len(self.buffer) >= self.window_frames:
             sample = np.stack(self.buffer[: self.window_frames])[None].astype(np.float32)
             self.X = np.concatenate([self.X, sample], axis=0)
             self.y = np.append(self.y, label)
             self.counts[label] = self.counts.get(label, 0) + 1
             save_data(self.out_path, self.X, self.y)
             self.log.setText(f"+1 {name}（{self.counts[label]} / {self.target}）")
-        elif not complete:
-            self.log.setText("采集不完整，已丢弃")
         else:
-            self.log.setText("手型不符合目标（看右侧「目标手型/手型」），已丢弃")
+            self.log.setText("采集不完整，已丢弃")
         self.collecting = False
         self.buffer = []
         self.recording_label = None
@@ -534,7 +503,7 @@ class CollectWindow(QMainWindow):
                 for name, key in (("拇指", "thumb"), ("食指", "index"), ("中", "middle"),
                                   ("无名", "ring"), ("小", "pinky"))
             )
-            self.shape.setText(f"手型：{marks}")
+            self.shape.setText(f"手型（估计，仅供参考）：{marks}")
         else:
             self.shape.setText("手型：—")
         label, confidence = self._predict()
