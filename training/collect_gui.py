@@ -628,6 +628,7 @@ def main():
                         help="optional trained model for the live recognition chip")
     parser.add_argument("--threshold", type=float, default=0.6)
     parser.add_argument("--no-pretrained", action="store_true", help="disable the MediaPipe gesture recognizer")
+    parser.add_argument("--select", default="", help="label to select on startup (for live checks)")
     parser.add_argument("--smoke", type=float, default=0.0, help="auto-quit after N seconds (CI)")
     parser.add_argument("--smoke-record", action="store_true", help="record one sample then quit (CI)")
     parser.add_argument("--smoke-train", action="store_true", help="train once then quit (CI)")
@@ -653,6 +654,10 @@ def main():
         raise SystemExit("no gestures selected")
     window = CollectWindow(gestures, args.out, args.samples, args.window, args.camera,
                            args.model, args.threshold, use_pretrained=not args.no_pretrained)
+    if args.select:
+        labels = [gesture["label"] for gesture in gestures]
+        if args.select in labels:
+            window._select(labels.index(args.select))
     window.setWindowTitle(f"Card Depths · 手势采集 · {args.stage}")
     window.show()
     if args.shot:
