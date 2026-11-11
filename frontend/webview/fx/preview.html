@@ -17,6 +17,9 @@
       <option value="hit-spark">hit-spark</option>
       <option value="death-burst">death-burst</option>
       <option value="card-burst">card-burst</option>
+      <option value="block-shield">block-shield</option>
+      <option value="heal-aura">heal-aura</option>
+      <option value="poison-bubble">poison-bubble</option>
     </select>
     <button id="play">play</button>
     <button id="sheet">contact sheet</button>
@@ -29,8 +32,18 @@
     import { hitSpark } from "./effects/hit-spark.js";
     import { deathBurst } from "./effects/death-burst.js";
     import { cardBurst } from "./effects/card-burst.js";
+    import { blockShield } from "./effects/block-shield.js";
+    import { healAura } from "./effects/heal-aura.js";
+    import { poisonBubble } from "./effects/poison-bubble.js";
 
-    const EFFECTS = { "hit-spark": hitSpark, "death-burst": deathBurst, "card-burst": cardBurst };
+    const EFFECTS = {
+      "hit-spark": hitSpark,
+      "death-burst": deathBurst,
+      "card-burst": cardBurst,
+      "block-shield": blockShield,
+      "heal-aura": healAura,
+      "poison-bubble": poisonBubble,
+    };
     const W = 480, H = 270, BG = [16, 16, 24];
     const canvas = document.getElementById("out");
     const ctx = canvas.getContext("2d");
