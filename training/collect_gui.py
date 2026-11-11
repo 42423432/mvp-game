@@ -45,6 +45,14 @@ STAGES = {
     "full": None,
 }
 
+EXPECTED_SHAPE = {
+    "point": "拇指✓ 食指✓ 中✓ 无名✗ 小✗",
+    "thumb_up": "拇指✓ 食指✗ 中✗ 无名✗ 小✗",
+    "fist": "五指收拢（拇指可压外侧）",
+    "rest": "画面里不要有手",
+    "idle_hand": "手在画面里，自然放松（不要握拳/指向）",
+}
+
 
 def load_gestures(path):
     with open(path, encoding="utf-8") as handle:
@@ -165,6 +173,9 @@ class CollectWindow(QMainWindow):
         self.prompt.setWordWrap(True)
         self.prompt.setStyleSheet("color:#cdbd9b;")
         right.addWidget(self.prompt)
+        self.expected = QLabel("")
+        self.expected.setStyleSheet("font-size:12px;color:#ffd977;")
+        right.addWidget(self.expected)
         self.kind = QLabel("")
         self.kind.setStyleSheet("color:#8f7f63;font-size:12px;")
         right.addWidget(self.kind)
@@ -258,6 +269,7 @@ class CollectWindow(QMainWindow):
         self.gesture_name.setText(item["name"])
         self.prompt.setText(item["prompt"])
         self.kind.setText(f"类型：{item['kind']} · 标签：{item['label']} · 意图：{item['intent']}")
+        self.expected.setText("目标手型：" + EXPECTED_SHAPE.get(item["label"], "自由"))
         self._refresh_progress()
         count = self._count()
         state = "已达标，可切下一个" if count >= self.target else f"{count} / {self.target}"
@@ -392,18 +404,49 @@ class CollectWindow(QMainWindow):
         self.auto_clock = time.time()
         self.log.setText(f"录制中… {self.recording_name}（{self.recording_label}）")
 
+    def _recorded_shape(self):
+        frames = []
+        for vector in self.buffer[: self.window_frames]:
+            for hand in range(2):
+                if vector[126 + hand] > 0.5:
+                    frames.append(hand_shape(vector[hand * 63:(hand + 1) * 63].reshape(21, 3)))
+        if not frames:
+            return None
+        return {key: sum(1 for frame in frames if frame[key]) / len(frames) for key in frames[0]}
+
+    def _shape_matches(self, label, shape):
+        if label == "rest":
+            return shape is None
+        if label == "idle_hand":
+            return shape is not None
+        if shape is None:
+            return False
+        if label == "point":
+            return (shape["thumb"] >= 0.6 and shape["index"] >= 0.6 and shape["middle"] >= 0.6
+                    and max(shape["ring"], shape["pinky"]) <= 0.4)
+        if label == "thumb_up":
+            return (shape["thumb"] >= 0.6 and shape["index"] <= 0.3
+                    and max(shape["middle"], shape["ring"], shape["pinky"]) <= 0.4)
+        if label == "fist":
+            return max(shape["index"], shape["middle"], shape["ring"], shape["pinky"]) <= 0.4
+        return True
+
     def _finish_sample(self):
         label = self.recording_label or self._current()["label"]
         name = self.recording_name or self._current()["name"]
-        if len(self.buffer) >= self.window_frames:
+        complete = len(self.buffer) >= self.window_frames
+        shape = self._recorded_shape() if complete else None
+        if complete and self._shape_matches(label, shape):
             sample = np.stack(self.buffer[: self.window_frames])[None].astype(np.float32)
             self.X = np.concatenate([self.X, sample], axis=0)
             self.y = np.append(self.y, label)
             self.counts[label] = self.counts.get(label, 0) + 1
             save_data(self.out_path, self.X, self.y)
             self.log.setText(f"+1 {name}（{self.counts[label]} / {self.target}）")
-        else:
+        elif not complete:
             self.log.setText("采集不完整，已丢弃")
+        else:
+            self.log.setText("手型不符合目标（看右侧「目标手型/手型」），已丢弃")
         self.collecting = False
         self.buffer = []
         self.recording_label = None
