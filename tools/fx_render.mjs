@@ -15,6 +15,7 @@ import { cardBurst } from "../frontend/webview/fx/effects/card-burst.js";
 import { blockShield } from "../frontend/webview/fx/effects/block-shield.js";
 import { healAura } from "../frontend/webview/fx/effects/heal-aura.js";
 import { poisonBubble } from "../frontend/webview/fx/effects/poison-bubble.js";
+import { critBurst } from "../frontend/webview/fx/effects/crit-burst.js";
 
 export const EFFECTS = {
   "hit-spark": hitSpark,
@@ -23,11 +24,16 @@ export const EFFECTS = {
   "block-shield": blockShield,
   "heal-aura": healAura,
   "poison-bubble": poisonBubble,
+  "crit-burst": critBurst,
 };
 
 const BG = [16, 16, 24];
 const SAMPLES = [0.08, 0.22, 0.4, 0.6];
 const CELL = 80;
+// Effects draw a halo wider than their own meta.size (the browser paints them into one 480x270
+// canvas, so nothing is clipped there). Rendering into a padded frame keeps the glow round instead
+// of letting it end on the effect's bounding box and showing a hard square edge.
+const MARGIN = 26;
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -90,7 +96,9 @@ function blit(sheet, sheetW, src, srcW, srcH, dstX, dstY, scale) {
 }
 
 function renderSamples(effect) {
-  const [w, h] = effect.meta.size;
+  const [mw, mh] = effect.meta.size;
+  const w = mw + MARGIN * 2;
+  const h = mh + MARGIN * 2;
   const frames = [];
   const out = new Uint8ClampedArray(w * h * 4);
   for (const frac of SAMPLES) {
@@ -106,17 +114,25 @@ function renderSamples(effect) {
     // The browser places each effect by its anchor (setOffset), so the renderer has to do the same
     // or every effect is drawn clipped into the top-left corner.
     const p = painter(frame);
-    p.setOffset(effect.meta.origin[0], effect.meta.origin[1]);
+    p.setOffset(effect.meta.origin[0] + MARGIN, effect.meta.origin[1] + MARGIN);
     fx.draw(p);
     composite(frame, out, BG);
     frames.push(new Uint8ClampedArray(out));
   }
-  return frames;
+  return { frames, w, h };
 }
 
 export function contactSheet(names, scale = 4) {
   const cols = SAMPLES.length;
-  const cellPx = CELL * scale;
+  // The cell has to fit the largest effect in the sheet: a cell smaller than an effect spills its
+  // bottom rows into the next row's tile and looks like a clipped arc.
+  const biggest = Math.max(...names.map((name) => {
+    const effect = EFFECTS[name];
+    if (!effect) throw new Error(`unknown effect: ${name}`);
+    return Math.max(...effect.meta.size);
+  }));
+  const cell = Math.max(CELL, biggest + 8 + MARGIN * 2);
+  const cellPx = cell * scale;
   const width = cols * cellPx;
   const height = names.length * cellPx;
   const sheet = new Uint8ClampedArray(width * height * 4);
@@ -128,11 +144,10 @@ export function contactSheet(names, scale = 4) {
   }
   names.forEach((name, row) => {
     const effect = EFFECTS[name];
-    if (!effect) throw new Error(`unknown effect: ${name}`);
-    const [w, h] = effect.meta.size;
-    renderSamples(effect).forEach((img, col) => {
-      const dstX = col * cellPx + ((CELL - w) / 2) * scale;
-      const dstY = row * cellPx + ((CELL - h) / 2) * scale;
+    const { frames, w, h } = renderSamples(effect);
+    frames.forEach((img, col) => {
+      const dstX = col * cellPx + ((cell - w) / 2) * scale;
+      const dstY = row * cellPx + ((cell - h) / 2) * scale;
       blit(sheet, width, img, w, h, Math.round(dstX), Math.round(dstY), scale);
     });
   });

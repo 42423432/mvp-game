@@ -105,6 +105,16 @@ test("painter line covers both endpoints", () => {
   assert.equal(f.color[2 * 20 + 10], 0xffffffff);
 });
 
+test("painter glow keeps the brighter of two overlapping lights", () => {
+  const f = createFrame(16, 16);
+  const p = painter(f);
+  p.setOffset(8, 8);
+  p.glow(0, 0, 6, [255, 255, 255], 1);
+  const bright = f.light[8 * 16 + 8];
+  p.glow(0, 0, 6, [255, 0, 0], 0.2); // dimmer: must not punch a hole in the bright one
+  assert.equal(f.light[8 * 16 + 8], bright);
+});
+
 import { Particles, Lights } from "./sim.js";
 
 test("Particles step and expire deterministically", () => {
@@ -203,6 +213,37 @@ test("poison-bubble runs to completion and paints pixels", () => {
   runEffect(poisonBubble);
 });
 
+import { critBurst } from "./effects/crit-burst.js";
+
+test("crit-burst declares a sane meta", () => {
+  assert.ok(critBurst.meta.duration > 0.5);
+  assert.ok(critBurst.meta.size[0] >= 80);
+  assert.ok(critBurst.meta.options.palette.length >= 6);
+});
+
+test("crit-burst runs to completion and paints pixels", () => {
+  runEffect(critBurst);
+});
+
+import { rays, shock, cross, hexRing, orbitSparks } from "./effects/flash.js";
+
+test("flash helpers stay inside the frame and draw something", () => {
+  const f = createFrame(40, 40);
+  const p = painter(f);
+  p.setOffset(20, 20);
+  rays(p, 8, 2, 16, [255, 255, 255], 1);
+  shock(p, 12, [255, 255, 255], 1, 2);
+  cross(p, 0, 0, 5, [255, 255, 255], 1);
+  hexRing(p, 10, [255, 255, 255], 1, 0.3, 2);
+  assert.ok(litCount(f) > 0);
+});
+
+test("orbitSparks spawns the requested number of particles", () => {
+  const ps = Particles(5);
+  orbitSparks(ps, 5, 10, 14, 0.4, [255, 255, 255]);
+  assert.equal(ps.count, 14);
+});
+
 import { effectsFor, CRIT_DAMAGE } from "./plan.js";
 
 const kindOf = (cardId) => ({ strike: "attack", defend: "skill", bash: "power" })[cardId] || "attack";
@@ -215,10 +256,10 @@ test("effectsFor maps enemy damage to a hit-spark", () => {
   assert.equal(out[0].palette, undefined);
 });
 
-test("effectsFor upgrades a big hit to the fire palette", () => {
+test("effectsFor upgrades a big hit to crit-burst", () => {
   const out = effectsFor({ kind: "damage", target: "e1", hp_loss: CRIT_DAMAGE }, kindOf, false);
-  assert.equal(out[0].effect, "hit-spark");
-  assert.ok(Array.isArray(out[0].palette) && out[0].palette.length >= 4);
+  assert.equal(out[0].effect, "crit-burst");
+  assert.equal(out[0].target, "e1");
 });
 
 test("effectsFor ignores damage taken by the player", () => {

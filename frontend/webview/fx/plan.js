@@ -15,7 +15,7 @@ export function effectsFor(event, kindOf = () => "attack", reduceMotion = false)
       if (event.target === "player") return [];
       const hit = event.hp_loss ?? event.amount ?? 0;
       return hit >= CRIT_DAMAGE
-        ? [{ effect: "hit-spark", target: event.target, palette: PAL.fire }]
+        ? [{ effect: "crit-burst", target: event.target }]
         : [{ effect: "hit-spark", target: event.target }];
     }
     case "enemy_died":

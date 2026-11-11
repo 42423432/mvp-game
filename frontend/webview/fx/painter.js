@@ -63,13 +63,21 @@ export function painter(frame) {
       }
     },
     glow(x, y, r, c, k) {
-      // additive light, falling off with distance
+      // additive light, falling off with distance. Overlapping lights keep the brighter value
+      // instead of the last one written: plain overwrite made a dim second light punch a dark hole
+      // through a bright one, which read as a grey blob in the middle of a heal.
       for (let dy = -r; dy <= r; dy++) {
         for (let dx = -r; dx <= r; dx++) {
           const d = Math.sqrt(dx * dx + dy * dy);
           if (d > r) continue;
           const fall = 1 - d / r;
-          put(frame.light, x + dx, y + dy, rgba(c[0], c[1], c[2], Math.round(k * fall * 255)));
+          const a = Math.round(k * fall * 255);
+          if (a <= 0) continue;
+          const px = (x + dx + ox) | 0, py = (y + dy + oy) | 0;
+          if (px < 0 || py < 0 || px >= w || py >= h) continue;
+          const i = py * w + px;
+          if (((frame.light[i] >>> 24) & 0xff) >= a) continue;
+          frame.light[i] = rgba(c[0], c[1], c[2], a);
         }
       }
     },
