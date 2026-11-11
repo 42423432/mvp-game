@@ -7,8 +7,20 @@ import { createFx } from "../fx/index.js";
 import { hitSpark } from "../fx/effects/hit-spark.js";
 import { deathBurst } from "../fx/effects/death-burst.js";
 import { cardBurst } from "../fx/effects/card-burst.js";
+import { blockShield } from "../fx/effects/block-shield.js";
+import { healAura } from "../fx/effects/heal-aura.js";
+import { poisonBubble } from "../fx/effects/poison-bubble.js";
+import { critBurst } from "../fx/effects/crit-burst.js";
 
-const EFFECTS = { "hit-spark": hitSpark, "death-burst": deathBurst, "card-burst": cardBurst };
+const EFFECTS = {
+  "hit-spark": hitSpark,
+  "death-burst": deathBurst,
+  "card-burst": cardBurst,
+  "block-shield": blockShield,
+  "heal-aura": healAura,
+  "poison-bubble": poisonBubble,
+  "crit-burst": critBurst,
+};
 const FX_W = 480, FX_H = 270;
 const BG = [16, 16, 24];
 

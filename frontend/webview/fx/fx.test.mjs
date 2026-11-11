@@ -105,6 +105,16 @@ test("painter line covers both endpoints", () => {
   assert.equal(f.color[2 * 20 + 10], 0xffffffff);
 });
 
+test("painter glow keeps the brighter of two overlapping lights", () => {
+  const f = createFrame(16, 16);
+  const p = painter(f);
+  p.setOffset(8, 8);
+  p.glow(0, 0, 6, [255, 255, 255], 1);
+  const bright = f.light[8 * 16 + 8];
+  p.glow(0, 0, 6, [255, 0, 0], 0.2); // dimmer: must not punch a hole in the bright one
+  assert.equal(f.light[8 * 16 + 8], bright);
+});
+
 import { Particles, Lights } from "./sim.js";
 
 test("Particles step and expire deterministically", () => {
@@ -139,4 +149,137 @@ test("createFx runs an effect to completion", () => {
   while (!fx.done() && frames < 100) { fx.update(1 / 30); fx.draw(painter(f)); frames++; }
   assert.ok(frames > 0);
   assert.ok(fx.done());
+});
+
+// --- shared helpers for the effect-pack tests -------------------------------------------------
+
+function litCount(frame) {
+  let n = 0;
+  for (let i = 0; i < frame.color.length; i++) if (frame.color[i] || frame.light[i]) n++;
+  return n;
+}
+
+function runEffect(effect) {
+  const [w, h] = effect.meta.size;
+  const f = createFrame(w, h);
+  const fx = createFx(effect, {});
+  let paintedFrames = 0;
+  let guard = 0;
+  while (!fx.done() && guard++ < 600) {
+    fx.update(1 / 60);
+    const before = litCount(f);
+    fx.draw(painter(f));
+    if (litCount(f) > before) paintedFrames++;
+  }
+  assert.ok(fx.done(), `${effect.meta.name} never finished`);
+  assert.equal(litCount(f) > 0, true, `${effect.meta.name} drew nothing`);
+  assert.ok(paintedFrames > 0, `${effect.meta.name} painted no new pixels`);
+}
+
+import { blockShield } from "./effects/block-shield.js";
+
+test("block-shield declares a sane meta", () => {
+  assert.ok(blockShield.meta.duration > 0);
+  assert.equal(blockShield.meta.size.length, 2);
+  assert.ok(blockShield.meta.size[0] >= 48);
+  assert.ok(Array.isArray(blockShield.meta.options.palette) && blockShield.meta.options.palette.length >= 4);
+});
+
+test("block-shield runs to completion and paints pixels", () => {
+  runEffect(blockShield);
+});
+
+import { healAura } from "./effects/heal-aura.js";
+
+test("heal-aura declares a sane meta", () => {
+  assert.ok(healAura.meta.duration > 0.5);
+  assert.ok(healAura.meta.size[0] >= 48);
+  assert.ok(healAura.meta.options.palette.length >= 4);
+});
+
+test("heal-aura runs to completion and paints pixels", () => {
+  runEffect(healAura);
+});
+
+import { poisonBubble } from "./effects/poison-bubble.js";
+
+test("poison-bubble declares a sane meta", () => {
+  assert.ok(poisonBubble.meta.duration > 0.5);
+  assert.ok(poisonBubble.meta.size[0] >= 48);
+  assert.ok(poisonBubble.meta.options.palette.length >= 4);
+});
+
+test("poison-bubble runs to completion and paints pixels", () => {
+  runEffect(poisonBubble);
+});
+
+import { critBurst } from "./effects/crit-burst.js";
+
+test("crit-burst declares a sane meta", () => {
+  assert.ok(critBurst.meta.duration > 0.5);
+  assert.ok(critBurst.meta.size[0] >= 80);
+  assert.ok(critBurst.meta.options.palette.length >= 6);
+});
+
+test("crit-burst runs to completion and paints pixels", () => {
+  runEffect(critBurst);
+});
+
+import { rays, shock, cross, hexRing, orbitSparks } from "./effects/flash.js";
+
+test("flash helpers stay inside the frame and draw something", () => {
+  const f = createFrame(40, 40);
+  const p = painter(f);
+  p.setOffset(20, 20);
+  rays(p, 8, 2, 16, [255, 255, 255], 1);
+  shock(p, 12, [255, 255, 255], 1, 2);
+  cross(p, 0, 0, 5, [255, 255, 255], 1);
+  hexRing(p, 10, [255, 255, 255], 1, 0.3, 2);
+  assert.ok(litCount(f) > 0);
+});
+
+test("orbitSparks spawns the requested number of particles", () => {
+  const ps = Particles(5);
+  orbitSparks(ps, 5, 10, 14, 0.4, [255, 255, 255]);
+  assert.equal(ps.count, 14);
+});
+
+import { effectsFor, CRIT_DAMAGE } from "./plan.js";
+
+const kindOf = (cardId) => ({ strike: "attack", defend: "skill", bash: "power" })[cardId] || "attack";
+
+test("effectsFor maps enemy damage to a hit-spark", () => {
+  const out = effectsFor({ kind: "damage", target: "e1", hp_loss: 6 }, kindOf, false);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].effect, "hit-spark");
+  assert.equal(out[0].target, "e1");
+  assert.equal(out[0].palette, undefined);
+});
+
+test("effectsFor upgrades a big hit to crit-burst", () => {
+  const out = effectsFor({ kind: "damage", target: "e1", hp_loss: CRIT_DAMAGE }, kindOf, false);
+  assert.equal(out[0].effect, "crit-burst");
+  assert.equal(out[0].target, "e1");
+});
+
+test("effectsFor ignores damage taken by the player", () => {
+  assert.deepEqual(effectsFor({ kind: "damage", target: "player", hp_loss: 9 }, kindOf, false), []);
+});
+
+test("effectsFor maps a card play to a kind-coloured card-burst", () => {
+  const out = effectsFor({ kind: "card_played", card: "bash" }, kindOf, false);
+  assert.equal(out[0].effect, "card-burst");
+  assert.equal(out[0].target, "player");
+  assert.ok(Array.isArray(out[0].palette));
+});
+
+test("effectsFor maps block, heal and poison", () => {
+  assert.equal(effectsFor({ kind: "block_gain", target: "player", amount: 5 }, kindOf, false)[0].effect, "block-shield");
+  assert.equal(effectsFor({ kind: "heal", target: "player", amount: 6 }, kindOf, false)[0].effect, "heal-aura");
+  assert.equal(effectsFor({ kind: "status", target: "e1", status: "poison", amount: 3 }, kindOf, false)[0].effect, "poison-bubble");
+  assert.deepEqual(effectsFor({ kind: "status", target: "e1", status: "weak", amount: 3 }, kindOf, false), []);
+});
+
+test("effectsFor yields nothing when reduced motion is on", () => {
+  assert.deepEqual(effectsFor({ kind: "damage", target: "e1", hp_loss: 20 }, kindOf, true), []);
 });
