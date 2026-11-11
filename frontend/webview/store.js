@@ -169,7 +169,13 @@ export function createStore() {
   // queue the fx-layer pulls from each frame. "event.card" is the card_id (e.g. "elbow"); hand
   // cards carry both uid and card_id.
   function spawnEffects(events) {
-    const kindOf = (cardId) => (hand.value.find((c) => c.card_id === cardId) || {}).kind || "attack";
+    // Hand cards carry `type` (attack/skill/power), not `kind`; normalizeKind also accepts the
+    // Chinese aliases the deck drawer uses. Reading the wrong field silently made every card-burst
+    // fall back to the attack palette.
+    const kindOf = (cardId) => {
+      const card = hand.value.find((c) => c.card_id === cardId);
+      return normalizeKind(card ? card.type : "attack");
+    };
     const reduce = Boolean(state.settings.reducedMotion);
     for (const event of events) {
       for (const req of effectsFor(event, kindOf, reduce)) state.fx.push(req);
