@@ -82,12 +82,13 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 
 | 特效 | 触发事件 | 观感 |
 |---|---|---|
-| `hit-spark` | 敌人受到伤害 | 红白闪光 + 放射火星；伤害 ≥15 换成 fire 调色板（暴击变体） |
-| `death-burst` | `enemy_died` | 碎片 + 烟 + 光晕 |
-| `card-burst` | `card_played` | 按卡牌类型（攻击/技能/能力）取色的环状爆散 |
-| `block-shield` | 玩家 `block_gain` | 蓝色护盾涟漪（双环 + 上升光点） |
-| `heal-aura` | `heal` | 脚底升起的绿色光点 + 柔和脉冲 |
-| `poison-bubble` | `status`(poison) / `poison` | 黄绿气泡上浮、扩散 |
+| `hit-spark` | 敌人受到伤害 | 白核 + 透镜十字闪光、双层冲击环、8 道短射线、火星与余烬 |
+| `crit-burst` | 单次伤害 ≥ 15 | 更大的白核、12 道长射线、三重冲击环，并在 0.14s 后二次爆裂 |
+| `death-burst` | `enemy_died` | 碎片 + 烟 + 上飘的魂火柱（wisp）+ 冲击环 |
+| `card-burst` | `card_played` | 按卡牌类型（攻击红/技能蓝/能力紫）取色的环 + 环绕火星 + 短射线 |
+| `block-shield` | 玩家 `block_gain` | 双层旋转六边形护盾 + 边缘火星（六边形，避免看成受击） |
+| `heal-aura` | `heal` | 脚底升起的亮色光点 + 柔环 + 三个上升十字光斑 |
+| `poison-bubble` | `status`(poison) / `poison` | 带高光的气泡轮廓上浮 + 顶部破裂 + 绿色薄雾 |
 
 「减少动效」开关现在同时作用于 canvas 层（`effectsFor(..., reduceMotion=true)` 返回空），不再只关 CSS 动画。视觉自检两条路：`node tools/fx_render.mjs --out var/fx/contact-sheet.png` 出 PNG 联系表；`http://127.0.0.1:8090/fx/preview.html` 在真浏览器里逐个播放。
 
