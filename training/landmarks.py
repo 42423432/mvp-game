@@ -155,3 +155,26 @@ def estimate_fingers(points):
     if np.linalg.norm(points[4][:2] - points[9][:2]) > np.linalg.norm(points[3][:2] - points[9][:2]) * 1.15:
         extended += 1
     return extended
+
+
+def hand_shape(points):
+    """Per-finger extension flags for live form feedback (2D heuristic).
+
+    Pointing = index True, thumb False. Thumbs-up = thumb True, index False. This is what the
+    collection window shows so a pointing hand cannot silently be recorded as a thumbs-up.
+    """
+    wrist = points[0][:2]
+
+    def extended(tip, pip):
+        return bool(np.linalg.norm(points[tip][:2] - wrist) > np.linalg.norm(points[pip][:2] - wrist) * 1.12)
+
+    thumb = bool(
+        np.linalg.norm(points[4][:2] - points[9][:2]) > np.linalg.norm(points[3][:2] - points[9][:2]) * 1.15
+    )
+    return {
+        "thumb": thumb,
+        "index": extended(8, 6),
+        "middle": extended(12, 10),
+        "ring": extended(16, 14),
+        "pinky": extended(20, 18),
+    }

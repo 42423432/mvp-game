@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from landmarks import FEATURE_DIM, HandTracker, estimate_fingers, open_camera
+from landmarks import FEATURE_DIM, HandTracker, estimate_fingers, hand_shape, open_camera
 from pretrained import PretrainedGestures
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -176,6 +176,9 @@ class CollectWindow(QMainWindow):
         )
         right.addWidget(self.detection)
         right.addWidget(QLabel("绿色框 = 识别到手势；黄色框 = 检测到手但未判定；无框 = 没手"))
+        self.shape = QLabel("手型：—")
+        self.shape.setStyleSheet("font-size:12px;color:#e8d8b0;")
+        right.addWidget(self.shape)
         self.mapping = QLabel("")
         self.mapping.setWordWrap(True)
         self.mapping.setStyleSheet("color:#8fb9c9;font-size:11px;")
@@ -481,6 +484,16 @@ class CollectWindow(QMainWindow):
         self.tracker.draw(frame, hands)
         self.predict_buffer.append(vector)
         fingers = max((estimate_fingers(points) for points in hands), default=None)
+        if hands:
+            shape = hand_shape(hands[0])
+            marks = " ".join(
+                f"{name}{'✓' if shape[key] else '✗'}"
+                for name, key in (("拇指", "thumb"), ("食指", "index"), ("中", "middle"),
+                                  ("无名", "ring"), ("小", "pinky"))
+            )
+            self.shape.setText(f"手型：{marks}")
+        else:
+            self.shape.setText("手型：—")
         label, confidence = self._predict()
         recognized = label if (label and label != "rest" and confidence >= self.threshold) else None
         pretrained = None

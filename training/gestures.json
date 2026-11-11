@@ -16,7 +16,7 @@
       "gesture": "point",
       "intent": "SelectTarget",
       "kind": "static",
-      "prompt": "食指伸出指向镜头，手掌朝下，保持 0.8 秒"
+      "prompt": "食指伸直、拇指收拢，手正对镜头（不要竖拇指），保持 0.8 秒"
     },
     {
       "label": "palm_push",
@@ -32,7 +32,7 @@
       "gesture": "thumb_up",
       "intent": "Confirm",
       "kind": "static",
-      "prompt": "握拳竖起拇指，保持 0.8 秒"
+      "prompt": "拇指伸直、其余四指收拢，手正对镜头（不要伸食指），保持 0.8 秒"
     },
     {
       "label": "wave_off",
