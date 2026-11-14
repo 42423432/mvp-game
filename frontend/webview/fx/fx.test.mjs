@@ -341,3 +341,47 @@ test("cssTransform emits one transform string", () => {
   const s = cssTransform({ dx: 1.234, dy: -2, rot: 3, sx: 1.01, sy: 0.99, flash: 0 });
   assert.equal(s, "translate3d(1.23px, -2.00px, 0) rotate(3.00deg) scale(1.010, 0.990)");
 });
+
+// --- ambient motes around characters (fx/ambient.js) ------------------------------------------
+
+import { createField, pickPreset, PRESETS } from "./ambient.js";
+
+test("ambient field reaches a bounded steady state and is deterministic", () => {
+  const a = createField("hero", 7, 120);
+  const b = createField("hero", 7, 120);
+  for (let i = 0; i < 180; i++) {
+    a.update(1 / 60);
+    b.update(1 / 60);
+  }
+  assert.equal(a.count, b.count);
+  assert.ok(a.count > 0, "field must fill up");
+  assert.ok(a.count <= a.capacity, "count " + a.count + " > " + a.capacity);
+});
+
+test("ambient motes are recycled instead of piling up", () => {
+  const f = createField("enemy", 3, 60); // a short body: motes leave the field quickly
+  for (let i = 0; i < 600; i++) f.update(1 / 60);
+  assert.ok(f.count <= f.capacity, "count " + f.count + " > " + f.capacity);
+});
+
+test("ambient draws pixels inside the frame", () => {
+  const f = createField("poison", 11, 100);
+  for (let i = 0; i < 90; i++) f.update(1 / 60);
+  const frame = createFrame(80, 120);
+  const p = painter(frame);
+  p.setOffset(40, 110);
+  f.draw(p);
+  assert.ok(litCount(frame) > 0);
+});
+
+test("each preset keeps its own tint", () => {
+  assert.notDeepEqual(PRESETS.hero.tint, PRESETS.poison.tint);
+  assert.notDeepEqual(PRESETS.enemy.tint, PRESETS.dead.tint);
+});
+
+test("pickPreset follows life and poison", () => {
+  assert.equal(pickPreset(null), "hero");
+  assert.equal(pickPreset({ alive: true, statuses: [] }), "enemy");
+  assert.equal(pickPreset({ alive: true, statuses: [{ key: "poison" }] }), "poison");
+  assert.equal(pickPreset({ alive: false, statuses: [] }), "dead");
+});

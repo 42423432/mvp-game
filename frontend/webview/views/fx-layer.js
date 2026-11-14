@@ -11,6 +11,8 @@ import { blockShield } from "../fx/effects/block-shield.js";
 import { healAura } from "../fx/effects/heal-aura.js";
 import { poisonBubble } from "../fx/effects/poison-bubble.js";
 import { critBurst } from "../fx/effects/crit-burst.js";
+import { createField, pickPreset } from "../fx/ambient.js";
+import { seedOf } from "../fx/pose.js";
 
 const EFFECTS = {
   "hit-spark": hitSpark,
@@ -53,6 +55,41 @@ export const FxLayer = {
       fx.target = req.target;
       this.active.push(fx);
     },
+    // Every character idles a small column of motes. One field per body, created on demand and
+    // dropped when the body leaves the stage, so a fight with three enemies stays at ~40 specks.
+    ambientTargets() {
+      const combat = (this.store.state.view && this.store.state.view.combat) || null;
+      const list = [{ key: "player", preset: "hero" }];
+      for (const enemy of (combat && combat.enemies) || []) {
+        if (enemy && enemy.id) list.push({ key: enemy.id, preset: pickPreset(enemy) });
+      }
+      return list;
+    },
+    drawAmbient(p, dt) {
+      const canvas = this.el();
+      if (!canvas || this.store.state.settings.reducedMotion) return;
+      if (!this._fields) this._fields = new Map();
+      const sx = FX_W / canvas.clientWidth;
+      const sy = FX_H / canvas.clientHeight;
+      const seen = new Set();
+      for (const { key, preset } of this.ambientTargets()) {
+        const rect = this.anchorRect(key);
+        if (!rect) continue;
+        seen.add(key);
+        let field = this._fields.get(key);
+        if (!field || field.preset !== preset) {
+          field = createField(preset, seedOf(key), Math.max(24, rect.h * sy));
+          this._fields.set(key, field);
+        }
+        field.update(dt);
+        // anchor at the feet: motes rise through the body, never out of the floor
+        p.setOffset(rect.x * sx, (rect.y + rect.h / 2) * sy);
+        field.draw(p);
+      }
+      for (const key of [...this._fields.keys()]) {
+        if (!seen.has(key)) this._fields.delete(key);
+      }
+    },
     tick(now) {
       const dt = Math.min(0.05, (now - (this._last || now)) / 1000);
       this._last = now;
@@ -69,6 +106,7 @@ export const FxLayer = {
       if (!ctx) return;
       clearFrame(this._frame);
       const p = painter(this._frame);
+      this.drawAmbient(p, dt);
       const keep = [];
       for (const fx of this.active) {
         // follow the target so hits land even if the layout settles a frame later
