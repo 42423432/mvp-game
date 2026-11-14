@@ -88,7 +88,7 @@ const combat = {
   title: text(".title"),
   cards: q(".card").length,
   enemies: document.querySelectorAll("article.enemy").length,
-  portraits: q("article.enemy .portrait").length,
+  portraits: q("article.enemy .rig-img").length, // character-rig owns the portrait img now
   energy: text(".orb"),
   steps,
 };
