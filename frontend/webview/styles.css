@@ -272,16 +272,6 @@ button { font-family: inherit; color: inherit; }
 
 .hero-wrap { position: relative; margin-top: auto; }
 
-.hero {
-  display: block;
-  width: 108px;
-  height: auto;
-  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.7));
-  transition: filter 240ms var(--ease);
-}
-
-.is-busy .hero { filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.7)) brightness(1.06); }
-
 .orb {
   width: 118px;
   height: 118px;
@@ -360,13 +350,6 @@ button { font-family: inherit; color: inherit; }
 
 .enemy:hover { transform: translateY(calc(var(--depth) - 6px)) scale(var(--shrink)); }
 
-.enemy:hover .portrait { transform: translateY(-3px) scale(1.04); }
-
-.enemy.targeted .portrait {
-  filter: drop-shadow(0 0 16px rgba(240, 180, 41, 0.85)) drop-shadow(0 10px 16px rgba(0, 0, 0, 0.65));
-  transform: translateY(-4px) scale(1.05);
-}
-
 .enemy.targeted .enemy-name { color: #ffe6a8; }
 
 .enemy.dead {
@@ -399,26 +382,52 @@ button { font-family: inherit; color: inherit; }
   pointer-events: none;
 }
 
-.enemy-figure {
+/* ---------- character rigs: a portrait driven by fx/pose.js ---------- */
+
+.rig {
+  position: relative;
   display: block;
-  transform-origin: 50% 100%;
-  animation: enemyBreathe 4.2s ease-in-out infinite;
-}
-
-@keyframes enemyBreathe {
-  0%, 100% { transform: scaleY(1) scaleX(1); }
-  50% { transform: scaleY(1.035) scaleX(0.992); }
-}
-
-.portrait {
-  width: 118px;
-  height: 118px;
   margin: 6px auto 2px;
+  /* the rig rotates/scales around the feet, so it reads as a body standing on the floor */
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+.rig-img {
   display: block;
+  width: 100%;
+  height: 118px;
   object-fit: contain;
   filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.65));
-  transition: transform 200ms var(--ease), filter 200ms var(--ease);
+  transition: filter 180ms var(--ease);
+  user-select: none;
+  -webkit-user-drag: none;
 }
+
+.rig-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 62%;
+  height: 10px;
+  margin-left: -31%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+  transition: opacity 180ms var(--ease);
+  pointer-events: none;
+}
+
+.hero-wrap .rig { margin: 0; }
+
+.hero-wrap .rig-img { height: 132px; }
+
+.enemy:hover .rig-img { filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.7)) brightness(1.05); }
+
+.enemy.targeted .rig-img {
+  filter: drop-shadow(0 0 16px rgba(240, 180, 41, 0.85)) drop-shadow(0 10px 16px rgba(0, 0, 0, 0.65));
+}
+
+.enemy.dead .rig-img { filter: grayscale(0.9) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); }
 
 .intent {
   display: inline-flex;

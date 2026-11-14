@@ -4,11 +4,12 @@ import { FloatLayer } from "./float.js";
 import { LogRibbon } from "./log.js";
 import { DeckPanel } from "./deck.js";
 import { FxLayer } from "./fx-layer.js";
+import { CharacterRig } from "./character-rig.js";
 import { keywordFor } from "../keywords.js";
 
 export const CombatView = {
   props: ["store"],
-  components: { FloatLayer, LogRibbon, DeckPanel, FxLayer },
+  components: { FloatLayer, LogRibbon, DeckPanel, FxLayer, CharacterRig },
   computed: {
     session() {
       return this.store.session.value;
@@ -169,7 +170,7 @@ export const CombatView = {
         </div>
         <div class="hero-wrap">
           <float-layer :store="store" target="player" />
-          <img class="hero" :src="store.assetUrl('player_hero')" alt="挑战者">
+          <character-rig :store="store" target="player" :src="store.assetUrl('player_hero')" alt="挑战者" :width="108" />
         </div>
       </section>
 
@@ -193,8 +194,14 @@ export const CombatView = {
           <div class="enemy-hp">
             <div class="bar"><i :style="{ '--fill': hpPercentOf(enemy) + '%' }"></i><span class="num">{{ enemy.hp }}/{{ enemy.max_hp }}</span></div>
           </div>
-          <div class="enemy-figure" :style="{ animationDelay: (index * 0.45) + 's' }">
-            <img class="portrait" :src="store.assetUrl('enemy_' + enemy.def_id)" :alt="enemy.name">
+          <div class="enemy-figure">
+            <character-rig
+              :store="store"
+              :target="enemy.id"
+              :src="store.assetUrl('enemy_' + enemy.def_id)"
+              :alt="enemy.name"
+              :dead="!enemy.alive"
+            />
           </div>
           <div class="intent" :class="{ hostile: hostile(enemy) }" v-if="enemy.alive && enemy.intent && enemy.intent.label">
             <img :src="intentIcon(enemy)" alt="">

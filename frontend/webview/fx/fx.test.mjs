@@ -283,3 +283,61 @@ test("effectsFor maps block, heal and poison", () => {
 test("effectsFor yields nothing when reduced motion is on", () => {
   assert.deepEqual(effectsFor({ kind: "damage", target: "e1", hp_loss: 20 }, kindOf, true), []);
 });
+
+// --- character rig maths (fx/pose.js) ---------------------------------------------------------
+
+import { idlePose, makeIdle, reactionPose, combinePose, seedOf, DEAD_POSE, REACTIONS, cssTransform } from "./pose.js";
+
+test("idle pose is deterministic per seed and stays subtle", () => {
+  const a = makeIdle(seedOf("e0"));
+  const b = makeIdle(seedOf("e0"));
+  for (const t of [0, 0.7, 3.2]) assert.deepEqual(idlePose(t, a), idlePose(t, b));
+  for (let t = 0; t < 6; t += 0.25) {
+    const p = idlePose(t, a);
+    assert.ok(Math.abs(p.dx) <= 1.1, "dx " + p.dx);
+    assert.ok(p.dy <= 0.01 && p.dy >= -2.8, "dy " + p.dy);
+    assert.ok(Math.abs(p.rot) <= 1.2, "rot " + p.rot);
+    assert.ok(p.sx > 0.98 && p.sx < 1.02, "sx " + p.sx);
+    assert.equal(p.flash, 0);
+  }
+});
+
+test("different characters breathe out of phase", () => {
+  assert.notDeepEqual(idlePose(1.3, makeIdle(seedOf("e0"))), idlePose(1.3, makeIdle(seedOf("e1"))));
+});
+
+test("hurt recoils backwards, flashes and squashes", () => {
+  const mid = reactionPose("hurt", REACTIONS.hurt * 0.35);
+  assert.ok(mid.dx < -1, "must be knocked away from the attacker");
+  assert.ok(mid.flash > 0.3);
+  assert.ok(mid.sy < 1);
+  assert.deepEqual(reactionPose("hurt", REACTIONS.hurt + 0.01), { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, flash: 0 });
+});
+
+test("attack winds up, then lunges forward", () => {
+  const wind = reactionPose("attack", REACTIONS.attack * 0.2);
+  const lunge = reactionPose("attack", REACTIONS.attack * 0.7);
+  assert.ok(wind.dx < 0);
+  assert.ok(lunge.dx > 2);
+  assert.ok(lunge.rot > 0);
+});
+
+test("dead pose topples away from the player instead of shrinking", () => {
+  assert.ok(DEAD_POSE.rot >= 40 && DEAD_POSE.rot <= 70, "falls to the right, not flat across a neighbour");
+  assert.ok(DEAD_POSE.dy > 0 && DEAD_POSE.dx > 0);
+});
+
+test("combinePose clamps and keeps the stronger flash", () => {
+  const p = combinePose(
+    { dx: 20, dy: 0, rot: 0, sx: 1, sy: 1, flash: 0.2 },
+    { dx: 20, dy: 0, rot: -90, sx: 1, sy: 1, flash: 0.8 },
+  );
+  assert.equal(p.dx, 26);
+  assert.equal(p.rot, -80);
+  assert.equal(p.flash, 0.8);
+});
+
+test("cssTransform emits one transform string", () => {
+  const s = cssTransform({ dx: 1.234, dy: -2, rot: 3, sx: 1.01, sy: 0.99, flash: 0 });
+  assert.equal(s, "translate3d(1.23px, -2.00px, 0) rotate(3.00deg) scale(1.010, 0.990)");
+});

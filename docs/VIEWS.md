@@ -92,6 +92,17 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 
 「减少动效」开关现在同时作用于 canvas 层（`effectsFor(..., reduceMotion=true)` 返回空），不再只关 CSS 动画。视觉自检两条路：`node tools/fx_render.mjs --out var/fx/contact-sheet.png` 出 PNG 联系表；`http://127.0.0.1:8090/fx/preview.html` 在真浏览器里逐个播放。
 
+## 人物动态化（character rig）
+
+每个角色（主角 + 每个敌人）都由 `views/character-rig.js` 驱动，姿态数学在 `fx/pose.js`——纯函数、不碰 DOM，所以可以直接单测。
+
+- **待机**：两条频率不同的正弦波叠加（呼吸 + 重心偏移），种子来自角色 id 的哈希，因此同一场战斗里每个敌人的呼吸相位、幅度、倾斜都不同，不会整齐划一地"一起呼吸"。
+- **反应**：四种短促脉冲——受击（后仰 + 闪红 + 压扁）、出牌（先蓄力后前冲）、格挡（下沉展宽）、死亡（向右倒伏，刻意不选 -90°，否则尸体会压到相邻敌人）。
+- **实现**：rAF 里直接写 `style.transform` / `style.filter`，**不走响应式**——每帧改响应式状态会让整个战斗视图每帧重渲染。「减少动效」开关或系统 `prefers-reduced-motion` 生效时整只角色完全静止。
+- **自检**：`node tools/rig_render.mjs var/fx/rig-sheet.png` 输出五条姿态带（idle / hurt / attack / block / dead），不用开浏览器就能判断曲线对不对、倒伏会不会压到邻居。
+
+`tools/web_flow_test.mjs` 的"每个敌人都有立绘"断言已改为数 `.rig-img`（`character-rig` 接管了原来的 `.portrait`）。
+
 ## 视图演进：从三套 Python 视图到一套 Vue 前端
 
 项目的前端实现换过一次，这是"框架可替换"最直接的证据。

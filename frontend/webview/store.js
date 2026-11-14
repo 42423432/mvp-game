@@ -86,6 +86,7 @@ export function createStore() {
     shake: false,
     shuffling: false,
     fx: [],
+    charImpulse: {},
     pauseOpen: false,
     deckOpen: false,
     deckTab: "deck",
@@ -179,6 +180,27 @@ export function createStore() {
     const reduce = Boolean(state.settings.reducedMotion);
     for (const event of events) {
       for (const req of effectsFor(event, kindOf, reduce)) state.fx.push(req);
+    }
+  }
+
+  // Character reactions: views/character-rig.js reads these per target and plays a short impulse.
+  // Kept separate from fx because fx is world-space (canvas) while a rig belongs to one body.
+  function pulseCharacters(events) {
+    const bump = (target, kind) => {
+      if (!target) return;
+      const cur = state.charImpulse[target];
+      state.charImpulse[target] = { kind, seq: (cur ? cur.seq : 0) + 1 };
+    };
+    for (const event of events) {
+      if (event.kind === "damage") {
+        bump(event.target === "player" ? "player" : event.target, "hurt");
+      } else if (event.kind === "card_played") {
+        bump("player", "attack");
+      } else if (event.kind === "block_gain" && event.target === "player") {
+        bump("player", "block");
+      } else if (event.kind === "enemy_died") {
+        bump(event.target, "dead");
+      }
     }
   }
 
@@ -340,6 +362,7 @@ export function createStore() {
       if (state.log.length > 220) state.log.splice(0, state.log.length - 220);
       showFloats(events);
       spawnEffects(events);
+      pulseCharacters(events);
       playCues(events);
       if (events.some((event) => event.kind === "card_played" && event.card === "elbow")) {
         // "man ... what can I say": the second line lands after the first, and a fast repeat
