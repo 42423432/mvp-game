@@ -1,7 +1,7 @@
 // A low-res pixel canvas overlaying the combat stage. It reads store.state.fx (a list of spawn
 // requests), resolves each target's DOM position into canvas coordinates, and steps the active
 // effects with requestAnimationFrame. The canvas is upscaled with image-rendering: pixelated.
-import { createFrame, clearFrame, composite } from "../fx/frame.js";
+import { createFrame, clearFrame, compositeTransparent } from "../fx/frame.js";
 import { painter } from "../fx/painter.js";
 import { createFx } from "../fx/index.js";
 import { hitSpark } from "../fx/effects/hit-spark.js";
@@ -24,7 +24,6 @@ const EFFECTS = {
   "crit-burst": critBurst,
 };
 const FX_W = 480, FX_H = 270;
-const BG = [16, 16, 24];
 
 export const FxLayer = {
   props: ["store"],
@@ -123,7 +122,7 @@ export const FxLayer = {
         }
       }
       this.active = keep;
-      composite(this._frame, this._img.data, BG);
+      compositeTransparent(this._frame, this._img.data);
       ctx.putImageData(this._img, 0, 0);
       this._raf = requestAnimationFrame(this.tick);
     },

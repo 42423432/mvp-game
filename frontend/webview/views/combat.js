@@ -1,15 +1,28 @@
-// Combat screen: reads the ViewModel, emits intents, owns no rules.
+// 战斗屏：读 ViewModel，发意图，自己不拥有任何规则。
+//
+// 构图：左「孤影」（円相 + 顶光 + 墨条命/墨滴势），中「敌阵」（挂轴 + 木杆 + 符纸意图），
+// 右「战报」，下「手札」（和纸卡 + 朱砂费用印）。
 import { input } from "../input.js";
 import { FloatLayer } from "./float.js";
 import { LogRibbon } from "./log.js";
 import { DeckPanel } from "./deck.js";
 import { FxLayer } from "./fx-layer.js";
 import { CharacterRig } from "./character-rig.js";
+import { RunHud, StageBackdrop } from "./chrome.js";
 import { keywordFor } from "../keywords.js";
+
+const INTENT_TONE = {
+  attack: "",
+  attack_multi: "",
+  composite: "",
+  block: "calm",
+  buff: "gold",
+  debuff: "cold",
+};
 
 export const CombatView = {
   props: ["store"],
-  components: { FloatLayer, LogRibbon, DeckPanel, FxLayer, CharacterRig },
+  components: { FloatLayer, LogRibbon, DeckPanel, FxLayer, CharacterRig, RunHud, StageBackdrop },
   computed: {
     session() {
       return this.store.session.value;
@@ -26,11 +39,23 @@ export const CombatView = {
     target() {
       return this.store.state.target;
     },
+    targetName() {
+      const found = this.enemies.find((enemy) => enemy.id === this.target);
+      return found ? found.name : "未选择";
+    },
     hpPercent() {
       return Math.max(0, Math.min(1, this.session.hp / Math.max(1, this.session.max_hp))) * 100;
     },
-    emptySlots() {
+    energySlots() {
+      const max = Math.max(0, Number(this.combat.max_energy) || 0);
+      return Array.from({ length: max }, (_, index) => index + 1);
+    },
+    emptyPotionSlots() {
       return Math.max(0, 3 - (this.session.potions || []).length);
+    },
+    detail() {
+      if (!this.combat) return "";
+      return `第 ${this.combat.turn} 回合`;
     },
   },
   methods: {
@@ -45,16 +70,11 @@ export const CombatView = {
     },
     art(card) {
       // A card may bring its own illustration (the DTO only carries it when the def has one).
-      return this.store.assetUrl(card.art || ("card_art_" + card.kind));
+      return this.store.assetUrl(card.art || "card_art_" + card.kind);
     },
-    intentIcon(enemy) {
+    intentTone(enemy) {
       const kind = (enemy.intent && enemy.intent.kind) || "attack";
-      const map = { attack: "attack", attack_multi: "attack_multi", block: "block", debuff: "debuff", buff: "buff" };
-      return this.store.assetUrl("icon_" + (map[kind] || "attack"));
-    },
-    hostile(enemy) {
-      const kind = (enemy.intent && enemy.intent.kind) || "";
-      return kind === "attack" || kind === "attack_multi" || kind === "composite";
+      return INTENT_TONE[kind] || "";
     },
     hpPercentOf(enemy) {
       return Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.max_hp))) * 100;
@@ -70,43 +90,41 @@ export const CombatView = {
       const total = this.hand.length || 1;
       const offset = index - (total - 1) / 2;
       return {
-        "--rot": `${offset * 2.6}deg`,
-        "--lift": `${Math.abs(offset) * 7}px`,
+        "--i": offset,
         zIndex: 10 + index,
-        marginLeft: index === 0 ? "0" : "-24px",
       };
     },
     play(card, event) {
       if (!this.store.state.busy) this.flight(card, event && event.currentTarget);
       this.store.handleIntent(input.playCard(card.uid));
     },
-    // A thrown card reads as an action; without it the card simply vanishes.
+    // 出牌读作一次挥笔：卡面化成一笔墨痕飞向目标（替代原来那块灰色残影）。
     flight(card, source) {
       if (!source || typeof source.getBoundingClientRect !== "function") return;
+      if (this.store.state.settings.reducedMotion) return;
       const from = source.getBoundingClientRect();
       if (!from.width) return;
 
-      const enemy = card.targeted ? document.querySelector(".enemy.targeted") : null;
+      const enemy = card.targeted ? document.querySelector(".foe.targeted .foe-art") : null;
       const to = enemy ? enemy.getBoundingClientRect() : null;
 
-      const ghost = document.createElement("div");
-      ghost.className = "card-ghost";
-      ghost.style.left = from.left + "px";
-      ghost.style.top = from.top + "px";
-      ghost.style.width = from.width + "px";
-      ghost.style.height = from.height + "px";
-      ghost.style.backgroundImage = `url(${this.store.assetUrl("card_body_" + card.kind)})`;
-      document.body.appendChild(ghost);
+      const slash = document.createElement("div");
+      slash.className = "ink-slash";
+      const sx = from.left + from.width / 2;
+      const sy = from.top + from.height / 2;
+      const tx = to ? to.left + to.width / 2 : sx;
+      const ty = to ? to.top + to.height / 2 : sy - 220;
+      const angle = (Math.atan2(ty - sy, tx - sx) * 180) / Math.PI;
 
-      const dx = to ? to.left + to.width / 2 - (from.left + from.width / 2) : 0;
-      const dy = to ? to.top + to.height / 2 - (from.top + from.height / 2) : -180;
-      const scale = to ? 0.34 : 0.82;
-
-      requestAnimationFrame(() => {
-        ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
-        ghost.style.opacity = "0.12";
-      });
-      window.setTimeout(() => ghost.remove(), 400);
+      slash.style.left = "0px";
+      slash.style.top = "0px";
+      slash.style.setProperty("--fx", `${sx}px`);
+      slash.style.setProperty("--fy", `${sy}px`);
+      slash.style.setProperty("--tx", `${tx}px`);
+      slash.style.setProperty("--ty", `${ty}px`);
+      slash.style.setProperty("--rot", `${angle.toFixed(1)}deg`);
+      document.body.appendChild(slash);
+      window.setTimeout(() => slash.remove(), 420);
     },
     pick(enemy) {
       if (!enemy.alive) return;
@@ -120,64 +138,51 @@ export const CombatView = {
     },
   },
   template: `
-  <div class="stage" :class="{ 'is-busy': store.state.busy, 'is-shaking': store.state.shake }">
-    <fx-layer :store="store" />
-    <div class="bg-vignette" aria-hidden="true"></div>
-    <div class="bg-dust" aria-hidden="true"></div>
-    <div class="bg-runes" aria-hidden="true"></div>
+  <div class="stage combat-stage" :class="{ 'is-busy': store.state.busy, 'is-shaking': store.state.shake }">
+    <stage-backdrop />
 
-    <header class="hud">
-      <div class="hud-left">
-        <div class="title">战斗</div>
-        <div class="subtitle">
-          {{ session.mode }} · 第 {{ session.floor }}/{{ session.floors_total }} 层 ·
-          第 {{ combat.turn }} 回合 · 种子 {{ session.seed }}
-        </div>
-      </div>
-
-      <div class="hud-hp">
-        <div class="hp-label"><span>生命</span><span class="num">{{ session.hp }}/{{ session.max_hp }}</span></div>
-        <div class="bar"><i :style="{ '--fill': hpPercent + '%' }"></i><span class="ticks" aria-hidden="true"></span></div>
-      </div>
-
-      <div class="hud-right">
-        <div class="gold-chip">
-          <img :src="store.assetUrl('icon_coin')" alt="">
-          <span class="num">{{ session.gold }}</span>
-        </div>
-        <div class="relic-row">
-          <span class="relic" v-for="relic in session.relics" :key="relic.id" :title="relic.desc">{{ relic.name }}</span>
-        </div>
-        <deck-panel :store="store" />
-      </div>
-    </header>
+    <run-hud :store="store" title="战斗" :detail="detail" />
 
     <main class="field">
-      <section class="energy">
-        <div class="orb" :style="{ backgroundImage: 'url(' + store.assetUrl('energy_orb') + ')' }">
-          <span class="orb-num">{{ combat.energy }}/{{ combat.max_energy }}</span>
+      <section class="hero-side">
+        <div class="enso" aria-hidden="true"></div>
+        <div class="lantern" aria-hidden="true"></div>
+        <float-layer :store="store" target="player" />
+        <character-rig :store="store" target="player" :src="store.assetUrl('player_hero')" alt="挑战者" :width="128" />
+        <div class="hero-name">挑战者</div>
+
+        <div class="hero-stats">
+          <div class="stat">
+            <span class="stat-k">命</span>
+            <span class="ink-bar hp"><i :style="{ '--fill': hpPercent + '%' }"></i></span>
+            <span class="stat-n">{{ session.hp }}/{{ session.max_hp }}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-k">势</span>
+            <span class="drops">
+              <i v-for="slot in energySlots" :key="slot" :class="{ full: slot <= combat.energy }"></i>
+            </span>
+            <span class="stat-n">{{ combat.energy }}/{{ combat.max_energy }}</span>
+          </div>
+          <div class="statuses" v-if="combat.block || (combat.statuses && combat.statuses.length)">
+            <span class="status ward" v-if="combat.block">格挡 {{ combat.block }}</span>
+            <span class="status" v-for="status in combat.statuses" :key="status.key" :title="statusHelp(status.key)">
+              {{ status.label }} {{ status.amount }}
+            </span>
+          </div>
         </div>
-        <div class="orb-label">能量</div>
-        <div class="piles" :class="{ 'is-shuffling': store.state.shuffling }">
-          <button class="pile-row" type="button" @click="store.openDeck('draw')">抽牌堆 <b class="num">{{ combat.piles.draw }}</b></button>
-          <button class="pile-row" type="button" @click="store.openDeck('discard')">废牌堆 <b class="num">{{ combat.piles.discard }}</b></button>
-          <button class="pile-row" type="button" @click="store.openDeck('exhaust')">消耗堆 <b class="num">{{ combat.piles.exhaust }}</b></button>
-        </div>
-        <div class="player-chips" v-if="combat.statuses && combat.statuses.length">
-          <span class="chip" v-for="status in combat.statuses" :key="status.key" :title="statusHelp(status.key)">
-            {{ status.label }} {{ status.amount }}
-          </span>
-        </div>
-        <div class="hero-wrap">
-          <float-layer :store="store" target="player" />
-          <character-rig :store="store" target="player" :src="store.assetUrl('player_hero')" alt="挑战者" :width="108" />
+
+        <div class="piles">
+          <button class="pile" type="button" @click="store.openDeck('draw')">抽牌 <b class="num">{{ combat.piles.draw }}</b></button>
+          <button class="pile" type="button" @click="store.openDeck('discard')">废牌 <b class="num">{{ combat.piles.discard }}</b></button>
+          <button class="pile" type="button" @click="store.openDeck('exhaust')">消耗 <b class="num">{{ combat.piles.exhaust }}</b></button>
         </div>
       </section>
 
-      <section class="enemies" :class="'count-' + enemies.length">
+      <section class="foes" :class="'count-' + enemies.length">
         <article
-          class="enemy"
-          v-for="(enemy, index) in enemies"
+          class="foe"
+          v-for="enemy in enemies"
           :key="enemy.id"
           :data-id="enemy.id"
           :class="{ targeted: selected(enemy), dead: !enemy.alive }"
@@ -190,32 +195,39 @@ export const CombatView = {
           @keydown.space.prevent="pick(enemy)"
         >
           <float-layer :store="store" :target="enemy.id" />
-          <div class="enemy-name">{{ enemy.name }}</div>
-          <div class="enemy-hp">
-            <div class="bar"><i :style="{ '--fill': hpPercentOf(enemy) + '%' }"></i><span class="num">{{ enemy.hp }}/{{ enemy.max_hp }}</span></div>
+          <div class="rod" aria-hidden="true"></div>
+          <div class="foe-paper">
+            <div class="foe-name">{{ enemy.name }}</div>
+            <div class="foe-hp">
+              <span class="ink-bar slim"><i :style="{ '--fill': hpPercentOf(enemy) + '%' }"></i></span>
+              <b class="num">{{ enemy.hp }}/{{ enemy.max_hp }}</b>
+            </div>
+            <div class="foe-art">
+              <character-rig
+                :store="store"
+                :target="enemy.id"
+                :src="store.assetUrl('enemy_' + enemy.def_id)"
+                :alt="enemy.name"
+                :dead="!enemy.alive"
+              />
+            </div>
+            <div class="foe-intent" v-if="enemy.alive && enemy.intent && enemy.intent.label">
+              <span class="talisman" :class="intentTone(enemy)">{{ enemy.intent.label }}</span>
+            </div>
+            <div class="foe-status">
+              <span class="status ward" v-if="enemy.block">格挡 {{ enemy.block }}</span>
+              <span class="status" v-for="status in enemy.statuses" :key="status.key" :title="statusHelp(status.key)">
+                {{ status.label }} {{ status.amount }}
+              </span>
+            </div>
           </div>
-          <div class="enemy-figure">
-            <character-rig
-              :store="store"
-              :target="enemy.id"
-              :src="store.assetUrl('enemy_' + enemy.def_id)"
-              :alt="enemy.name"
-              :dead="!enemy.alive"
-            />
-          </div>
-          <div class="intent" :class="{ hostile: hostile(enemy) }" v-if="enemy.alive && enemy.intent && enemy.intent.label">
-            <img :src="intentIcon(enemy)" alt="">
-            <span>{{ enemy.intent.label }}</span>
-          </div>
-          <div class="chips">
-            <span class="chip" v-if="enemy.block">格挡 {{ enemy.block }}</span>
-            <span class="chip" v-for="status in enemy.statuses" :key="status.key" :title="statusHelp(status.key)">{{ status.label }} {{ status.amount }}</span>
-          </div>
+          <div class="rod" aria-hidden="true"></div>
         </article>
       </section>
 
-      <aside class="log-dock">
-        <log-ribbon :store="store" :limit="7" />
+      <aside class="battle-log">
+        <div class="log-title">战报</div>
+        <log-ribbon :store="store" :limit="12" />
       </aside>
     </main>
 
@@ -231,48 +243,41 @@ export const CombatView = {
           :title="item.desc"
           @click="drink(item)"
         >
-          <img :src="store.assetUrl('icon_potion')" alt="">
+          <span class="dot"></span>
           <span>{{ item.name }}</span>
         </button>
-        <div class="potion empty" v-for="slot in emptySlots" :key="'empty' + slot">
-          <img :src="store.assetUrl('icon_potion')" alt="">
-          <span>空槽</span>
-        </div>
+        <div class="potion empty" v-for="slot in emptyPotionSlots" :key="'empty' + slot"><span>空槽</span></div>
       </div>
 
       <div class="hand" :style="{ '--n': hand.length }">
         <div class="card-slot" v-for="(card, index) in hand" :key="card.uid" :style="slotStyle(index)">
           <button
-            class="card"
+            class="hand-card"
             type="button"
-            :class="[card.kind, { unplayable: !card.playable }]"
-            :style="{ backgroundImage: 'url(' + body(card) + ')' }"
+            :class="[card.kind, { unplayable: !card.playable, photo: card.art }]"
             :aria-label="card.name + ' 费用 ' + card.cost + ' ' + card.desc"
             :title="card.flavor || card.desc"
             @click="play(card, $event)"
           >
-            <span class="glow" v-if="card.glow" :style="{ backgroundImage: 'url(' + store.assetUrl('card_glow_' + card.glow) + ')' }"></span>
-            <span class="frame" :style="{ backgroundImage: 'url(' + frame(card) + ')' }"></span>
+            <span class="cost num">{{ card.cost }}</span>
             <span class="art" :style="{ backgroundImage: 'url(' + art(card) + ')' }"></span>
-            <span class="gem num">{{ card.cost }}</span>
-            <span class="kind-glyph" :style="{ backgroundImage: 'url(' + glyph(card) + ')' }"></span>
-            <span class="name">{{ card.name }}</span>
-            <span class="desc">{{ card.desc }}</span>
-            <span class="foot"><span>{{ card.kindLabel }}</span><span>[{{ index + 1 }}]</span></span>
+            <span class="cname">{{ card.name }}</span>
+            <span class="cdesc">{{ card.desc }}</span>
+            <span class="ckind">{{ card.kindLabel.slice(0, 1) }}</span>
             <span class="blocked" v-if="!card.playable">能量不足</span>
           </button>
         </div>
       </div>
 
-      <div class="actions">
-        <button class="btn primary" type="button" @click="endTurn">结束回合 [E]</button>
-        <div class="hint" v-if="target">目标：{{ (enemies.find(e => e.id === target) || {}).name }}</div>
-        <div class="hint" v-else>点击敌人选择目标</div>
+      <div class="hand-right">
+        <div class="target-hint">目标 · <b>{{ targetName }}</b></div>
+        <button class="seal-btn tall" type="button" @click="endTurn">终回合</button>
+        <div class="key-hint">[E] 结束回合 · 1-9 出牌</div>
         <div class="error" v-if="store.state.error">{{ store.state.error }}</div>
       </div>
     </footer>
 
-    <div class="banner" v-if="store.state.banner">{{ store.state.banner }}</div>
+    <fx-layer :store="store" />
   </div>
   `,
 };

@@ -1,4 +1,4 @@
-// Deck viewer and pile browser.
+// 牌组与牌堆：册页 + 书签。
 //
 // The list is grouped by card type (攻击 / 技能 / 能力) instead of showing one row per copy:
 // identical cards merge into a single row with ×N, and each group header carries its count.
@@ -78,6 +78,7 @@ export const DeckPanel = {
       牌组 {{ deck.length }}
     </button>
 
+    <teleport to="body">
     <div class="deck-sheet" v-if="open" role="dialog" aria-label="牌组与牌堆">
       <div class="deck-head">
         <span>牌组 / 牌堆</span>
@@ -116,6 +117,7 @@ export const DeckPanel = {
 
       <p class="deck-note">{{ note }}</p>
     </div>
+    </teleport>
   </div>
   `,
 };
