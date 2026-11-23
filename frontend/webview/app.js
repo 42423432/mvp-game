@@ -8,6 +8,7 @@ import { ChoicesView } from "./views/choices.js";
 import { MenuView } from "./views/menu.js";
 import { GameoverView } from "./views/gameover.js";
 import { PauseView } from "./views/pause.js";
+import { BossIntro, FloorVeil, ReshuffleVeil, TurnBanner } from "./views/chrome.js";
 import * as audio from "./audio.js";
 import { watchOtherTabs } from "./session.js";
 
@@ -29,18 +30,21 @@ const UnknownView = {
     <div class="fallback">
       <h2>这一屏还没有 Web 版</h2>
       <p>后端返回的界面是 <code>{{ (store.state.view || {}).screen }}</code>。</p>
-      <button class="btn" type="button" v-if="(store.state.view || {}).choices && store.state.view.choices.length"
+      <button class="ghost-btn" type="button" v-if="(store.state.view || {}).choices && store.state.view.choices.length"
               @click="continueRun">
         继续
       </button>
-      <button class="btn" type="button" @click="store.toMenu()">回菜单</button>
+      <button class="ghost-btn" type="button" @click="store.toMenu()">回菜单</button>
     </div>
   </div>
   `,
 };
 
 createApp({
-  components: { CombatView, ChoicesView, MenuView, GameoverView, PauseView, UnknownView },
+  components: {
+    CombatView, ChoicesView, MenuView, GameoverView, PauseView, UnknownView,
+    FloorVeil, BossIntro, TurnBanner, ReshuffleVeil,
+  },
   data() {
     return { store: markRaw(store) };
   },
@@ -105,6 +109,12 @@ createApp({
       <p class="error" v-if="bootError">{{ bootError }}</p>
     </div>
   </div>
+
+  <floor-veil :store="store" />
+  <boss-intro :store="store" />
+  <turn-banner :store="store" />
+  <reshuffle-veil :store="store" />
+  <div class="banner" v-if="store.state.banner">{{ store.state.banner }}</div>
 
   <pause-view v-if="store.state.pauseOpen" :store="store" />
   <p class="other-tab" v-if="store.state.otherTab" @click="store.clearOtherTab()">

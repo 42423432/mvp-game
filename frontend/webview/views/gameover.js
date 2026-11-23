@@ -1,9 +1,12 @@
-// 结算 screen for victory / defeat: the run's ledger, not just four numbers.
+// 结算屏：一张摊开的残卷账本，而不是四个数字。
 import { DeckPanel } from "./deck.js";
+import { StageBackdrop } from "./chrome.js";
+
+const MODE_LABELS = { classic: "经典", daily: "日挑战", endless: "无尽" };
 
 export const GameoverView = {
   props: ["store"],
-  components: { DeckPanel },
+  components: { DeckPanel, StageBackdrop },
   computed: {
     session() {
       return this.store.session.value;
@@ -27,7 +30,7 @@ export const GameoverView = {
     },
     meta() {
       const session = this.session;
-      const mode = { classic: "经典", daily: "日挑战", endless: "无尽" }[session.mode] || session.mode || "";
+      const mode = MODE_LABELS[session.mode] || session.mode || "";
       return [
         mode,
         `种子 ${session.seed ?? "?"}`,
@@ -46,25 +49,27 @@ export const GameoverView = {
     },
   },
   template: `
-  <div class="stage gameover-stage" :class="victory ? 'win' : 'lose'">
-    <div class="bg-vignette" aria-hidden="true"></div>
-    <div class="bg-dust" aria-hidden="true"></div>
+  <div class="stage result-stage" :class="victory ? 'win' : 'lose'">
+    <stage-backdrop />
 
-    <div class="result">
-      <div class="stamp">{{ victory ? "通关" : "倒下" }}</div>
-      <p class="result-sub">{{ victory ? "你走到了深渊的尽头" : "深渊吞下了又一个挑战者" }}</p>
-      <p class="result-meta">{{ meta }}</p>
+    <div class="result-scroll">
+      <div class="result-head">
+        <div class="result-stamp" :class="{ lose: !victory }">{{ victory ? "通关" : "倒下" }}</div>
+        <div class="result-title">战绩</div>
+        <p class="result-sub">{{ victory ? "你走到了深渊的尽头" : "深渊吞下了又一个挑战者" }}</p>
+        <p class="result-meta">{{ meta }}</p>
+      </div>
 
-      <div class="stat-grid">
-        <div class="stat" v-for="item in stats" :key="item.label">
-          <span class="stat-label">{{ item.label }}</span>
-          <span class="stat-value">{{ item.value }}</span>
+      <div class="ledger">
+        <div class="ledger-row" v-for="item in stats" :key="item.label">
+          <span class="ledger-label">{{ item.label }}</span>
+          <span class="ledger-value">{{ item.value }}</span>
         </div>
       </div>
 
       <div class="result-actions">
-        <button class="btn primary" type="button" @click="again">再来一局</button>
-        <button class="btn" type="button" @click="menu">回菜单</button>
+        <button class="seal-btn" type="button" @click="again">再来一局</button>
+        <button class="ghost-btn" type="button" @click="menu">回菜单</button>
         <deck-panel :store="store" />
       </div>
     </div>

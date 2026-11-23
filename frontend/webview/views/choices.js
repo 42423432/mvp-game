@@ -1,8 +1,9 @@
-// Generic options screen: map nodes, rewards, relic picks, shop rows, campfire, events,
-// treasure and the 结算 restart option all arrive as the same `choices` array.
+// 通用选项屏：地图节点、奖励、遗物、商店、篝火、宝藏、事件与结算的「再来一局」
+// 在后端都是同一个 choices 数组；这里只按 kind 换外观，不解释任何规则。
 import { input } from "../input.js";
 import { LogRibbon } from "./log.js";
 import { DeckPanel } from "./deck.js";
+import { RunHud, StageBackdrop } from "./chrome.js";
 
 const HEADINGS = {
   map: "路线选择",
@@ -12,17 +13,36 @@ const HEADINGS = {
   campfire: "篝火",
   treasure: "宝藏",
   outcome: "结算",
+  event: "遭遇",
 };
+
+// 小标题只做气质，不承载信息（信息在 HUD 与选项里）。
+const KICKERS = {
+  map: "向下",
+  reward: "拾取",
+  relic_reward: "遗物",
+  shop: "商市",
+  campfire: "休整",
+  treasure: "宝藏",
+  outcome: "落定",
+  event: "遭遇",
+};
+
+const CARD_SCREENS = new Set(["reward"]);
+const ROUTE_SCREENS = new Set(["map"]);
 
 export const ChoicesView = {
   props: ["store"],
-  components: { LogRibbon, DeckPanel },
+  components: { LogRibbon, DeckPanel, RunHud, StageBackdrop },
   computed: {
     session() {
       return this.store.session.value;
     },
     view() {
       return this.store.state.view || {};
+    },
+    screen() {
+      return this.view.screen || "";
     },
     story() {
       return this.store.story.value;
@@ -31,18 +51,28 @@ export const ChoicesView = {
       return this.store.choices.value;
     },
     heading() {
-      if (this.story) return this.story.name;
-      return HEADINGS[this.view.screen] || this.view.screen || "";
+      // HUD 上只写界面类别；事件名由挂轴自己写，避免同一个名字出现三次。
+      return HEADINGS[this.screen] || this.screen || "";
     },
-    hpPercent() {
-      return Math.max(0, Math.min(1, this.session.hp / Math.max(1, this.session.max_hp))) * 100;
+    storyTitle() {
+      return this.story ? this.story.name : "";
+    },
+    kicker() {
+      if (this.story) return KICKERS.event;
+      return KICKERS[this.screen] || "";
+    },
+    isMap() {
+      return ROUTE_SCREENS.has(this.screen);
+    },
+    isShop() {
+      return this.screen === "shop";
+    },
+    cardLayout() {
+      return CARD_SCREENS.has(this.screen) || this.choices.some((choice) => choice.kind === "upgrade_card");
     },
     floors() {
       const total = Number(this.session.floors_total) || 0;
       return Array.from({ length: total }, (_, index) => index + 1);
-    },
-    isMap() {
-      return this.view.screen === "map";
     },
   },
   methods: {
@@ -50,75 +80,84 @@ export const ChoicesView = {
       if (choice.enabled === false) return;
       this.store.handleIntent(input.chooseOption(choice.index));
     },
-    cardBody(choice) {
-      return this.store.assetUrl("card_body_" + choice.card.kind);
+    cardArt(choice) {
+      return this.store.assetUrl(choice.card.art || "card_art_" + choice.card.kind);
+    },
+    // 商店把价格写进 detail 的首段（"60 金币 · ..."）；只做显示，不改文案。
+    price(choice) {
+      const match = /^(\d+)\s*金币/.exec(String(choice.detail || ""));
+      return match ? match[1] : "";
+    },
+    detailText(choice) {
+      return String(choice.detail || "").replace(/^\d+\s*金币\s*·\s*/, "");
+    },
+    optionClass(choice) {
+      return {
+        disabled: choice.enabled === false,
+        "card-option": Boolean(choice.card) && this.screen !== "shop",
+        "relic-option": choice.kind === "relic",
+      };
     },
   },
   template: `
-  <div class="stage choice-stage" :class="{ 'is-busy': store.state.busy }">
-    <div class="bg-vignette" aria-hidden="true"></div>
-    <div class="bg-dust" aria-hidden="true"></div>
-    <div class="bg-runes" aria-hidden="true"></div>
+  <div class="stage choice-stage">
+    <stage-backdrop />
+    <run-hud :store="store" :title="heading" />
 
-    <header class="hud">
-      <div class="hud-left">
-        <div class="title">{{ heading }}</div>
-        <div class="subtitle">
-          {{ session.mode }} · 第 {{ session.floor }}/{{ session.floors_total }} 层 · 牌组 {{ session.deck_size }}
+    <main class="field choice-field">
+      <div class="choice-body" :class="{ 'has-route': isMap }">
+        <div class="route" v-if="isMap" aria-hidden="true">
+          <span
+            class="route-node"
+            v-for="n in floors"
+            :key="n"
+            :class="{ done: n < session.floor, current: n === session.floor, boss: n === session.floors_total }"
+          >{{ n }}</span>
+        </div>
+
+        <div class="choice-main">
+          <div class="choice-head" v-if="!story">
+            <span class="choice-kicker" v-if="kicker">{{ kicker }}</span>
+            <h2 class="choice-title">{{ heading }}</h2>
+          </div>
+
+          <div class="story-scroll" v-if="story">
+            <div class="story-title">{{ storyTitle }}</div>
+            <p class="story-text">{{ story.text }}</p>
+          </div>
+
+          <div class="options" :class="{ cards: cardLayout, grid: !cardLayout && !isShop }">
+            <button
+              class="option"
+              type="button"
+              v-for="choice in choices"
+              :key="choice.index"
+              :disabled="choice.enabled === false"
+              :class="optionClass(choice)"
+              :data-kind="choice.kind"
+              @click="pick(choice)"
+            >
+              <span class="price num" v-if="price(choice)">{{ price(choice) }}</span>
+              <span class="option-cost num" v-if="choice.card">{{ choice.card.cost }}</span>
+              <span
+                class="option-card"
+                v-if="choice.card"
+                :style="{ backgroundImage: 'url(' + cardArt(choice) + ')' }"
+                aria-hidden="true"
+              ></span>
+              <span class="option-body">
+                <span class="option-label">{{ choice.label }}</span>
+                <span class="option-detail" v-if="choice.detail">{{ detailText(choice) }}</span>
+                <span class="option-flavor" v-if="choice.card && choice.card.flavor">{{ choice.card.flavor }}</span>
+              </span>
+              <span class="option-index num" v-if="choice.index < 9">{{ choice.index + 1 }}</span>
+            </button>
+          </div>
+
+          <div class="error" v-if="store.state.error">{{ store.state.error }}</div>
+          <log-ribbon :store="store" :limit="3" v-if="!isMap" />
         </div>
       </div>
-
-      <div class="hud-hp">
-        <div class="hp-label"><span>生命</span><span class="num">{{ session.hp }}/{{ session.max_hp }}</span></div>
-        <div class="bar"><i :style="{ '--fill': hpPercent + '%' }"></i><span class="ticks" aria-hidden="true"></span></div>
-      </div>
-
-      <div class="hud-right">
-        <div class="gold-chip">
-          <img :src="store.assetUrl('icon_coin')" alt="">
-          <span class="num">{{ session.gold }}</span>
-        </div>
-        <div class="relic-row">
-          <span class="relic" v-for="relic in session.relics" :key="relic.id" :title="relic.desc">{{ relic.name }}</span>
-        </div>
-        <deck-panel :store="store" />
-      </div>
-    </header>
-
-    <main class="field center">
-      <p class="story" v-if="story">{{ story.text }}</p>
-
-      <div class="route" v-if="isMap" aria-hidden="true">
-        <span
-          class="route-node"
-          v-for="n in floors"
-          :key="n"
-          :class="{ done: n < session.floor, current: n === session.floor, boss: n === session.floors_total }"
-        >{{ n }}</span>
-      </div>
-
-      <div class="options">
-        <button
-          class="option"
-          type="button"
-          v-for="choice in choices"
-          :key="choice.index"
-          :disabled="choice.enabled === false"
-          :class="[{ disabled: choice.enabled === false }, 'choice-' + choice.kind]"
-          @click="pick(choice)"
-        >
-          <span class="option-card" v-if="choice.card" :style="{ backgroundImage: 'url(' + cardBody(choice) + ')' }"></span>
-          <span class="option-body">
-            <span class="option-label">{{ choice.label }}</span>
-            <span class="option-detail" v-if="choice.detail">{{ choice.detail }}</span>
-            <span class="option-flavor" v-if="choice.card && choice.card.flavor">{{ choice.card.flavor }}</span>
-          </span>
-          <span class="option-index num" v-if="choice.index < 9">{{ choice.index + 1 }}</span>
-        </button>
-      </div>
-
-      <div class="error" v-if="store.state.error">{{ store.state.error }}</div>
-      <log-ribbon :store="store" :limit="3" />
     </main>
   </div>
   `,

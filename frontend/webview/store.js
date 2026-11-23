@@ -32,6 +32,11 @@ const CUE_BY_KIND = {
   defeat: "defeat",
 };
 
+// The four bosses live in backend/domain/enemies.py (BOSS_POOL). The DTO carries def_id only,
+// so the frontend mirrors that list: it decides nothing about rules, only whether to play the
+// entrance staging. A mismatch degrades to "no entrance", never to a wrong fight.
+const BOSS_IDS = new Set(["depth_lord", "corrupted_bishop", "capybara", "hachimi"]);
+
 export function normalizeKind(value) {
   return KIND_ALIASES[String(value || "").trim().toLowerCase()] || "attack";
 }
@@ -67,6 +72,9 @@ export function createStore() {
   let shakeTimer = 0;
   let quoteTimer = 0;
   let shuffleTimer = 0;
+  let floorTimer = 0;
+  let bossTimer = 0;
+  let turnTimer = 0;
 
   const pointer = loadRunPointer();
 
@@ -94,6 +102,18 @@ export function createStore() {
     pointer,
     continueInfo: describeRun(pointer),
     otherTab: false,
+    // Pure staging state: derived from the DTO, never sent back to the server.
+    floorSeen: 0,
+    floorShow: false,
+    floorNum: 1,
+    floorSeq: 0,
+    bossToken: "",
+    bossShow: false,
+    bossName: "",
+    bossSeq: 0,
+    turnShow: false,
+    turnNum: 0,
+    turnSeq: 0,
   });
 
   const session = computed(() => (state.view && state.view.session) || {});
@@ -228,15 +248,65 @@ export function createStore() {
     bannerTimer = window.setTimeout(() => (state.banner = ""), 1100);
   }
 
+  // Staging cues. They read the DTO and never write to it; with "reduce motion" on, nothing plays.
+  const still = () => Boolean(state.settings.reducedMotion);
+
+  function showFloor(floor) {
+    if (!floor || still()) return;
+    state.floorNum = floor;
+    state.floorSeq += 1;
+    state.floorShow = true;
+    window.clearTimeout(floorTimer);
+    floorTimer = window.setTimeout(() => (state.floorShow = false), 1650);
+  }
+
+  function showBoss(name) {
+    if (!name || still()) return;
+    state.bossName = name;
+    state.bossSeq += 1;
+    state.bossShow = true;
+    window.clearTimeout(bossTimer);
+    bossTimer = window.setTimeout(() => (state.bossShow = false), 1950);
+  }
+
+  function showTurn(turn) {
+    if (!turn || still()) return;
+    state.turnNum = turn;
+    state.turnSeq += 1;
+    state.turnShow = true;
+    window.clearTimeout(turnTimer);
+    turnTimer = window.setTimeout(() => (state.turnShow = false), 1250);
+  }
+
   function sync(payload) {
     state.view = payload.state || payload;
+
+    // 层数降临：只在层数真正变化时演一次（新开一局时 first floor 也算）。
+    const floor = Number((session.value && session.value.floor) || 0);
+    if (floor && floor !== state.floorSeen) {
+      state.floorSeen = floor;
+      if (!state.menu) showFloor(floor);
+    }
+
     const turn = combat.value ? combat.value.turn : 0;
     if (turn && turn !== state.turn) {
       state.turn = turn;
-      if (screen.value === "combat") banner(`第 ${turn} 回合`);
+      if (screen.value === "combat") showTurn(turn);
     } else if (!turn) {
       state.turn = 0;
     }
+
+    // 首领登场：同一场战斗只演一次；战斗结束（没有 boss）时清空令牌。
+    const foes = combat.value ? combat.value.enemies || [] : [];
+    const boss = foes.find((enemy) => BOSS_IDS.has(enemy.def_id));
+    const token = boss ? foes.map((enemy) => enemy.id).join(",") : "";
+    if (boss && token !== state.bossToken) {
+      state.bossToken = token;
+      showBoss(boss.name);
+    } else if (!boss) {
+      state.bossToken = "";
+    }
+
     if (!state.target || !aliveEnemies.value.some((enemy) => enemy.id === state.target)) {
       state.target = aliveEnemies.value.length ? aliveEnemies.value[0].id : null;
     }
@@ -250,6 +320,11 @@ export function createStore() {
     state.turn = 0;
     state.pauseOpen = false;
     state.deckOpen = false;
+    state.floorSeen = 0;
+    state.bossToken = "";
+    state.floorShow = false;
+    state.bossShow = false;
+    state.turnShow = false;
     state.busy = true;
     try {
       // daily owns its own seed on the backend, so we must not send one.
@@ -281,6 +356,11 @@ export function createStore() {
     state.turn = 0;
     state.pauseOpen = false;
     state.deckOpen = false;
+    state.floorSeen = 0;
+    state.bossToken = "";
+    state.floorShow = false;
+    state.bossShow = false;
+    state.turnShow = false;
     try {
       const payload = await api.state(saved.sessionId);
       const sessionBlock = (payload.state || {}).session || {};
@@ -307,6 +387,11 @@ export function createStore() {
     state.error = "";
     state.pauseOpen = false;
     state.deckOpen = false;
+    state.floorSeen = 0;
+    state.bossToken = "";
+    state.floorShow = false;
+    state.bossShow = false;
+    state.turnShow = false;
   }
 
   // Abandoning is the only action that forgets the pointer: everything else keeps it.

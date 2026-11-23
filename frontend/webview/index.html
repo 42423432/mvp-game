@@ -3,10 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Card Depths · 卡牌深渊</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="theme-color" content="#050507">
+  <title>墨渊 · 卡牌深渊</title>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/ink.css">
+  <link rel="stylesheet" href="styles/screens.css">
+  <link rel="stylesheet" href="styles/motion.css">
 </head>
 <body>
+  <!-- 毛边滤镜：朱印与木牌的边缘靠它才不像 CSS 方块 -->
+  <svg class="defs" aria-hidden="true" focusable="false">
+    <filter id="rough" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06 0.11" numOctaves="3" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="rough-lg" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02 0.045" numOctaves="4" seed="3" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
   <div id="app"></div>
   <script src="vendor/vue.global.prod.js"></script>
   <script type="module" src="app.js"></script>

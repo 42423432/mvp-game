@@ -14,9 +14,18 @@ export const CharacterRig = {
     dead: { type: Boolean, default: false },
     width: { type: Number, default: 118 },
   },
+  data() {
+    return { missing: false };
+  },
+  watch: {
+    src() {
+      this.missing = false;
+    },
+  },
   template: `
   <div class="rig" ref="box" :style="{ width: width + 'px' }">
-    <img class="rig-img" :src="src" :alt="alt" draggable="false">
+    <img v-if="!missing" class="rig-img" :src="src" :alt="alt" draggable="false" @error="missing = true">
+    <div v-else class="rig-glyph" :title="alt" aria-hidden="true">{{ (alt || '？').slice(0, 1) }}</div>
     <div class="rig-shadow" aria-hidden="true"></div>
   </div>
   `,
