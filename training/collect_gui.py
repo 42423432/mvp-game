@@ -102,6 +102,7 @@ class CollectWindow(QMainWindow):
         self.std = None
         self.model_status = "未加载模型"
         self.pretrained_status = "未加载预训练"
+        self.feature_mode = "flat"
         self.predict_buffer = deque(maxlen=window)
         self._detection_state = None
         self._detection_text = ""
@@ -313,6 +314,7 @@ class CollectWindow(QMainWindow):
 
             checkpoint = torch.load(self.model_path, map_location="cpu", weights_only=False)
             self.labels = checkpoint["labels"]
+            self.feature_mode = checkpoint.get("feature_mode", "flat")
             self.mean = np.array(checkpoint["mean"], dtype=np.float32)
             self.std = np.array(checkpoint["std"], dtype=np.float32)
             self.model = GestureMLP(int(checkpoint["input_dim"]), len(self.labels))
@@ -384,10 +386,16 @@ class CollectWindow(QMainWindow):
         if self.model is None or len(self.predict_buffer) < self.window_frames:
             return None, 0.0
         import torch
+        from features import geometry_features
 
-        window = (np.stack(self.predict_buffer)[None].astype(np.float32) - self.mean) / self.std
+        window = np.stack(self.predict_buffer).astype(np.float32)
+        if self.feature_mode == "geom":
+            features = geometry_features(window)[None]
+        else:
+            features = window[None].reshape(1, -1)
+        features = (features - self.mean) / self.std
         with torch.no_grad():
-            probabilities = torch.softmax(self.model(torch.from_numpy(window)), dim=1)[0].numpy()
+            probabilities = torch.softmax(self.model(torch.from_numpy(features)), dim=1)[0].numpy()
         index = int(probabilities.argmax())
         return self.labels[index], float(probabilities[index])
 

@@ -182,6 +182,8 @@ def main():
                         help="class weights for the cross-entropy loss")
     parser.add_argument("--augment", type=int, default=2,
                         help="extra augmented copies of the training split (0 disables)")
+    parser.add_argument("--features", choices=("flat", "geom"), default="geom",
+                        help="flat = raw landmark windows; geom = 3D joint angles/distances summary")
     args = parser.parse_args()
 
     if not os.path.exists(args.data):
@@ -210,16 +212,25 @@ def main():
 
     window = X.shape[1]
     frame_dim = X.shape[2]
-    input_dim = int(window * frame_dim)
-    mean = X[train_idx].mean(axis=(0, 1), keepdims=False)
-    std = X[train_idx].std(axis=(0, 1), keepdims=False) + 1e-6
-    Xn = (X - mean) / std
+    X_train_raw, y_train_aug = augment_split(X[train_idx], y_index[train_idx], args.augment, rng)
+    if args.features == "geom":
+        from features import geometry_features_batch
 
-    X_train_aug, y_train_aug = augment_split(
-        Xn[train_idx], y_index[train_idx], args.augment, rng
-    )
-    train_ds = TensorDataset(torch.from_numpy(X_train_aug), torch.from_numpy(y_train_aug))
-    val_ds = TensorDataset(torch.from_numpy(Xn[val_idx]), torch.from_numpy(y_index[val_idx]))
+        F_train = geometry_features_batch(X_train_raw)
+        F_val = geometry_features_batch(X[val_idx])
+        feature_mode = "geom"
+    else:
+        F_train = X_train_raw.reshape(len(X_train_raw), -1)
+        F_val = X[val_idx].reshape(len(val_idx), -1)
+        feature_mode = "flat"
+    mean = F_train.mean(axis=0)
+    std = F_train.std(axis=0) + 1e-6
+    F_train = (F_train - mean) / std
+    F_val = (F_val - mean) / std
+    input_dim = int(F_train.shape[1])
+
+    train_ds = TensorDataset(torch.from_numpy(F_train.astype(np.float32)), torch.from_numpy(y_train_aug))
+    val_ds = TensorDataset(torch.from_numpy(F_val.astype(np.float32)), torch.from_numpy(y_index[val_idx]))
     train_loader = DataLoader(train_ds, batch_size=min(args.batch, len(train_ds)), shuffle=True)
     val_loader = DataLoader(val_ds, batch_size=min(args.batch, len(val_ds)))
 
@@ -229,6 +240,7 @@ def main():
     criterion = nn.CrossEntropyLoss(weight=weights)
     optimiser = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=1e-4)
     print(f"train windows {len(train_idx)} -> augmented {len(train_ds)} (x{args.augment + 1}); "
+          f"features {feature_mode} dim {input_dim}; "
           f"class weights {None if weights is None else [round(float(w), 2) for w in weights]}")
 
     best_score = -1.0
@@ -274,6 +286,7 @@ def main():
         "window": window,
         "input_dim": input_dim,
         "frame_dim": frame_dim,
+        "feature_mode": feature_mode,
         "mean": mean.tolist(),
         "std": std.tolist(),
         "val_acc": float(val_acc),

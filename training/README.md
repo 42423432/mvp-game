@@ -107,7 +107,8 @@
 也可以直接在采集窗口点 **「训练并重载 (T)」**：后台跑 `train.py`，完成后自动重载模型，
 不用关窗；日志会显示 `val_acc` / 混淆矩阵的进度。
 
-- 模型：128×24 → 512 → 256 → N 类 MLP（小数据集够用，CPU 秒级）。
+- 模型：默认 `--features geom`：从 3D 关键点算手指关节角/指尖距离/掌心法向，24 帧统计成 272 维，再进 MLP；
+  `--features flat` 回退到原始 24×128 展平。checkpoint 里记录 `feature_mode`，采集窗口/`live.py` 自动按它预处理。
 - 默认对训练集做 **sqrt 类别权重**（`--balance none|sqrt|inverse`）和 **3 倍数据增强**
   （时间平移/抖动/缩放/镜像/速度缩放，`--augment N`，0 关闭）；验证集不增强。
 - 输出 `training/models/gesture_mlp.pt` 与同名 `.json`（标签、均值/方差、混淆矩阵、每类召回/精确率）。

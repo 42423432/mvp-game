@@ -18,6 +18,7 @@ from landmarks import HandTracker, open_camera, target_from_hands
 from train import GestureMLP
 from fusion import fuse_point
 from pretrained import PretrainedGestures
+from features import geometry_features
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -33,6 +34,7 @@ class WebcamSource:
         checkpoint = torch.load(model_path, map_location="cpu", weights_only=False)
         self.labels = checkpoint["labels"]
         self.window = int(checkpoint["window"])
+        self.feature_mode = checkpoint.get("feature_mode", "flat")
         self.mean = np.array(checkpoint["mean"], dtype=np.float32)
         self.std = np.array(checkpoint["std"], dtype=np.float32)
         self.model = GestureMLP(int(checkpoint["input_dim"]), len(self.labels))
@@ -56,9 +58,14 @@ class WebcamSource:
     def _predict(self):
         if len(self.buffer) < self.window:
             return "rest", 0.0
-        window = (np.stack(self.buffer)[None].astype(np.float32) - self.mean) / self.std
+        window = np.stack(self.buffer).astype(np.float32)
+        if self.feature_mode == "geom":
+            features = geometry_features(window)[None]
+        else:
+            features = window[None].reshape(1, -1)
+        features = (features - self.mean) / self.std
         with torch.no_grad():
-            logits = self.model(torch.from_numpy(window))
+            logits = self.model(torch.from_numpy(features))
         probabilities = torch.softmax(logits, dim=1)[0].numpy()
         index = int(probabilities.argmax())
         return self.labels[index], float(probabilities[index])
