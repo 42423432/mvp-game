@@ -16,6 +16,8 @@ import torch
 
 from landmarks import HandTracker, open_camera, target_from_hands
 from train import GestureMLP
+from fusion import fuse_point
+from pretrained import PretrainedGestures
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -27,7 +29,7 @@ from frontend.input.gesture import GestureInput  # noqa: E402
 class WebcamSource:
     name = "webcam-hand-landmarks"
 
-    def __init__(self, model_path, camera=0, threshold=0.6):
+    def __init__(self, model_path, camera=0, threshold=0.6, use_pretrained=True, fusion_threshold=0.7):
         checkpoint = torch.load(model_path, map_location="cpu", weights_only=False)
         self.labels = checkpoint["labels"]
         self.window = int(checkpoint["window"])
@@ -41,6 +43,13 @@ class WebcamSource:
         if not self.cap.isOpened():
             raise SystemExit("camera did not open")
         self.threshold = threshold
+        self.fusion_threshold = fusion_threshold
+        self.pretrained = None
+        if use_pretrained:
+            try:
+                self.pretrained = PretrainedGestures()
+            except Exception as exc:  # noqa: BLE001
+                print("pretrained unavailable:", exc)
         self.buffer = deque(maxlen=self.window)
         self.closed = False
 
@@ -64,11 +73,17 @@ class WebcamSource:
                 hands = self.tracker.process(frame)
                 self.buffer.append(self.tracker.vector(hands))
                 label, confidence = self._predict()
-                gesture = label if label != "rest" and confidence >= self.threshold else None
+                fusion = None
+                gesture = label if label not in ("rest", "idle_hand") and confidence >= self.threshold else None
+                if gesture is None and self.pretrained is not None:
+                    fusion = fuse_point(label, confidence, self.pretrained.recognize(frame), self.fusion_threshold)
+                    if fusion is not None:
+                        gesture, confidence, _ = fusion
                 target = target_from_hands(hands, frame.shape[1]) if gesture in ("point", "pinch") else None
                 self.tracker.draw(frame, hands)
                 cv2.rectangle(frame, (0, 0), (frame.shape[1], 78), (18, 14, 10), -1)
-                cv2.putText(frame, f"{label} {confidence:.2f}", (14, 32),
+                shown = "point*" if fusion else label
+                cv2.putText(frame, f"{shown} {confidence:.2f}", (14, 32),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.9, (240, 200, 60), 2)
                 cv2.putText(frame, "Q quit", (14, 62),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.55, (230, 220, 200), 1)
@@ -81,6 +96,8 @@ class WebcamSource:
             self.cap.release()
             cv2.destroyAllWindows()
             self.tracker.close()
+            if self.pretrained is not None:
+                self.pretrained.close()
 
     def stop(self):
         self.closed = True
@@ -91,13 +108,18 @@ def main():
     parser.add_argument("--model", default=os.path.join(HERE, "models", "gesture_mlp.pt"))
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--threshold", type=float, default=0.6)
+    parser.add_argument("--fusion-threshold", type=float, default=0.7,
+                        help="pretrained Pointing_Up score needed to rescue rest/idle_hand")
+    parser.add_argument("--no-pretrained", action="store_true", help="disable the fallback recogniser")
     parser.add_argument("--stable", type=int, default=3, help="frames before an intent fires")
     parser.add_argument("--cooldown", type=int, default=6)
     args = parser.parse_args()
     if not os.path.exists(args.model):
         raise SystemExit(f"no model at {args.model}; run train.py first")
 
-    source = WebcamSource(args.model, args.camera, args.threshold)
+    source = WebcamSource(args.model, args.camera, args.threshold,
+                          use_pretrained=not args.no_pretrained,
+                          fusion_threshold=args.fusion_threshold)
     gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown)
     print("live. Q in the preview to quit. Intents print below with 3-frame stability.\n")
 

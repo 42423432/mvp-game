@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from landmarks import FEATURE_DIM, HandTracker, estimate_fingers, hand_shape, open_camera
 from pretrained import PretrainedGestures
+from fusion import fuse_point
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -80,7 +81,7 @@ def save_data(path, X, y):
 
 class CollectWindow(QMainWindow):
     def __init__(self, gestures, out_path, target, window, camera, model_path="", threshold=0.6,
-                 use_pretrained=True):
+                 use_pretrained=True, fusion_threshold=0.7):
         super().__init__()
         self.setWindowTitle("Card Depths · 手势采集")
         self.resize(1060, 640)
@@ -90,6 +91,7 @@ class CollectWindow(QMainWindow):
         self.window_frames = window
         self.model_path = model_path
         self.threshold = threshold
+        self.fusion_threshold = fusion_threshold
         self.use_pretrained = use_pretrained
         self.pretrained = None
         self.training = False
@@ -507,18 +509,25 @@ class CollectWindow(QMainWindow):
         else:
             self.shape.setText("手型：—")
         label, confidence = self._predict()
-        recognized = label if (label and label != "rest" and confidence >= self.threshold) else None
+        negative = label in ("rest", "idle_hand")
+        recognized = label if (label and not negative and confidence >= self.threshold) else None
+        source = "self" if recognized else ""
         pretrained = None
         raw = ""
-        if recognized is None and self.pretrained is not None:
+        if self.pretrained is not None and (recognized is None or negative):
             found = self.pretrained.recognize(frame)
             if found:
                 raw, score, mapped = max(found, key=lambda item: item[1])
                 if score >= self.threshold and mapped:
                     pretrained = (mapped, score, raw)
+                fusion = fuse_point(label, confidence, found, self.fusion_threshold)
+                if fusion is not None:
+                    label, confidence, source = fusion
+                    recognized = label
         self._draw_indicator(frame, hands, recognized, confidence, label, fingers, pretrained)
         if recognized:
-            text = f"识别：{label}  {confidence:.2f}（自训练）"
+            tag = "融合" if source == "fusion" else "自训练"
+            text = f"识别：{label}  {confidence:.2f}（{tag}）"
             style = ("font-size:14px;font-weight:700;color:#39ff88;padding:6px 8px;"
                      "border:1px solid #2f6f4a;border-radius:6px;background:#12201a;")
             state = "rec"
@@ -627,6 +636,8 @@ def main():
     parser.add_argument("--model", default=os.path.join(HERE, "models", "gesture_mlp.pt"),
                         help="optional trained model for the live recognition chip")
     parser.add_argument("--threshold", type=float, default=0.6)
+    parser.add_argument("--fusion-threshold", type=float, default=0.7,
+                        help="pretrained Pointing_Up score needed to rescue rest/idle_hand")
     parser.add_argument("--no-pretrained", action="store_true", help="disable the MediaPipe gesture recognizer")
     parser.add_argument("--select", default="", help="label to select on startup (for live checks)")
     parser.add_argument("--smoke", type=float, default=0.0, help="auto-quit after N seconds (CI)")
@@ -653,7 +664,8 @@ def main():
     if not gestures:
         raise SystemExit("no gestures selected")
     window = CollectWindow(gestures, args.out, args.samples, args.window, args.camera,
-                           args.model, args.threshold, use_pretrained=not args.no_pretrained)
+                           args.model, args.threshold, use_pretrained=not args.no_pretrained,
+                           fusion_threshold=args.fusion_threshold)
     if args.select:
         labels = [gesture["label"] for gesture in gestures]
         if args.select in labels:

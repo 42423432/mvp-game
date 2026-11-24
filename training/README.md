@@ -69,6 +69,10 @@
 （`pinch`、`fingers_1`、`fingers_3`、`palm_push`、`wave_off`、`swipe_left/right`、`rest`）
 仍然要采集样本并训练自模型（绿色框）。
 
+**融合兜底**：手正对镜头做指向时，自模型常判成 `rest`/`idle_hand`；此时如果预训练
+`Pointing_Up` 的置信度 ≥ `--fusion-threshold`（默认 0.7），就改判为 `point`，界面显示
+「识别：point（融合）」，`live.py` 的预览标 `point*`。规则见 `training/fusion.py`。
+
 ## 2. 采数据
 
 推荐用 PySide6 窗口（能看到摄像头画面、手部关键点、当前手势和进度）：
