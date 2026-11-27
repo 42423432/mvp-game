@@ -185,12 +185,12 @@ gesture_data.npz
   y: <U32   (N,)            标签，如 pinch / fist / rest
 ```
 
-数据质量：当前默认是**严格一指版** `gesture_data_t.npz`（421 条）：
-去掉非 rest 的无手样本；`fingers_1` 只保留“食指伸出、拇指内扣、其余三指收拢”的样本，
-纯拇指归 `thumb_up`，食指+中指归 `fingers_2`，食指带拇指伸出的不计入。
-`gesture_mlp_t.pt` 的 `val_bal 0.871`，`fingers_1` 1.00/1.00，但只有 19 条有效样本。
-原始 453 条备份在 `gesture_data_backup_before_strict_clean.npz`；继续补严格一指用
-`collect_gui.py --only fingers_1 --samples 40`。
+数据质量：默认 `gesture_data_u.npz`（428 条）：
+去掉 15 条全零（无关键点）样本；`fingers_1` 保留 26 条“食指伸出、其余三指收拢”的样本。
+拇指是否被 `hand_shape` 标成“伸出”**不作为过滤依据**：那 7 条“带拇指”样本的拇指尖到食指根
+距离是 0.255，和 19 条严格样本的 0.225 几乎一样，是 2D 阈值误判，姿势本身没问题。
+`gesture_mlp_u.pt` 的 `val_bal 0.899`，`fingers_1` 1.00/1.00。
+原始 453 条备份在 `gesture_data_backup_before_strict_clean.npz`。
 
 ## 6. 已知限制
 
