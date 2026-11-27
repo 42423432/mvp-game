@@ -2,16 +2,17 @@
 
 ## 1. 意图词表（只有 8 个，这是"换输入很便宜"的原因）
 
-| 意图 | 载荷 | 键盘 | 语音示例 | 手势 |
+| 意图 | 载荷 | 键盘 | 语音示例 | 手势（离散方案） |
 |---|---|---|---|---|
-| `PlayCard` | `ref`（序号或 uid） | `1`-`9` / 点击卡牌 | 出牌第一张 / 打出打击 | 指向卡牌 + 捏合 |
-| `SelectTarget` | `target` | `t` / 点击敌人 | 打左边的 | 手掌指向敌人 |
+| `PlayCard` | `ref`（序号或 uid） | `1`-`9` / 点击卡牌 | 出牌第一张 / 打出打击 | 竖 1–5 指选牌 + 竖拇指确认 |
+| `SelectTarget` | `target` | `t` / 点击敌人 | 打左边的 | 左右滑切换目标 |
 | `EndTurn` | — | `e` | 结束回合 | 双手外推 |
+| `UsePotion` | `index` + `target` | （预留） | 喝药水 | 张开手掌 → 竖指选槽 → 竖拇指 |
 | `ChooseOption` | `index` | `1`-`9`（非战斗屏） | 选择第二个 | 竖 1/2/3 指 |
 | `Confirm` | — | `y` | 确认 / 对 | 竖拇指 |
 | `Cancel` | — | `c` | 取消 / 算了 | 摆手 |
-| `Navigate` | `direction` | （预留） | 下一张 / 上一张 | 左右挥 |
-| `Pause` | — | `q` | 暂停 / 退出 | 握拳 |
+| `Navigate` | `direction` | （预留） | 下一张 / 上一张 | 左右滑（非战斗） |
+| `Pause` | — | `q` | 暂停 / 退出 | 握拳（长按） |
 
 ## 2. 四个适配器
 
@@ -20,7 +21,23 @@
 | `frontend/input/keyboard.py` | 完整可用 | 终端与 tkinter 共用同一套键位映射 |
 | `frontend/input/scripted.py` | 完整可用 | JSON 剧本回放（测试、教学、演示） |
 | `frontend/input/voice.py` + `voice_grammar.py` | 完整可用 | 中文关键词语法（30+ 句式）+ 转写源；不需要麦克风 |
-| `frontend/input/gesture.py` + `gesture_mapper.py` | 完整可用 | 关键点/手势帧 → 意图，带 3 帧稳定判定与冷却 |
+| `frontend/input/gesture.py` + `gesture_mapper.py` | 完整可用 | 单帧/回放 → 意图（旧映射，供 `fixtures/gestures` 回放） |
+| `frontend/input/gesture_commands.py` | 新增 | **离散手势状态机**：选卡/切目标/药水模式/确认，产出意图 + HUD 状态 |
+
+## 2.1 离散手势方案（战斗）
+
+不做“手当鼠标”，手势当遥控器按钮：数字选、滑动换、拇指确认。
+
+```
+竖 2 指（选中第 2 张）→ 右滑（目标切到右边敌人）→ 竖拇指（打出）
+```
+
+- 选卡/切目标/开药水模式只改本地状态，不提交命令；**只有竖拇指/捏合会真正执行**
+- 目标由左右滑在存活敌人间循环，HUD 显示当前目标
+- 药水：张开手掌进入药水模式 → 竖 1/2/3 指选槽 → 竖拇指使用 → 自动退出
+- 摆手清空选择；握拳长按暂停；双手外推结束回合
+- 状态机在 `frontend/input/gesture_commands.py`，校验脚本 `tools/gesture_commands_check.py`
+
 
 ## 3. 去抖与置信度
 

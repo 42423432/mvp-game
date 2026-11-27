@@ -254,6 +254,16 @@ export const CombatView = {
         </div>
       </div>
 
+      <div class="gesture-legend" aria-label="手势方案">
+        <b>手势</b>
+        <span>1–5 选牌</span>
+        <span>← → 换目标</span>
+        <span>竖拇指 确认</span>
+        <span>双手外推 结束回合</span>
+        <span>握拳 暂停</span>
+        <span>摆手 取消</span>
+      </div>
+
       <div class="actions">
         <button class="btn primary" type="button" @click="endTurn">结束回合 [E]</button>
         <div class="hint" v-if="target">目标：{{ (enemies.find(e => e.id === target) || {}).name }}</div>

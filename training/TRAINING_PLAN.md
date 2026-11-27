@@ -179,7 +179,7 @@
 & 'D:\Anaconda3\envs\torch\python.exe' training/train.py --epochs 30
 
 # 4) 实机试跑（还没模型就先跳过）
-& 'D:\Anaconda3\envs\torch\python.exe' training/live.py
+& 'D:\Anaconda3\envs\torch\python.exe' tools/live_gesture.py
 ```
 
 采集窗口里 **SPACE** 录一条、**N** 切下一条、**Q** 退出；勾选「自动采集」可连续录。

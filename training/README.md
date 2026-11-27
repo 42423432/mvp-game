@@ -118,7 +118,7 @@
 ## 4. 实时试跑
 
 ```powershell
-& 'D:\Anaconda3\envs\torch\python.exe' training/live.py
+& 'D:\Anaconda3\envs\torch\python.exe' tools/live_gesture.py
 ```
 
 - 每帧滑窗预测，连续 3 帧同标签才触发意图（复用 `GestureInput`），打印：

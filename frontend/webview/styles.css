@@ -1464,6 +1464,25 @@ html[data-reduced-motion="on"] .showcase img { animation-name: showcase-fade; }
   100% { opacity: 0; }
 }
 
+/* ---------- gesture legend (combat footer) ---------- */
+
+.gesture-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 2px;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.gesture-legend b {
+  color: #ffd977;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
 /* ---------- meta level (title screen) ---------- */
 
 .profile-card {

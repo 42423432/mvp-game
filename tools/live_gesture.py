@@ -1,14 +1,20 @@
-"""Live recognition: webcam -> model -> existing GestureInput -> semantic intents.
+"""Live recognition: webcam -> model -> GestureInput / gesture commander.
 
 The model emits one label per frame window; GestureInput (frontend/input/gesture.py) does the
-3-frame stability check and cooldown, then maps to the same intents the keyboard uses. This is the
-integration proof: no presenter or mapper changes.
+3-frame stability check and cooldown, then maps to the same intents the keyboard uses. This is a
+tool, not a package: tools/ is allowed to import both training and frontend for integration demos.
 """
 
 import argparse
 import os
 import sys
 from collections import deque
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+TRAINING = os.path.join(ROOT, "training")
+sys.path.insert(0, ROOT)
+sys.path.insert(0, TRAINING)
 
 import cv2
 import numpy as np
@@ -19,10 +25,6 @@ from train import GestureMLP
 from fusion import fuse_point
 from pretrained import PretrainedGestures
 from features import geometry_features
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, ROOT)
 
 from frontend.input.gesture import GestureInput  # noqa: E402
 
@@ -112,7 +114,7 @@ class WebcamSource:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default=os.path.join(HERE, "models", "gesture_mlp.pt"))
+    parser.add_argument("--model", default=os.path.join(TRAINING, "models", "gesture_mlp.pt"))
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--threshold", type=float, default=0.6)
     parser.add_argument("--fusion-threshold", type=float, default=0.7,
