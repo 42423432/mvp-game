@@ -185,10 +185,12 @@ gesture_data.npz
   y: <U32   (N,)            标签，如 pinch / fist / rest
 ```
 
-数据质量：`gesture_data_q.npz` 是清理版（425 条）：去掉非 rest 的无手样本，
-并去掉 `fingers_1` 里明显不是“只伸食指”的样本。用它训练出的 `gesture_mlp_q.pt`
-`val_bal 0.885`，默认模型已指向它。原始 463 条仍保留在 `gesture_data.npz`；
-重训清理版要用 `--data training/data/gesture_data_q.npz`，否则会回到噪声数据。
+数据质量：当前默认是**严格一指版** `gesture_data_t.npz`（421 条）：
+去掉非 rest 的无手样本；`fingers_1` 只保留“食指伸出、拇指内扣、其余三指收拢”的样本，
+纯拇指归 `thumb_up`，食指+中指归 `fingers_2`，食指带拇指伸出的不计入。
+`gesture_mlp_t.pt` 的 `val_bal 0.871`，`fingers_1` 1.00/1.00，但只有 19 条有效样本。
+原始 453 条备份在 `gesture_data_backup_before_strict_clean.npz`；继续补严格一指用
+`collect_gui.py --only fingers_1 --samples 40`。
 
 ## 6. 已知限制
 

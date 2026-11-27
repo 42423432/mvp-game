@@ -80,7 +80,7 @@
       "gesture": "fingers_1",
       "intent": "ChooseOption 1",
       "kind": "static",
-      "prompt": "只伸出食指；拇指、中指、无名指、小指全部收拢，不要竖拇指，保持 0.8 秒"
+      "prompt": "只伸出食指；拇指内扣，中指、无名指、小指收拢，保持 0.8 秒"
     },
     {
       "label": "fingers_2",
