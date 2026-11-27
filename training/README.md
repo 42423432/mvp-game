@@ -130,6 +130,17 @@ EndTurn                 conf=0.91 src=gesture raw=palm_push
 
 - `--threshold 0.7` 更保守；`--cooldown 8` 降低连击。
 
+### 4.1 指挥官演示（本地模拟战斗）
+
+```powershell
+& 'D:\Anaconda3\envs\torch\python.exe' tools/live_gesture.py --commander
+```
+
+- 摄像头识别 + 键盘注入手势：`1–5` 选牌、`a/d` 切目标、`t` 确认、`p` 结束回合、`f` 暂停、`w` 取消、`o` 药水模式
+- 预览底部显示 `sel / tgt / pot`；动作打到 `MockCombat`（本地假战斗），控制台打印“选中/出牌/结束回合”
+- 键盘手势会重复 3 帧以满足稳定性判定；摄像头识别照常
+- 状态机在 `frontend/input/gesture_commands.py`；接真后端只需把 `MockCombat` 换成 HTTP/WS 客户端
+
 ## 5. 数据格式
 
 ```text

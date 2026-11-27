@@ -27,12 +27,115 @@ from pretrained import PretrainedGestures
 from features import geometry_features
 
 from frontend.input.gesture import GestureInput  # noqa: E402
+from frontend.input.gesture_commands import GestureCommander  # noqa: E402
+from frontend.input import intents as intentlib  # noqa: E402
+
+KEY_GESTURES = {
+    ord("1"): "fingers_1",
+    ord("2"): "fingers_2",
+    ord("3"): "fingers_3",
+    ord("4"): "fingers_4",
+    ord("5"): "fingers_5",
+    ord("a"): "swipe_left",
+    ord("d"): "swipe_right",
+    ord("t"): "thumb_up",
+    ord("p"): "palm_push",
+    ord("f"): "fist",
+    ord("w"): "wave_off",
+    ord("o"): "open_palm",
+}
+
+
+class GestureEvent:
+    def __init__(self, raw, confidence):
+        self.raw = raw
+        self.confidence = confidence
+
+
+def raw_event(frame):
+    """Mapper for GestureInput that keeps the raw gesture instead of translating it."""
+    gesture = (frame or {}).get("gesture")
+    if not gesture:
+        return None
+    return GestureEvent(gesture, float((frame or {}).get("confidence", 0.9)))
+
+
+class MockCombat:
+    """A tiny local battle so the commander can be exercised before wiring the real server."""
+
+    def __init__(self):
+        self.turn = 1
+        self.target = "e1"
+        self.potions = ["heal", "power", "shield"]
+        self.enemies = [
+            {"id": "e1", "name": "史莱姆", "alive": True, "hp": 24},
+            {"id": "e2", "name": "盗贼", "alive": True, "hp": 22},
+            {"id": "e3", "name": "弓手", "alive": True, "hp": 20},
+        ]
+        self.hand = []
+        self._refill()
+
+    def _refill(self):
+        names = ["打击", "防御", "重击", "连击", "蓄力"]
+        self.hand = [
+            {"uid": self.turn * 10 + index, "name": names[index], "playable": True,
+             "targeted": index in (0, 2, 3)}
+            for index in range(5)
+        ]
+
+    def snapshot(self):
+        return {
+            "screen": "combat",
+            "hand": list(self.hand),
+            "enemies": list(self.enemies),
+            "target": self.target,
+            "potions": list(self.potions),
+        }
+
+    def apply(self, intent):
+        if intent is None:
+            return "仅选择"
+        if intent.kind == intentlib.PLAY_CARD:
+            position = int(intent.payload.get("ref", 0)) - 1
+            if not 0 <= position < len(self.hand):
+                return "无效卡位"
+            card = self.hand.pop(position)
+            target = intent.payload.get("target")
+            if target:
+                for enemy in self.enemies:
+                    if enemy["id"] == target:
+                        enemy["hp"] -= 6
+                        if enemy["hp"] <= 0:
+                            enemy["alive"] = False
+            return f"打出 {card['name']} -> {target or '无目标'}"
+        if intent.kind == intentlib.END_TURN:
+            self.turn += 1
+            self._refill()
+            alive = [enemy for enemy in self.enemies if enemy["alive"]]
+            if not alive:
+                for enemy in self.enemies:
+                    enemy["alive"] = True
+                    enemy["hp"] = 24
+                self.turn = 1
+            return f"结束回合 -> 第 {self.turn} 回合"
+        if intent.kind == intentlib.USE_POTION:
+            index = int(intent.payload.get("index", 0))
+            if 0 <= index < len(self.potions):
+                return f"使用药水 {self.potions.pop(index)}"
+            return "无效药水槽"
+        if intent.kind == intentlib.PAUSE:
+            return "暂停（模拟）"
+        if intent.kind == intentlib.CANCEL:
+            return "取消"
+        return intent.kind
+
 
 
 class WebcamSource:
     name = "webcam-hand-landmarks"
 
-    def __init__(self, model_path, camera=0, threshold=0.6, use_pretrained=True, fusion_threshold=0.7):
+    def __init__(self, model_path, camera=0, threshold=0.6, use_pretrained=True, fusion_threshold=0.7,
+                 status=None):
         checkpoint = torch.load(model_path, map_location="cpu", weights_only=False)
         self.labels = checkpoint["labels"]
         self.window = int(checkpoint["window"])
@@ -56,6 +159,8 @@ class WebcamSource:
                 print("pretrained unavailable:", exc)
         self.buffer = deque(maxlen=self.window)
         self.closed = False
+        self.status = status
+        self.forced_gesture = None
 
     def _predict(self):
         if len(self.buffer) < self.window:
@@ -96,9 +201,28 @@ class WebcamSource:
                             cv2.FONT_HERSHEY_SIMPLEX, 0.9, (240, 200, 60), 2)
                 cv2.putText(frame, "Q quit", (14, 62),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.55, (230, 220, 200), 1)
+                if self.status is not None:
+                    state = self.status()
+                    line = (f"sel {state['selected_card'] or '-'} | tgt {state['target_name'] or '-'} | "
+                            f"pot {'ON' if state['potion_mode'] else 'off'}")
+                    cv2.putText(frame, line, (14, frame.shape[0] - 10),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (120, 220, 255), 1)
+                    cv2.putText(frame, "1-5 sel  a/d tgt  t ok  p end  f pause  w cancel  o potion",
+                                (14, frame.shape[0] - 30),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (210, 190, 150), 1)
                 cv2.imshow("gesture live", frame)
-                if (cv2.waitKey(1) & 0xFF) in (27, ord("q")):
+                key = cv2.waitKey(1) & 0xFF
+                if key in (27, ord("q")):
                     break
+                if key in KEY_GESTURES:
+                    self.forced_gesture = [KEY_GESTURES[key], 3]
+                if self.forced_gesture is not None:
+                    gesture = self.forced_gesture[0]
+                    confidence = 1.0
+                    fusion = None
+                    self.forced_gesture[1] -= 1
+                    if self.forced_gesture[1] <= 0:
+                        self.forced_gesture = None
                 yield {"gesture": gesture, "confidence": confidence, "target": target}
         finally:
             self.closed = True
@@ -120,20 +244,45 @@ def main():
     parser.add_argument("--fusion-threshold", type=float, default=0.7,
                         help="pretrained Pointing_Up score needed to rescue rest/idle_hand")
     parser.add_argument("--no-pretrained", action="store_true", help="disable the fallback recogniser")
+    parser.add_argument("--commander", action="store_true",
+                        help="drive the discrete gesture commander against a local mock battle")
     parser.add_argument("--stable", type=int, default=3, help="frames before an intent fires")
     parser.add_argument("--cooldown", type=int, default=6)
     args = parser.parse_args()
     if not os.path.exists(args.model):
         raise SystemExit(f"no model at {args.model}; run train.py first")
 
-    source = WebcamSource(args.model, args.camera, args.threshold,
-                          use_pretrained=not args.no_pretrained,
-                          fusion_threshold=args.fusion_threshold)
-    gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown)
-    print("live. Q in the preview to quit. Intents print below with 3-frame stability.\n")
+    if args.commander:
+        mock = MockCombat()
+        commander = GestureCommander()
+        commander.update(mock.snapshot())
+        source = WebcamSource(args.model, args.camera, args.threshold,
+                              use_pretrained=not args.no_pretrained,
+                              fusion_threshold=args.fusion_threshold,
+                              status=commander.state)
+        gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown, mapper=raw_event)
+        print("commander demo. Keys: 1-5 select, a/d target, t confirm, p end turn, "
+              "f pause, w cancel, o potions. Q quits.\n")
 
-    def sink(intent):
-        print(f"{intent.describe():<24} conf={intent.confidence:.2f} src={intent.source} raw={intent.raw}")
+        def sink(event):
+            result = commander.handle({"gesture": event.raw, "confidence": event.confidence})
+            state = result["state"]
+            if result["note"]:
+                print(f"  {result['note']:<24} sel={state['selected_card']} tgt={state['target_name']} "
+                      f"pot={state['potion_mode']}")
+            if result["intent"] is not None:
+                action = mock.apply(result["intent"])
+                print(f"  {result['intent'].describe():<24} -> {action}")
+            commander.update(mock.snapshot())
+    else:
+        source = WebcamSource(args.model, args.camera, args.threshold,
+                              use_pretrained=not args.no_pretrained,
+                              fusion_threshold=args.fusion_threshold)
+        gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown)
+        print("live. Q in the preview to quit. Intents print below with 3-frame stability.\n")
+
+        def sink(intent):
+            print(f"{intent.describe():<24} conf={intent.confidence:.2f} src={intent.source} raw={intent.raw}")
 
     try:
         gesture_input.start(sink)
