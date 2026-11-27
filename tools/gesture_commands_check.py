@@ -58,15 +58,15 @@ result = commander.handle(frame("thumb_up"))
 check(result["intent"].kind == intents.PLAY_CARD and "target" not in result["intent"].payload,
       "non-targeted card plays without a target")
 
-result = commander.handle(frame("palm_push"))
-check(result["intent"].kind == intents.END_TURN, "palm_push ends the turn")
+result = commander.handle(frame("wave_off"))
+check(result["intent"].kind == intents.END_TURN, "wave_off ends the turn")
 
 result = commander.handle(frame("fist"))
 check(result["intent"].kind == intents.PAUSE, "fist pauses")
 
 result = commander.handle(frame("fingers_1"))
-result = commander.handle(frame("wave_off"))
-check(result["intent"].kind == intents.CANCEL, "wave_off cancels")
+result = commander.handle(frame("thumb_down"))
+check(result["intent"].kind == intents.CANCEL, "thumb_down cancels")
 check(result["state"]["selected_card"] is None, "cancel clears the selection")
 
 result = commander.handle(frame("open_palm"))

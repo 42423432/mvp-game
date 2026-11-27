@@ -35,12 +35,20 @@
       "prompt": "拇指伸直、其余四指收拢，手正对镜头（不要伸食指），保持 0.8 秒"
     },
     {
+      "label": "thumb_down",
+      "name": "拇指向下",
+      "gesture": "thumb_down",
+      "intent": "Cancel",
+      "kind": "static",
+      "prompt": "握拳、拇指朝下，手背或侧面对镜头，保持 0.8 秒"
+    },
+    {
       "label": "wave_off",
       "name": "摆手",
       "gesture": "wave_off",
-      "intent": "Cancel",
+      "intent": "EndTurn",
       "kind": "dynamic",
-      "prompt": "手掌朝镜头，左右摆动两次"
+      "prompt": "手掌朝镜头，左右摆动两次（结束回合/离开）"
     },
     {
       "label": "swipe_left",

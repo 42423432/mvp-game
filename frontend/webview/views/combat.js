@@ -259,9 +259,9 @@ export const CombatView = {
         <span>1–5 选牌</span>
         <span>← → 换目标</span>
         <span>竖拇指 确认</span>
-        <span>双手外推 结束回合</span>
+        <span>摆手 结束回合</span>
+        <span>拇指向下 取消</span>
         <span>握拳 暂停</span>
-        <span>摆手 取消</span>
       </div>
 
       <div class="actions">

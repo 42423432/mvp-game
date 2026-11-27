@@ -43,9 +43,10 @@ KEY_GESTURES = {
     ord("a"): "swipe_left",
     ord("d"): "swipe_right",
     ord("t"): "thumb_up",
-    ord("p"): "palm_push",
-    ord("f"): "fist",
+    ord("x"): "thumb_down",
     ord("w"): "wave_off",
+    ord("p"): "wave_off",
+    ord("f"): "fist",
     ord("o"): "open_palm",
 }
 
@@ -351,7 +352,7 @@ class WebcamSource:
                             f"pot {'ON' if state['potion_mode'] else 'off'}")
                     cv2.putText(frame, line, (14, frame.shape[0] - 10),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (120, 220, 255), 1)
-                    cv2.putText(frame, "1-5 sel  a/d tgt  t ok  p end  f pause  w cancel  o potion",
+                    cv2.putText(frame, "1-5 sel  a/d tgt  t ok  w/p end  x cancel  f pause  o potion",
                                 (14, frame.shape[0] - 30),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.45, (210, 190, 150), 1)
                 cv2.imshow("gesture live", frame)
@@ -419,7 +420,7 @@ def main():
                               status=lambda: {**commander.state(), "game": client.describe()})
         gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown, mapper=raw_event)
         print(f"real session {client.session_id}\n{client.describe()}\n"
-              "Keys: 1-5 select, a/d target, t confirm, p end turn, f pause, w cancel, o potions. Q quits.\n",
+              "Keys: 1-5 select, a/d target, t confirm, w/p end turn, x cancel, f pause, o potions. Q quits.\n",
               flush=True)
 
         def sink(event):
@@ -442,8 +443,8 @@ def main():
                               fusion_threshold=args.fusion_threshold,
                               status=commander.state)
         gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown, mapper=raw_event)
-        print("commander demo. Keys: 1-5 select, a/d target, t confirm, p end turn, "
-              "f pause, w cancel, o potions. Q quits.\n")
+        print("commander demo. Keys: 1-5 select, a/d target, t confirm, w/p end turn, "
+              "x cancel, f pause, o potions. Q quits.\n")
 
         def sink(event):
             result = commander.handle({"gesture": event.raw, "confidence": event.confidence})

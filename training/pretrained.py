@@ -23,7 +23,7 @@ LABEL_MAP = {
     "Thumb_Up": "thumb_up",
     "Victory": "fingers_2",
     "Open_Palm": "open_palm",
-    "Thumb_Down": None,
+    "Thumb_Down": "thumb_down",
     "ILoveYou": None,
 }
 

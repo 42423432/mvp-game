@@ -16,29 +16,31 @@
 
 ## 1. 手势词表
 
-| 标签 | 动作 | 映射意图 | 类型 |
+| 标签 | 动作 | 新方案用途 | 类型 |
 |---|---|---|---|
-| `pinch` | 拇指与食指捏合 | `PlayCard`（指向第 1/2/3 张） | 静态 |
-| `point` | 食指指向 | `SelectTarget`（指向敌人 1/2/3） | 静态 |
-| `palm_push` | 双手掌心朝镜头外推 | `EndTurn` | 动态 |
-| `thumb_up` | 竖拇指 | `Confirm` | 静态 |
-| `wave_off` | 手掌左右摆两下 | `Cancel` | 动态 |
-| `swipe_left` | 手掌从右向左划 | `Navigate(prev)` | 动态 |
-| `swipe_right` | 手掌从左向右划 | `Navigate(next)` | 动态 |
-| `fist` | 握拳 | `Pause` | 静态 |
-| `fingers_1/2/3` | 竖 1/2/3 指 | `ChooseOption(1/2/3)` | 静态 |
+| `fingers_1..5` | 竖 1–5 指 | 战斗选牌 / 非战斗选第 N 项 | 静态 |
+| `thumb_up` | 竖拇指 | 确认（出牌 / 用药） | 静态 |
+| `thumb_down` | 拇指向下 | 取消选择 / 返回 | 静态 |
+| `wave_off` | 手掌左右摆两下 | 结束回合 / 离开商店 | 动态 |
+| `swipe_left/right` | 手掌左右划 | 切目标 / 翻页 | 动态 |
+| `fist` | 握拳 | 暂停 | 静态 |
+| `open_palm` | 张开手掌 | 进入/退出药水模式 | 静态（预训练） |
 | `rest` | 手离开画面 | 无 | 负样本 |
+| `idle_hand` | 手在画面但闲着 | 无 | 负样本 |
+| `pinch` / `point` | 捏合 / 指向 | 旧方案用，新方案不依赖 | 静态 |
+| `palm_push` | 双手外推 | 旧方案结束回合，新方案改用摆手 | 动态 |
 
-以上与 `frontend/input/gesture_mapper.py` 的 11 个手势、9 个意图一一对应。
+新方案的完整映射在 `frontend/input/gesture_commands.py`；旧的单帧 `gesture_mapper.py` 只用于回放。
 
 ## 1.4 渐进阶段（推荐按这个顺序练）
 
 | 阶段 | 手势 | 预训练覆盖 | 需要训练？ |
 |---|---|---|---|
 | `basic` | `fist` / `point` / `thumb_up` / `rest` | 全部可识别 | 先不用；验证「手势→标签」链路 |
-| `static` | 再加 `pinch` / `fingers_1` / `fingers_2` / `fingers_3` | 仅 `fingers_2`（Victory） | 每类采 30 条后训练 |
+| `static` | 再加 `pinch` / `fingers_1..5` / `thumb_down` | 仅 `fingers_2`（Victory） | 每类采 30 条后训练 |
+| `combat` | `fist` / `thumb_up` / `thumb_down` / `fingers_1..5` / `swipe_left/right` / `wave_off` / `rest` | 部分 | 战斗方案的最小采集集 |
 | `negatives` | `rest`（手出画面）/ `idle_hand`（手在画面但闲着） | 否 | 采 30+ 条后训练，专门压误报 |
-| `full` | 再加 `palm_push` / `wave_off` / `swipe_left` / `swipe_right` | 否 | 采数据训练；弱类用规则兜底 |
+| `full` | 全部标签 | 否 | 采数据训练；弱类用规则兜底 |
 
 ```powershell
 # 默认 basic：只显示 4 个基础手势
@@ -62,11 +64,12 @@
 | `Pointing_Up` | `point` | `SelectTarget` |
 | `Thumb_Up` | `thumb_up` | `Confirm` |
 | `Victory` | `fingers_2` | `ChooseOption 2` |
-| `Open_Palm` | `open_palm`（不在意图表） | — |
-| `Thumb_Down` / `ILoveYou` | 不映射 | — |
+| `Open_Palm` | `open_palm` | 药水模式 |
+| `Thumb_Down` | `thumb_down` | `Cancel` |
+| `ILoveYou` | 不映射 | — |
 
 所以**不需要先录数据**就能看到 4 个手势被识别（青色框 + `*` 后缀）。其余标签
-（`pinch`、`fingers_1`、`fingers_3`、`palm_push`、`wave_off`、`swipe_left/right`、`rest`）
+（`pinch`、`fingers_1..5`、`thumb_down`、`wave_off`、`swipe_left/right`、`rest`）
 仍然要采集样本并训练自模型（绿色框）。
 
 **融合兜底**：手正对镜头做指向时，自模型常判成 `rest`/`idle_hand`；此时如果预训练
@@ -125,7 +128,7 @@
 
 ```text
 PlayCard 1              conf=0.87 src=gesture raw=pinch
-EndTurn                 conf=0.91 src=gesture raw=palm_push
+EndTurn                 conf=0.91 src=gesture raw=wave_off
 ```
 
 - `--threshold 0.7` 更保守；`--cooldown 8` 降低连击。
@@ -136,11 +139,11 @@ EndTurn                 conf=0.91 src=gesture raw=palm_push
 & 'D:\Anaconda3\envs\torch\python.exe' tools/live_gesture.py --commander
 ```
 
-- 摄像头识别 + 键盘注入手势：`1–5` 选牌、`a/d` 切目标、`t` 确认、`p` 结束回合、`f` 暂停、`w` 取消、`o` 药水模式
+- 摄像头识别 + 键盘注入手势：`1–5` 选牌、`a/d` 切目标、`t` 确认、`w/p` 结束回合、`x` 取消、`f` 暂停、`o` 药水模式
 - 预览底部显示 `sel / tgt / pot`；动作打到 `MockCombat`（本地假战斗），控制台打印“选中/出牌/结束回合”
 - 键盘手势会重复 3 帧以满足稳定性判定；摄像头识别照常
-- 数字/滑动/外推目前靠键盘注入；摄像头只认 `thumb_up`/`fist`。补数据用：
-  `collect_gui.py --stage combat --samples 30`（含 `fingers_1..5`、左右滑、双手外推）
+- 数字/滑动/摆手目前靠键盘注入；摄像头只认 `thumb_up`/`thumb_down`/`fist`。补数据用：
+  `collect_gui.py --stage combat --samples 30`（含 `fingers_1..5`、左右滑、摆手）
 
 ### 4.2 接真后端
 
@@ -153,7 +156,7 @@ python -m frontend.web_gui --port 8090 --api-port 8765 --store json
 ```
 
 - 会创建一个**独立会话**并自动走到战斗；控制台打印 session / HP / 敌人 / 手牌，HUD 显示 `sel/tgt/pot` 和一行 `HP / 敌人 / 手牌`
-- 打完一场后在奖励/商店界面，按 `p`（双手外推）相当于“离开/继续”
+- 打完一场后在奖励/商店界面，按 `w/p`（摆手）相当于“离开/继续”
 - 命令走 `/api/v1/sessions/{id}/commands`：`PlayCard / EndTurn / UsePotion / ChooseOption`
 - 注意：这是后端里的一局，不是浏览器里正在玩的那一局；两边互不影响
 - 状态机在 `frontend/input/gesture_commands.py`，`MockCombat` 和 `GameClient` 共用同一套 commander
@@ -168,7 +171,7 @@ gesture_data.npz
 
 ## 6. 已知限制
 
-- 静态手势（捏合/指向/竖指/握拳）用单帧窗口即可；滑动/外推/摆手依赖运动，采样本时要**连贯做完整个动作**。
-- 双手外推需要两只手都在画面内；单手时模型会偏向单手类别。
+- 静态手势（捏合/指向/竖指/握拳）用单帧窗口即可；滑动/摆手依赖运动，采样本时要**连贯做完整个动作**。
+- 摆手需要整只手在画面内，幅度大一点；单手也能做。
 - 光照、背景、手离镜头远近都会影响效果；数据要覆盖实际使用条件。
-- 目前只验证到「打印意图」；接进游戏还需要一个 `PoseFrameSource` 适配器（把 `WebcamSource` 传给 `legacy.gui --input gesture` 或 Web 端 socket），这是下一步。
+- 真后端已接：`tools/live_gesture.py --real --auto-combat` 会创建会话并把意图发到 `/api/v1`。

@@ -41,10 +41,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # custom ones (needs data), then the dynamic ones (needs data + rules).
 STAGES = {
     "basic": ("fist", "point", "thumb_up", "rest"),
-    "static": ("pinch", "point", "thumb_up", "fist", "fingers_1", "fingers_2", "fingers_3",
-               "fingers_4", "fingers_5", "rest"),
-    "combat": ("fist", "thumb_up", "fingers_1", "fingers_2", "fingers_3", "fingers_4", "fingers_5",
-               "swipe_left", "swipe_right", "palm_push", "rest"),
+    "static": ("pinch", "point", "thumb_up", "thumb_down", "fist", "fingers_1", "fingers_2",
+               "fingers_3", "fingers_4", "fingers_5", "rest"),
+    "combat": ("fist", "thumb_up", "thumb_down", "fingers_1", "fingers_2", "fingers_3",
+               "fingers_4", "fingers_5", "swipe_left", "swipe_right", "wave_off", "rest"),
     "negatives": ("rest", "idle_hand"),
     "full": None,
 }

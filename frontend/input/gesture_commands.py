@@ -165,13 +165,13 @@ class GestureCommander:
             self.selected_potion = None
             return None, "药水模式开" if self.potion_mode else "药水模式关"
 
-        if gesture == "palm_push":
+        if gesture in ("wave_off", "palm_push"):
             return intentlib.end_turn(**meta), "结束回合"
 
         if gesture == "fist":
             return intentlib.pause(**meta), "暂停"
 
-        if gesture == "wave_off":
+        if gesture == "thumb_down":
             self.selected_card = None
             self.selected_potion = None
             self.potion_mode = False
@@ -207,12 +207,12 @@ class GestureCommander:
             return intentlib.choose_option(FINGERS[gesture], **meta), f"选择第 {FINGERS[gesture]} 项"
         if gesture == "thumb_up":
             return intentlib.confirm(**meta), "确认"
-        if gesture == "wave_off":
-            return intentlib.cancel(**meta), "取消"
+        if gesture == "thumb_down":
+            return intentlib.cancel(**meta), "取消/返回"
         if gesture in ("swipe_left", "swipe_right"):
             direction = "prev" if gesture == "swipe_left" else "next"
             return intentlib.navigate(direction, **meta), f"翻页 {direction}"
-        if gesture == "palm_push":
+        if gesture in ("wave_off", "palm_push"):
             return intentlib.end_turn(**meta), "离开/继续"
         if gesture == "fist":
             return intentlib.pause(**meta), "暂停"
