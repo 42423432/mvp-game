@@ -414,13 +414,18 @@ class CollectWindow(QMainWindow):
     def start_recording(self):
         if self.collecting or not self.camera_ok or self.training:
             return
-        if not getattr(self, "hand_visible", False):
+        label = self._current()["label"]
+        if label == "rest":
+            if getattr(self, "hand_visible", False):
+                self.log.setText("空手代表手离开画面：请先把手移出画面，等「手：未检测到」再录")
+                return
+        elif not getattr(self, "hand_visible", False):
             self.log.setText("没检测到手：先把手放回画面，等「手：已检测」再录")
             return
         if self._count() >= self.target:
             self.log.setText("这个手势已经够了；按 N 切下一个，或继续录额外的样本")
         self.collecting = True
-        self.recording_label = self._current()["label"]
+        self.recording_label = label
         self.recording_name = self._current()["name"]
         self.buffer = []
         self.record_button.setEnabled(False)
@@ -440,7 +445,11 @@ class CollectWindow(QMainWindow):
                 1 for frame in sample[0] if frame[126] > 0.5 and frame[127] > 0.5
             )
             required = max(1, int(self.window_frames * 0.6))
-            if hand_frames < required:
+            if label == "rest" and hand_frames > int(self.window_frames * 0.2):
+                self.log.setText(
+                    f"空手代表手离开画面（{hand_frames}/{self.window_frames} 帧有手），本条未保存；把手移出再录"
+                )
+            elif label != "rest" and hand_frames < required:
                 self.log.setText(
                     f"手没检测到（{hand_frames}/{self.window_frames} 帧），本条未保存；把手放回画面再录"
                 )
