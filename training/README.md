@@ -185,6 +185,11 @@ gesture_data.npz
   y: <U32   (N,)            标签，如 pinch / fist / rest
 ```
 
+数据质量：`gesture_data_q.npz` 是清理版（425 条）：去掉非 rest 的无手样本，
+并去掉 `fingers_1` 里明显不是“只伸食指”的样本。用它训练出的 `gesture_mlp_q.pt`
+`val_bal 0.885`，默认模型已指向它。原始 463 条仍保留在 `gesture_data.npz`；
+重训清理版要用 `--data training/data/gesture_data_q.npz`，否则会回到噪声数据。
+
 ## 6. 已知限制
 
 - 静态手势（捏合/指向/竖指/握拳）用单帧窗口即可；滑动/摆手依赖运动，采样本时要**连贯做完整个动作**。
