@@ -40,12 +40,14 @@ def open_camera(index=0, width=640, height=480):
 
 
 class HandTracker:
-    def __init__(self, max_hands=MAX_HANDS, min_confidence=0.5, model_path=None, legacy=None):
+    def __init__(self, max_hands=MAX_HANDS, min_confidence=0.35, model_path=None, legacy=None):
         self.max_hands = max_hands
         self.legacy = legacy
         self._hands = None
         self._landmarker = None
+        self._flip_landmarker = None
         self._timestamp = 0
+        self._flip_timestamp = 0
         if legacy is None:
             solutions = getattr(mediapipe_module(), "solutions", None)
             legacy = bool(solutions and hasattr(solutions, "hands"))
@@ -56,7 +58,7 @@ class HandTracker:
                 static_image_mode=False,
                 max_num_hands=max_hands,
                 min_detection_confidence=min_confidence,
-                min_tracking_confidence=0.5,
+                min_tracking_confidence=0.35,
                 model_complexity=0,
             )
         else:
@@ -64,34 +66,73 @@ class HandTracker:
             from mediapipe.tasks.python import vision
 
             model_path = ensure_model(model_path)
-            base = mp_python.BaseOptions(model_asset_path=model_path)
-            self._landmarker = vision.HandLandmarker.create_from_options(
-                vision.HandLandmarkerOptions(
-                    base_options=base,
-                    running_mode=vision.RunningMode.VIDEO,
-                    num_hands=max_hands,
-                    min_hand_detection_confidence=min_confidence,
-                    min_hand_presence_confidence=0.5,
-                    min_tracking_confidence=0.5,
-                )
-            )
 
-    def process(self, frame_bgr):
-        """Return a list of (21, 3) float arrays, image-normalised."""
+            def make_landmarker():
+                base = mp_python.BaseOptions(model_asset_path=model_path)
+                return vision.HandLandmarker.create_from_options(
+                    vision.HandLandmarkerOptions(
+                        base_options=base,
+                        running_mode=vision.RunningMode.VIDEO,
+                        num_hands=max_hands,
+                        min_hand_detection_confidence=min_confidence,
+                        min_hand_presence_confidence=0.35,
+                        min_tracking_confidence=0.35,
+                    )
+                )
+
+            self._landmarker = make_landmarker()
+            self._flip_landmarker = make_landmarker()
+
+    def _detect(self, frame_bgr, landmarker, timestamp_attr):
         import mediapipe as mp
 
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-        hands = []
-        if self.legacy:
-            result = self._hands.process(rgb)
-            for item in result.multi_hand_landmarks or []:
-                hands.append(np.array([[p.x, p.y, p.z] for p in item.landmark], dtype=np.float32))
-            return hands
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-        self._timestamp += 33
-        result = self._landmarker.detect_for_video(image, self._timestamp)
-        for item in result.hand_landmarks or []:
-            hands.append(np.array([[p.x, p.y, p.z] for p in item], dtype=np.float32))
+        timestamp = getattr(self, timestamp_attr) + 33
+        setattr(self, timestamp_attr, timestamp)
+        result = landmarker.detect_for_video(image, timestamp)
+        return [
+            np.array([[p.x, p.y, p.z] for p in item], dtype=np.float32)
+            for item in result.hand_landmarks or []
+        ]
+
+    def process(self, frame_bgr):
+        """Return a list of (21, 3) float arrays, image-normalised.
+
+        MediaPipe can drop a visible hand for a few frames. We try the original frame, then a
+        horizontally flipped frame, then a padded frame; the flip/pad coordinates are mapped back
+        to the original image. This is a detector ensemble, not a new model.
+        """
+        if self.legacy:
+            rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+            result = self._hands.process(rgb)
+            return [
+                np.array([[p.x, p.y, p.z] for p in item.landmark], dtype=np.float32)
+                for item in result.multi_hand_landmarks or []
+            ]
+
+        hands = self._detect(frame_bgr, self._landmarker, "_timestamp")
+        if hands:
+            return hands
+
+        if self._flip_landmarker is not None:
+            flipped = cv2.flip(frame_bgr, 1)
+            hands = self._detect(flipped, self._flip_landmarker, "_flip_timestamp")
+            if hands:
+                for points in hands:
+                    points[:, 0] = 1.0 - points[:, 0]
+                return hands
+
+        border = 0.12
+        top = int(frame_bgr.shape[0] * border)
+        side = int(frame_bgr.shape[1] * border)
+        padded = cv2.copyMakeBorder(frame_bgr, top, top, side, side, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+        hands = self._detect(padded, self._landmarker, "_timestamp")
+        if hands:
+            for points in hands:
+                points[:, 0] = (points[:, 0] - border) / (1.0 - 2.0 * border)
+                points[:, 1] = (points[:, 1] - border) / (1.0 - 2.0 * border)
+                points[:, :2] = np.clip(points[:, :2], 0.0, 1.0)
         return hands
 
     def vector(self, hands):
@@ -122,6 +163,8 @@ class HandTracker:
     def close(self):
         if self._landmarker is not None:
             self._landmarker.close()
+        if self._flip_landmarker is not None:
+            self._flip_landmarker.close()
         if self._hands is not None:
             self._hands.close()
 
