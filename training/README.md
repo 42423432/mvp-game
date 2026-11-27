@@ -198,3 +198,27 @@ gesture_data.npz
 - 摆手需要整只手在画面内，幅度大一点；单手也能做。
 - 光照、背景、手离镜头远近都会影响效果；数据要覆盖实际使用条件。
 - 真后端已接：`tools/live_gesture.py --real --auto-combat` 会创建会话并把意图发到 `/api/v1`。
+
+## 7. 检测器栈
+
+顺序：**YOLO11n-pose-hands → MediaPipe HandLandmarker（原图/翻转/加边）→ ONNX palm+handpose**。
+
+- `training/models/yolo11n-pose-hands.pt`：社区 YOLO11n-pose 手部模型（21 点，Hand Keypoints 数据集）。
+  模型卡说明它对捏合/滑动较弱、对张开手较好；本项目的 1–5 指属于这个范围。
+- `training/models/palm_detection_mediapipe.onnx` + `handpose_estimation_mediapipe.onnx`：
+  OpenCV Zoo 的 MediaPipe 手部 ONNX，用 onnxruntime 跑；YOLO 的 2D 点会交给它精修成 3D。
+- MediaPipe 仍是兜底；三者都失败才返回空。
+
+权重下载位置（全部在 D 盘 `training/models/`）：
+
+```powershell
+# YOLO 权重（镜像）
+Invoke-WebRequest 'https://ghproxy.net/https://raw.githubusercontent.com/chrismuntean/YOLO11n-pose-hands/bda894403f378d2a298d2f88ae9d5ed6d4e9f8e3/runs/pose/train/weights/best.pt' -OutFile training/models/yolo11n-pose-hands.pt
+
+# ONNX 模型（HF 镜像）
+Invoke-WebRequest 'https://hf-mirror.com/opencv/opencv_zoo/resolve/main/models/palm_detection_mediapipe/palm_detection_mediapipe_2023feb.onnx' -OutFile training/models/palm_detection_mediapipe.onnx
+Invoke-WebRequest 'https://hf-mirror.com/opencv/opencv_zoo/resolve/main/models/handpose_estimation_mediapipe/handpose_estimation_mediapipe_2023feb.onnx' -OutFile training/models/handpose_estimation_mediapipe.onnx
+```
+
+cuDNN：环境里 Conda 的 `Library\bin` 有一份损坏的 cuDNN，`yolo_hand.py` 会在导入 torch 前把
+`site-packages\nvidia\cudnn\bin` 提到 PATH 最前；装的是 `nvidia-cudnn-cu12 9.28`，与 CUDA 12.8 匹配。

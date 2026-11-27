@@ -46,6 +46,8 @@ class HandTracker:
         self._hands = None
         self._landmarker = None
         self._flip_landmarker = None
+        self._onnx = None
+        self._yolo = None
         self._timestamp = 0
         self._flip_timestamp = 0
         if legacy is None:
@@ -111,6 +113,10 @@ class HandTracker:
                 for item in result.multi_hand_landmarks or []
             ]
 
+        yolo_hands = self._yolo_fallback(frame_bgr)
+        if yolo_hands:
+            return yolo_hands
+
         hands = self._detect(frame_bgr, self._landmarker, "_timestamp")
         if hands:
             return hands
@@ -133,7 +139,44 @@ class HandTracker:
                 points[:, 0] = (points[:, 0] - border) / (1.0 - 2.0 * border)
                 points[:, 1] = (points[:, 1] - border) / (1.0 - 2.0 * border)
                 points[:, :2] = np.clip(points[:, :2], 0.0, 1.0)
-        return hands
+            return hands
+
+        return self._onnx_fallback(frame_bgr)
+
+    def _yolo_fallback(self, frame_bgr):
+        if self._yolo is None:
+            try:
+                from yolo_hand import YoloHandTracker
+
+                self._yolo = YoloHandTracker(max_hands=self.max_hands)
+            except Exception as exc:  # noqa: BLE001
+                print("YOLO hand detector unavailable:", exc)
+                self._yolo = False
+        if not self._yolo:
+            return []
+        try:
+            return self._yolo.process(frame_bgr)
+        except Exception as exc:  # noqa: BLE001
+            print("YOLO hand detector failed:", exc)
+            self._yolo = False
+            return []
+
+    def _onnx_fallback(self, frame_bgr):
+        if self._onnx is None:
+            try:
+                from onnx_hand import OnnxHandTracker
+
+                self._onnx = OnnxHandTracker(max_hands=self.max_hands)
+            except Exception as exc:  # noqa: BLE001
+                print("ONNX hand fallback unavailable:", exc)
+                self._onnx = False
+        if not self._onnx:
+            return []
+        try:
+            return self._onnx.process(frame_bgr)
+        except Exception as exc:  # noqa: BLE001
+            print("ONNX hand fallback failed:", exc)
+            return []
 
     def vector(self, hands):
         """Two-hand feature vector; order by wrist x so left/right stay stable."""
@@ -165,6 +208,10 @@ class HandTracker:
             self._landmarker.close()
         if self._flip_landmarker is not None:
             self._flip_landmarker.close()
+        if self._onnx:
+            self._onnx.close()
+        if self._yolo:
+            self._yolo.close()
         if self._hands is not None:
             self._hands.close()
 
