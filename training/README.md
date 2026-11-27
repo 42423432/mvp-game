@@ -187,8 +187,8 @@ gesture_data.npz
 
 数据质量：默认 `gesture_data.npz`（423 条，14 类，全部由 **YOLO+ONNX** 检测器采集）：
 `fingers_1..5`、`fist`、`idle_hand`、`open_palm`、`rest`、`swipe_left/right`、
-`thumb_down/up`、`wave_off`。`gesture_mlp_yolo.pt`（默认模型）`val_bal 0.905 / macroF1 0.904`。
-弱项：`fingers_1` 0.67/0.80、`fist` 0.83/0.71、`idle_hand` 0.67/0.80；
+`thumb_down/up`、`wave_off`。`gesture_mlp_thumb.pt`（默认模型）`val_bal 0.917 / macroF1 0.916`。
+弱项：`fingers_1` 0.83/0.83、`fist` 0.83/0.83、`thumb_up` 0.83/0.83；
 动态手势可用：`swipe_left` 0.83/1.00、`swipe_right` 1.00/0.86、`wave_off` 0.83/0.83。
 旧 MediaPipe 428 条特征已分离，备份为 `gesture_data_mediapipe428.npz` 与
 `gesture_mlp_mediapipe428.pt`，不要再和新数据混训。

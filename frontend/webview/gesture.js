@@ -20,8 +20,8 @@ export function startGestureBridge(store) {
   let lastAcceptedAt = 0;
   let lastAcceptedGesture = "";
   const MIN_CONFIDENCE = 0.65;
-  const ACTION_COOLDOWN_MS = 260;
-  const REPEAT_COOLDOWN_MS = 650;
+  const ACTION_COOLDOWN_MS = 180;
+  const REPEAT_COOLDOWN_MS = 450;
 
   const combat = () => store.screen.value === "combat";
   const hand = () => store.hand.value;

@@ -286,7 +286,7 @@ class WebcamSource:
         self.model = GestureMLP(int(checkpoint["input_dim"]), len(self.labels))
         self.model.load_state_dict(checkpoint["state_dict"])
         self.model.eval()
-        self.tracker = HandTracker(max_hands=2)
+        self.tracker = HandTracker(max_hands=2, fast=True)
         self.cap = open_camera(camera)
         if not self.cap.isOpened():
             raise SystemExit("camera did not open")
@@ -334,6 +334,13 @@ class WebcamSource:
                     fusion = fuse_point(label, confidence, self.pretrained.recognize(frame), self.fusion_threshold)
                     if fusion is not None:
                         gesture, confidence, _ = fusion
+                if gesture in ("thumb_up", "thumb_down") and hands:
+                    # Image y grows downward: tip above the wrist is thumb_up, below is thumb_down.
+                    direction = "up" if hands[0][4][1] < hands[0][0][1] else "down"
+                    corrected = "thumb_" + direction
+                    if corrected != gesture:
+                        gesture = corrected
+                        confidence = max(confidence, 0.75)
                 target = target_from_hands(hands, frame.shape[1]) if gesture in ("point", "pinch") else None
                 self.tracker.draw(frame, hands)
                 cv2.rectangle(frame, (0, 0), (frame.shape[1], 78), (18, 14, 10), -1)
