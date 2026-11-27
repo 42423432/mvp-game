@@ -40,8 +40,9 @@ def open_camera(index=0, width=640, height=480):
 
 
 class HandTracker:
-    def __init__(self, max_hands=MAX_HANDS, min_confidence=0.35, model_path=None, legacy=None):
+    def __init__(self, max_hands=MAX_HANDS, min_confidence=0.35, model_path=None, legacy=None, fast=False):
         self.max_hands = max_hands
+        self.fast = fast
         self.legacy = legacy
         self._hands = None
         self._landmarker = None
@@ -50,6 +51,8 @@ class HandTracker:
         self._yolo = None
         self._timestamp = 0
         self._flip_timestamp = 0
+        self._fallback_tick = 0
+        self.expect_hand = True
         if legacy is None:
             solutions = getattr(mediapipe_module(), "solutions", None)
             legacy = bool(solutions and hasattr(solutions, "hands"))
@@ -117,9 +120,22 @@ class HandTracker:
         if yolo_hands:
             return yolo_hands
 
+        # Fast collection mode: the YOLO detector is the only detector. The MediaPipe/ONNX
+        # fallback chain costs 100ms+ per frame and is unnecessary while recording.
+        if self.fast:
+            return []
+
+        # While recording `rest` there should be no hand at all; skip the expensive fallback
+        # chain. For the other classes, only retry the flip/pad/ONNX fallbacks every third frame.
+        if not self.expect_hand:
+            return []
+        self._fallback_tick += 1
+
         hands = self._detect(frame_bgr, self._landmarker, "_timestamp")
         if hands:
             return hands
+        if self._fallback_tick % 3:
+            return []
 
         if self._flip_landmarker is not None:
             flipped = cv2.flip(frame_bgr, 1)
@@ -158,7 +174,6 @@ class HandTracker:
             return self._yolo.process(frame_bgr)
         except Exception as exc:  # noqa: BLE001
             print("YOLO hand detector failed:", exc)
-            self._yolo = False
             return []
 
     def _onnx_fallback(self, frame_bgr):

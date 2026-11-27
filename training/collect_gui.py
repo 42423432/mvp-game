@@ -135,7 +135,7 @@ class CollectWindow(QMainWindow):
         self._select(self._first_needed())
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(33)
+        self.timer.start(40)
 
         for key, slot in (("Space", self.start_recording), ("N", self.next_gesture),
                           ("T", self.train_model), ("Q", self.close)):
@@ -495,7 +495,7 @@ class CollectWindow(QMainWindow):
         if self.capture.isOpened():
             self.camera_ok = True
             if self.tracker is None:
-                self.tracker = HandTracker(max_hands=2)
+                self.tracker = HandTracker(max_hands=2, fast=True)
             self.log.setText("摄像头已连接")
             return True
         self.log.setText("摄像头被占用/打不开，每 2 秒重试…")
@@ -540,6 +540,7 @@ class CollectWindow(QMainWindow):
             self.log.setText("读不到摄像头帧")
             return
         frame = cv2.flip(frame, 1)
+        self.tracker.expect_hand = self._current()["label"] != "rest"
         hands = self.tracker.process(frame)
         vector = self.tracker.vector(hands)
         self.hand_visible = bool(hands)
@@ -568,7 +569,10 @@ class CollectWindow(QMainWindow):
             self.shape.setText(f"手型（估计，仅供参考）：{marks}")
         else:
             self.shape.setText("手型：—")
-        label, confidence = self._predict()
+        if self.tracker.expect_hand:
+            label, confidence = self._predict()
+        else:
+            label, confidence = "rest", 1.0
         negative = label in ("rest", "idle_hand")
         recognized = label if (label and not negative and confidence >= self.threshold) else None
         source = "self" if recognized else ""
