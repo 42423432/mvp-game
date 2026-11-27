@@ -203,7 +203,7 @@ class GestureCommander:
         return intentlib.use_potion(index, target, _potion_id(potion), **meta), "用药水"
 
     def _outside(self, gesture, meta):
-        if gesture in FINGERS and FINGERS[gesture] <= 3 and self.screen in CHOICE_SCREENS:
+        if gesture in FINGERS and self.screen in CHOICE_SCREENS:
             return intentlib.choose_option(FINGERS[gesture], **meta), f"选择第 {FINGERS[gesture]} 项"
         if gesture == "thumb_up":
             return intentlib.confirm(**meta), "确认"
@@ -212,6 +212,8 @@ class GestureCommander:
         if gesture in ("swipe_left", "swipe_right"):
             direction = "prev" if gesture == "swipe_left" else "next"
             return intentlib.navigate(direction, **meta), f"翻页 {direction}"
+        if gesture == "palm_push":
+            return intentlib.end_turn(**meta), "离开/继续"
         if gesture == "fist":
             return intentlib.pause(**meta), "暂停"
         return None, f"{gesture} 在这里未绑定"

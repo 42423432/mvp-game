@@ -41,7 +41,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # custom ones (needs data), then the dynamic ones (needs data + rules).
 STAGES = {
     "basic": ("fist", "point", "thumb_up", "rest"),
-    "static": ("pinch", "point", "thumb_up", "fist", "fingers_1", "fingers_2", "fingers_3", "rest"),
+    "static": ("pinch", "point", "thumb_up", "fist", "fingers_1", "fingers_2", "fingers_3",
+               "fingers_4", "fingers_5", "rest"),
+    "combat": ("fist", "thumb_up", "fingers_1", "fingers_2", "fingers_3", "fingers_4", "fingers_5",
+               "swipe_left", "swipe_right", "palm_push", "rest"),
     "negatives": ("rest", "idle_hand"),
     "full": None,
 }
@@ -639,7 +642,7 @@ def main():
     parser.add_argument("--window", type=int, default=24)
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--only", default="", help="comma separated labels to collect")
-    parser.add_argument("--stage", choices=("basic", "static", "negatives", "full"), default="basic",
+    parser.add_argument("--stage", choices=("basic", "static", "combat", "negatives", "full"), default="basic",
                         help="basic = pretrained poses only; static adds custom poses; full adds motion")
     parser.add_argument("--model", default=os.path.join(HERE, "models", "gesture_mlp.pt"),
                         help="optional trained model for the live recognition chip")

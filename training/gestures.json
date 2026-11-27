@@ -91,6 +91,22 @@
       "prompt": "伸出食指、中指、无名指，保持 0.8 秒"
     },
     {
+      "label": "fingers_4",
+      "name": "竖 4 指",
+      "gesture": "fingers_4",
+      "intent": "ChooseOption 4",
+      "kind": "static",
+      "prompt": "伸出食指到小指中的四指（拇指收拢），保持 0.8 秒"
+    },
+    {
+      "label": "fingers_5",
+      "name": "竖 5 指",
+      "gesture": "fingers_5",
+      "intent": "ChooseOption 5",
+      "kind": "static",
+      "prompt": "五指全部张开，保持 0.8 秒"
+    },
+    {
       "label": "rest",
       "name": "空手",
       "gesture": null,

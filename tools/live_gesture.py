@@ -203,7 +203,10 @@ class GameClient:
                 return "无效卡位"
             command = cmdlib.play_card(hand[position]["uid"], intent.payload.get("target"))
         elif intent.kind == intentlib.END_TURN:
-            command = cmdlib.end_turn()
+            if state.get("screen") != "combat" and state.get("choices"):
+                command = cmdlib.choose_option(len(state["choices"]) - 1)
+            else:
+                command = cmdlib.end_turn()
         elif intent.kind == intentlib.USE_POTION:
             command = cmdlib.use_potion(
                 int(intent.payload.get("index", 0)),
@@ -340,6 +343,10 @@ class WebcamSource:
                             cv2.FONT_HERSHEY_SIMPLEX, 0.55, (230, 220, 200), 1)
                 if self.status is not None:
                     state = self.status()
+                    game = state.get("game")
+                    if game:
+                        cv2.putText(frame, str(game)[:90], (14, frame.shape[0] - 50),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 230, 180), 1)
                     line = (f"sel {state['selected_card'] or '-'} | tgt {state['target_name'] or '-'} | "
                             f"pot {'ON' if state['potion_mode'] else 'off'}")
                     cv2.putText(frame, line, (14, frame.shape[0] - 10),
@@ -409,10 +416,11 @@ def main():
         source = WebcamSource(args.model, args.camera, args.threshold,
                               use_pretrained=not args.no_pretrained,
                               fusion_threshold=args.fusion_threshold,
-                              status=commander.state)
+                              status=lambda: {**commander.state(), "game": client.describe()})
         gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown, mapper=raw_event)
         print(f"real session {client.session_id}\n{client.describe()}\n"
-              "Keys: 1-5 select, a/d target, t confirm, p end turn, f pause, w cancel, o potions. Q quits.\n")
+              "Keys: 1-5 select, a/d target, t confirm, p end turn, f pause, w cancel, o potions. Q quits.\n",
+              flush=True)
 
         def sink(event):
             result = commander.handle({"gesture": event.raw, "confidence": event.confidence})
