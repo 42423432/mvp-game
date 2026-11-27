@@ -12,6 +12,7 @@ which is exactly what the report claims: swap the frontend implementation, chang
 import argparse
 import json
 import os
+import queue as queuelib
 import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,10 @@ from urllib import request as urlrequest
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(PROJECT_ROOT, "frontend", "webview")
 ASSETS_DIR = os.path.join(PROJECT_ROOT, "assets")
+
+# Gesture bridge: camera clients POST labels here, the game page listens over SSE.
+GESTURE_CLIENTS = []
+GESTURE_LOCK = threading.Lock()
 
 
 class WebHandler(SimpleHTTPRequestHandler):
@@ -48,14 +53,75 @@ class WebHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path.startswith("/gesture/stream"):
+            return self._gesture_stream()
         if self.path.startswith("/api/"):
             return self._proxy("GET")
         return super().do_GET()
 
     def do_POST(self):
+        if self.path.startswith("/gesture"):
+            return self._gesture_publish()
         if self.path.startswith("/api/"):
             return self._proxy("POST")
         self.send_error(404, "only POST /api/* is proxied")
+
+    def _gesture_publish(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else b"{}"
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return self.send_error(400, "gesture body must be JSON")
+        gesture = str(data.get("gesture") or "").strip()
+        if not gesture:
+            return self.send_error(400, "gesture is required")
+        event = {
+            "gesture": gesture,
+            "confidence": float(data.get("confidence", 1.0)),
+        }
+        payload = ("data: " + json.dumps(event, ensure_ascii=False) + "\n\n").encode("utf-8")
+        with GESTURE_LOCK:
+            targets = list(GESTURE_CLIENTS)
+        for client in targets:
+            client.put(payload)
+        answer = json.dumps({"ok": True, "listeners": len(targets)}).encode("utf-8")
+        self.send_response(202)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(answer)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(answer)
+
+    def _gesture_stream(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "keep-alive")
+        self.end_headers()
+        client = queuelib.Queue()
+        with GESTURE_LOCK:
+            GESTURE_CLIENTS.append(client)
+        try:
+            self.wfile.write(b": gesture bridge connected\n\n")
+            self.wfile.flush()
+            while True:
+                try:
+                    payload = client.get(timeout=15)
+                except queuelib.Empty:
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+                    continue
+                self.wfile.write(payload)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            with GESTURE_LOCK:
+                try:
+                    GESTURE_CLIENTS.remove(client)
+                except ValueError:
+                    pass
 
     def _proxy(self, method):
         length = int(self.headers.get("Content-Length") or 0)

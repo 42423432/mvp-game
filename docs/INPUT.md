@@ -38,6 +38,22 @@
 - 摆手结束回合/离开；拇指向下取消并清空选择；握拳暂停
 - 状态机在 `frontend/input/gesture_commands.py`，校验脚本 `tools/gesture_commands_check.py`
 
+## 2.2 浏览器手势桥
+
+摄像头进程不再自己开一局，而是把标签推给页面：
+
+```text
+tools/live_gesture.py --publish http://127.0.0.1:8090/gesture
+  → POST /gesture
+  → SSE /gesture/stream
+  → frontend/webview/gesture.js（与 Python 同规则的选卡/切目标/药水状态机）
+  → store.handleIntent(...)（复用键盘意图，不新开会话）
+```
+
+- 页面 HUD 显示“手势已连接 / 已选：某牌”，选中的卡有金色描边
+- 浏览器游戏和摄像头窗口共用同一局；关掉摄像头窗口后 EventSource 会自动重连
+- 键盘注入仍然可用（预览窗按键也会推给页面）
+
 
 ## 3. 去抖与置信度
 

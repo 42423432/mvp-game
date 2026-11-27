@@ -1483,6 +1483,20 @@ html[data-reduced-motion="on"] .showcase img { animation-name: showcase-fade; }
   letter-spacing: 0.08em;
 }
 
+.gesture-live {
+  color: #8d7f66;
+}
+
+.gesture-live.on {
+  color: #6fe3a0;
+}
+
+.card.gesture-selected {
+  outline: 2px solid #ffd977;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(255, 217, 119, 0.55);
+}
+
 /* ---------- meta level (title screen) ---------- */
 
 .profile-card {

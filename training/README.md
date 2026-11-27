@@ -161,6 +161,18 @@ python -m frontend.web_gui --port 8090 --api-port 8765 --store json
 - 注意：这是后端里的一局，不是浏览器里正在玩的那一局；两边互不影响
 - 状态机在 `frontend/input/gesture_commands.py`，`MockCombat` 和 `GameClient` 共用同一套 commander
 
+### 4.3 浏览器游戏联动
+
+```powershell
+# 1) 起 web 游戏（已起可跳过）
+python -m frontend.web_gui --port 8090 --api-port 8765 --store json
+
+# 2) 摄像头只负责推流，不再自己开一局
+& 'D:\Anaconda3\envs\torch\python.exe' tools/live_gesture.py --publish http://127.0.0.1:8090/gesture
+```
+
+打开 <http://127.0.0.1:8090/>，进战斗后底部会显示“手势已连接”；做手势会直接操作浏览器里的这一局。
+
 ## 5. 数据格式
 
 ```text

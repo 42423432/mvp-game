@@ -97,6 +97,13 @@ export function createStore() {
     pointer,
     continueInfo: describeRun(pointer),
     otherTab: false,
+    gestureConnected: false,
+    gestureLast: "",
+    gestureSelected: null,
+    gestureSelectedName: "",
+    gestureSelectedIndex: null,
+    gesturePotionMode: false,
+    gesturePotionIndex: null,
   });
 
   const session = computed(() => (state.view && state.view.session) || {});

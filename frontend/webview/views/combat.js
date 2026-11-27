@@ -235,7 +235,7 @@ export const CombatView = {
           <button
             class="card"
             type="button"
-            :class="[card.kind, { unplayable: !card.playable }]"
+            :class="[card.kind, { unplayable: !card.playable, 'gesture-selected': store.state.gestureSelected === card.uid }]"
             :style="{ backgroundImage: 'url(' + body(card) + ')' }"
             :aria-label="card.name + ' 费用 ' + card.cost + ' ' + card.desc"
             :title="card.flavor || card.desc"
@@ -262,6 +262,11 @@ export const CombatView = {
         <span>摆手 结束回合</span>
         <span>拇指向下 取消</span>
         <span>握拳 暂停</span>
+        <span class="gesture-live" :class="{ on: store.state.gestureConnected }">
+          {{ store.state.gestureConnected ? '手势已连接' : '手势未连接' }}
+        </span>
+        <span v-if="store.state.gestureSelectedName">已选：{{ store.state.gestureSelectedName }}</span>
+        <span v-if="store.state.gesturePotionMode">药水模式</span>
       </div>
 
       <div class="actions">

@@ -3,6 +3,7 @@
 // inside it would be auto-unwrapped and the templates would read .value on plain values.
 import { createStore } from "./store.js";
 import { input, intentFromKey } from "./input.js";
+import { startGestureBridge } from "./gesture.js";
 import { CombatView } from "./views/combat.js";
 import { ChoicesView } from "./views/choices.js";
 import { MenuView } from "./views/menu.js";
@@ -14,6 +15,7 @@ import { watchOtherTabs } from "./session.js";
 const { createApp, markRaw } = Vue;
 
 const store = createStore();
+startGestureBridge(store);
 
 // A screen the web view has no component for must never leave the player on a spinner.
 const UnknownView = {

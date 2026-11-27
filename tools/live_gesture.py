@@ -391,6 +391,8 @@ def main():
     parser.add_argument("--no-pretrained", action="store_true", help="disable the fallback recogniser")
     parser.add_argument("--commander", action="store_true",
                         help="drive the discrete gesture commander against a local mock battle")
+    parser.add_argument("--publish", default="",
+                        help="POST gesture labels to the web bridge, e.g. http://127.0.0.1:8090/gesture")
     parser.add_argument("--real", action="store_true", help="drive a real backend session instead")
     parser.add_argument("--auto-combat", action="store_true",
                         help="with --real, walk the map until a battle starts")
@@ -404,7 +406,26 @@ def main():
     if not os.path.exists(args.model):
         raise SystemExit(f"no model at {args.model}; run train.py first")
 
-    if args.real:
+    if args.publish:
+        source = WebcamSource(args.model, args.camera, args.threshold,
+                              use_pretrained=not args.no_pretrained,
+                              fusion_threshold=args.fusion_threshold)
+        gesture_input = GestureInput(source, stable=args.stable, cooldown=args.cooldown, mapper=raw_event)
+        print(f"publishing gestures to {args.publish}. Keys work too; Q quits.\n", flush=True)
+
+        def sink(event):
+            body = json.dumps({"gesture": event.raw, "confidence": event.confidence}).encode("utf-8")
+            request = urllib.request.Request(
+                args.publish, data=body, method="POST",
+                headers={"Content-Type": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=1) as response:
+                    response.read()
+                print(f"  -> {event.raw} {event.confidence:.2f}", flush=True)
+            except Exception as exc:  # noqa: BLE001
+                print(f"  publish failed: {exc}", flush=True)
+    elif args.real:
         try:
             client = GameClient(args.server, args.mode, args.seed, args.level)
             client.create()
