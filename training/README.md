@@ -185,12 +185,13 @@ gesture_data.npz
   y: <U32   (N,)            标签，如 pinch / fist / rest
 ```
 
-数据质量：默认 `gesture_data_u.npz`（428 条）：
-去掉 15 条全零（无关键点）样本；`fingers_1` 保留 26 条“食指伸出、其余三指收拢”的样本。
-拇指是否被 `hand_shape` 标成“伸出”**不作为过滤依据**：那 7 条“带拇指”样本的拇指尖到食指根
-距离是 0.255，和 19 条严格样本的 0.225 几乎一样，是 2D 阈值误判，姿势本身没问题。
-`gesture_mlp_u.pt` 的 `val_bal 0.899`，`fingers_1` 1.00/1.00。
-原始 453 条备份在 `gesture_data_backup_before_strict_clean.npz`。
+数据质量：默认 `gesture_data.npz`（423 条，14 类，全部由 **YOLO+ONNX** 检测器采集）：
+`fingers_1..5`、`fist`、`idle_hand`、`open_palm`、`rest`、`swipe_left/right`、
+`thumb_down/up`、`wave_off`。`gesture_mlp_yolo.pt`（默认模型）`val_bal 0.905 / macroF1 0.904`。
+弱项：`fingers_1` 0.67/0.80、`fist` 0.83/0.71、`idle_hand` 0.67/0.80；
+动态手势可用：`swipe_left` 0.83/1.00、`swipe_right` 1.00/0.86、`wave_off` 0.83/0.83。
+旧 MediaPipe 428 条特征已分离，备份为 `gesture_data_mediapipe428.npz` 与
+`gesture_mlp_mediapipe428.pt`，不要再和新数据混训。
 
 ## 6. 已知限制
 
