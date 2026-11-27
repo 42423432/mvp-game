@@ -400,8 +400,10 @@ def main():
     parser.add_argument("--mode", default="classic")
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--level", type=int, default=1)
-    parser.add_argument("--stable", type=int, default=3, help="frames before an intent fires")
-    parser.add_argument("--cooldown", type=int, default=6)
+    parser.add_argument("--stable", type=int, default=6, help="frames before an intent fires")
+    parser.add_argument("--cooldown", type=int, default=18, help="frames ignored after a gesture")
+    parser.add_argument("--min-confidence", type=float, default=0.65,
+                        help="ignore published gestures below this confidence")
     args = parser.parse_args()
     if not os.path.exists(args.model):
         raise SystemExit(f"no model at {args.model}; run train.py first")
@@ -414,6 +416,9 @@ def main():
         print(f"publishing gestures to {args.publish}. Keys work too; Q quits.\n", flush=True)
 
         def sink(event):
+            if event.confidence < args.min_confidence:
+                print(f"  skip {event.raw} {event.confidence:.2f}", flush=True)
+                return
             body = json.dumps({"gesture": event.raw, "confidence": event.confidence}).encode("utf-8")
             request = urllib.request.Request(
                 args.publish, data=body, method="POST",

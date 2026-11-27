@@ -173,6 +173,10 @@ python -m frontend.web_gui --port 8090 --api-port 8765 --store json
 
 打开 <http://127.0.0.1:8090/>，进战斗后底部会显示“手势已连接”；做手势会直接操作浏览器里的这一局。
 
+防串台默认值：`--stable 6`（连续 6 帧）、`--cooldown 18`（触发后忽略 18 帧）、
+`--min-confidence 0.65`；页面端还有 260ms 动作锁和 650ms 同手势锁。
+太灵敏就调大 stable/cooldown，太迟钝就调小。
+
 ## 5. 数据格式
 
 ```text

@@ -17,6 +17,11 @@ export function startGestureBridge(store) {
   let selected = null;
   let potionMode = false;
   let potionIndex = null;
+  let lastAcceptedAt = 0;
+  let lastAcceptedGesture = "";
+  const MIN_CONFIDENCE = 0.65;
+  const ACTION_COOLDOWN_MS = 260;
+  const REPEAT_COOLDOWN_MS = 650;
 
   const combat = () => store.screen.value === "combat";
   const hand = () => store.hand.value;
@@ -125,6 +130,13 @@ export function startGestureBridge(store) {
   function handle(data) {
     const gesture = data && data.gesture;
     if (!gesture) return;
+    const confidence = Number(data.confidence ?? 1);
+    if (confidence < MIN_CONFIDENCE) return;
+    const now = performance.now();
+    if (now - lastAcceptedAt < ACTION_COOLDOWN_MS) return;
+    if (gesture === lastAcceptedGesture && now - lastAcceptedAt < REPEAT_COOLDOWN_MS) return;
+    lastAcceptedAt = now;
+    lastAcceptedGesture = gesture;
     set({ gestureLast: gesture });
 
     if (gesture in FINGERS) {
