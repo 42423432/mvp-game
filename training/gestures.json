@@ -115,6 +115,14 @@
       "prompt": "五指全部张开，保持 0.8 秒"
     },
     {
+      "label": "open_palm",
+      "name": "张开手掌",
+      "gesture": "open_palm",
+      "intent": "药水模式",
+      "kind": "static",
+      "prompt": "五指张开、掌心朝镜头，保持 0.8 秒"
+    },
+    {
       "label": "rest",
       "name": "空手",
       "gesture": null,

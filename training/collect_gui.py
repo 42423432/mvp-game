@@ -44,7 +44,8 @@ STAGES = {
     "static": ("pinch", "point", "thumb_up", "thumb_down", "fist", "fingers_1", "fingers_2",
                "fingers_3", "fingers_4", "fingers_5", "rest"),
     "combat": ("fist", "thumb_up", "thumb_down", "fingers_1", "fingers_2", "fingers_3",
-               "fingers_4", "fingers_5", "swipe_left", "swipe_right", "wave_off", "rest"),
+               "fingers_4", "fingers_5", "swipe_left", "swipe_right", "wave_off",
+               "open_palm", "rest"),
     "negatives": ("rest", "idle_hand"),
     "full": None,
 }
