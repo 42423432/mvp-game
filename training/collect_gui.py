@@ -116,6 +116,7 @@ class CollectWindow(QMainWindow):
         self.auto_clock = 0.0
         self.recording_label = None
         self.recording_name = ""
+        self.hand_visible = False
         self.X, self.y = load_data(out_path, window)
         self.counts = Counter(self.y.tolist()) if len(self.y) else Counter()
         self.capture = open_camera(camera)
@@ -175,6 +176,12 @@ class CollectWindow(QMainWindow):
             "border:1px solid #2f6f4a;border-radius:6px;background:#12201a;"
         )
         right.addWidget(self.current_badge)
+        self.hand_badge = QLabel("手：未检测")
+        self.hand_badge.setStyleSheet(
+            "font-size:13px;font-weight:700;color:#ff8b7a;padding:4px 8px;"
+            "border:1px solid #6f3a32;border-radius:6px;background:#201210;"
+        )
+        right.addWidget(self.hand_badge)
         self.prompt = QLabel("")
         self.prompt.setWordWrap(True)
         self.prompt.setStyleSheet("color:#cdbd9b;")
@@ -406,6 +413,9 @@ class CollectWindow(QMainWindow):
     def start_recording(self):
         if self.collecting or not self.camera_ok or self.training:
             return
+        if not getattr(self, "hand_visible", False):
+            self.log.setText("没检测到手：先把手放回画面，等「手：已检测」再录")
+            return
         if self._count() >= self.target:
             self.log.setText("这个手势已经够了；按 N 切下一个，或继续录额外的样本")
         self.collecting = True
@@ -515,6 +525,19 @@ class CollectWindow(QMainWindow):
         frame = cv2.flip(frame, 1)
         hands = self.tracker.process(frame)
         vector = self.tracker.vector(hands)
+        self.hand_visible = bool(hands)
+        if hands:
+            self.hand_badge.setText("手：已检测")
+            self.hand_badge.setStyleSheet(
+                "font-size:13px;font-weight:700;color:#39ff88;padding:4px 8px;"
+                "border:1px solid #2f6f4a;border-radius:6px;background:#12201a;"
+            )
+        else:
+            self.hand_badge.setText("手：未检测到")
+            self.hand_badge.setStyleSheet(
+                "font-size:13px;font-weight:700;color:#ff8b7a;padding:4px 8px;"
+                "border:1px solid #6f3a32;border-radius:6px;background:#201210;"
+            )
         self.tracker.draw(frame, hands)
         self.predict_buffer.append(vector)
         fingers = max((estimate_fingers(points) for points in hands), default=None)
