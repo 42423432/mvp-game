@@ -139,7 +139,21 @@ EndTurn                 conf=0.91 src=gesture raw=palm_push
 - 摄像头识别 + 键盘注入手势：`1–5` 选牌、`a/d` 切目标、`t` 确认、`p` 结束回合、`f` 暂停、`w` 取消、`o` 药水模式
 - 预览底部显示 `sel / tgt / pot`；动作打到 `MockCombat`（本地假战斗），控制台打印“选中/出牌/结束回合”
 - 键盘手势会重复 3 帧以满足稳定性判定；摄像头识别照常
-- 状态机在 `frontend/input/gesture_commands.py`；接真后端只需把 `MockCombat` 换成 HTTP/WS 客户端
+
+### 4.2 接真后端
+
+```powershell
+# 游戏服务没开的话先开
+python -m frontend.web_gui --port 8090 --api-port 8765 --store json
+
+# 自动走到战斗，再打开手势窗口
+& 'D:\Anaconda3\envs\torch\python.exe' tools/live_gesture.py --real --auto-combat --server http://127.0.0.1:8090/api/v1
+```
+
+- 会创建一个**独立会话**并自动走到战斗；控制台打印 session / HP / 敌人 / 手牌，HUD 显示 `sel/tgt/pot`
+- 命令走 `/api/v1/sessions/{id}/commands`：`PlayCard / EndTurn / UsePotion / ChooseOption`
+- 注意：这是后端里的一局，不是浏览器里正在玩的那一局；两边互不影响
+- 状态机在 `frontend/input/gesture_commands.py`，`MockCombat` 和 `GameClient` 共用同一套 commander
 
 ## 5. 数据格式
 

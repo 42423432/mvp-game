@@ -54,7 +54,7 @@ class GestureCommander:
         self.hand = list(snapshot.get("hand") or [])
         self.enemies = list(snapshot.get("enemies") or [])
         self.potions = list(snapshot.get("potions") or [])
-        self.target = snapshot.get("target")
+        incoming_target = snapshot.get("target")
 
         if self.selected_card not in [_uid(card) for card in self.hand]:
             self.selected_card = None
@@ -64,11 +64,11 @@ class GestureCommander:
             self.potion_mode = False
             self.selected_potion = None
 
-        alive = [enemy for enemy in self.enemies if _alive(enemy)]
+        alive = [_enemy_id(enemy) for enemy in self.enemies if _alive(enemy)]
         if not alive:
             self.target = None
-        elif self.target not in [_enemy_id(enemy) for enemy in alive]:
-            self.target = _enemy_id(alive[0])
+        elif self.target not in alive:
+            self.target = incoming_target if incoming_target in alive else alive[0]
 
     # ---------------- helpers ----------------
     def _card(self):
