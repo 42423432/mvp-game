@@ -422,11 +422,20 @@ class CollectWindow(QMainWindow):
         name = self.recording_name or self._current()["name"]
         if len(self.buffer) >= self.window_frames:
             sample = np.stack(self.buffer[: self.window_frames])[None].astype(np.float32)
-            self.X = np.concatenate([self.X, sample], axis=0)
-            self.y = np.append(self.y, label)
-            self.counts[label] = self.counts.get(label, 0) + 1
-            save_data(self.out_path, self.X, self.y)
-            self.log.setText(f"+1 {name}（{self.counts[label]} / {self.target}）")
+            hand_frames = sum(
+                1 for frame in sample[0] if frame[126] > 0.5 or frame[127] > 0.5
+            )
+            required = max(1, int(self.window_frames * 0.6))
+            if hand_frames < required:
+                self.log.setText(
+                    f"手没检测到（{hand_frames}/{self.window_frames} 帧），本条未保存；把手放回画面再录"
+                )
+            else:
+                self.X = np.concatenate([self.X, sample], axis=0)
+                self.y = np.append(self.y, label)
+                self.counts[label] = self.counts.get(label, 0) + 1
+                save_data(self.out_path, self.X, self.y)
+                self.log.setText(f"+1 {name}（{self.counts[label]} / {self.target}）")
         else:
             self.log.setText("采集不完整，已丢弃")
         self.collecting = False
