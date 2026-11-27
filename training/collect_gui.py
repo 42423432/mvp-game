@@ -436,10 +436,17 @@ class CollectWindow(QMainWindow):
             hand_frames = sum(
                 1 for frame in sample[0] if frame[126] > 0.5 or frame[127] > 0.5
             )
+            two_hand_frames = sum(
+                1 for frame in sample[0] if frame[126] > 0.5 and frame[127] > 0.5
+            )
             required = max(1, int(self.window_frames * 0.6))
             if hand_frames < required:
                 self.log.setText(
                     f"手没检测到（{hand_frames}/{self.window_frames} 帧），本条未保存；把手放回画面再录"
+                )
+            elif label == "open_palm" and two_hand_frames < required:
+                self.log.setText(
+                    f"双手张开需要两只手都在画面（{two_hand_frames}/{self.window_frames} 帧），本条未保存"
                 )
             else:
                 self.X = np.concatenate([self.X, sample], axis=0)

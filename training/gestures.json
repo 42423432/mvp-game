@@ -112,15 +112,15 @@
       "gesture": "fingers_5",
       "intent": "ChooseOption 5",
       "kind": "static",
-      "prompt": "五指全部张开，保持 0.8 秒"
+      "prompt": "单手五指并拢竖直，像数字 5，保持 0.8 秒"
     },
     {
       "label": "open_palm",
-      "name": "张开手掌",
+      "name": "双手张开",
       "gesture": "open_palm",
       "intent": "药水模式",
       "kind": "static",
-      "prompt": "五指张开、掌心朝镜头，保持 0.8 秒"
+      "prompt": "双手五指张开、掌心朝镜头，保持 0.8 秒"
     },
     {
       "label": "rest",
