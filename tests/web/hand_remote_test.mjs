@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HandRemote, countFingers } from '../../frontend/webview/hand_remote.js';
 import { handPose } from './helpers/hand_fixture.mjs';
+import { measureHand } from '../../frontend/webview/hand_pointer.js';
 
 function harness(style='remote') {
   const remote=new HandRemote({style});let timestamp=-50;
@@ -33,22 +34,22 @@ test('brief uncertain digit poses never select',()=>{
   const h=harness('numbers');h.steady();
   for (let i=0;i<12;i++) assert.deepEqual(h.step(handPose(i%2?1:2)).events,[]);
 });
-test('navigation requires a stable displacement, re-arms on neutral and repeats only when held',()=>{
+test('one excursion moves once, holding does not repeat and brief neutral frames cannot re-arm',()=>{
   const h=harness();h.steady();
   assert.deepEqual(h.step(handPose(5,{dx:.09})).events,[]);
   assert.deepEqual(h.step(handPose()).events,[]);
-  let events=h.steady(handPose(5,{dx:.09}),5);
+  const events=h.steady(handPose(5,{dx:.14}),16);
   assert.deepEqual(events,[{type:'navigate',direction:'right'}]);
-  events=h.steady(handPose(5,{dx:.09}),10);
-  assert.deepEqual(events,[{type:'navigate',direction:'right'}]);
-  assert.deepEqual(h.steady(handPose(5,{dx:.09}),7),[{type:'navigate',direction:'right'}]);
-  h.step(handPose());
-  assert.deepEqual(h.steady(handPose(5,{dy:-.09}),4),[{type:'navigate',direction:'up'}]);
+  assert.deepEqual(h.steady(handPose(5,{dx:.14}),120),[]);
+  assert.deepEqual(h.steady(handPose(),2),[]);
+  assert.deepEqual(h.steady(handPose(5,{dx:.14}),16),[]);
+  assert.deepEqual(h.steady(handPose(),16),[]);
+  assert.deepEqual(h.steady(handPose(5,{dy:-.14}),16),[{type:'navigate',direction:'up'}]);
 });
 test('navigation in numbers mode does not return selection to the resting five-finger pose',()=>{
   const h=harness('numbers');h.steady();
-  assert.equal(h.steady(handPose(5,{dx:.09}),5)[0].type,'navigate');
-  assert.deepEqual(h.steady(),[]);
+  assert.equal(h.steady(handPose(5,{dx:.14}),16)[0].type,'navigate');
+  assert.deepEqual(h.steady(handPose(),16),[]);
 });
 test('pinch confirms once on closure and cannot navigate while held',()=>{
   const h=harness();h.steady();
@@ -74,20 +75,18 @@ test('closed entry, fist, loss, metric changes, blocked input and long gaps requ
 test('fist clutch re-centers without navigation when open hand returns elsewhere',()=>{
   const h=harness();h.steady();h.steady(handPose(0,{dx:.18,dy:.12}));
   assert.deepEqual(h.steady(handPose(5,{dx:.18,dy:.12})),[]);
-  assert.deepEqual(h.steady(handPose(5,{dx:.09,dy:.12}),4),[{type:'navigate',direction:'left'}]);
+  assert.deepEqual(h.steady(handPose(5,{dx:.04,dy:.12}),16),[{type:'navigate',direction:'left'}]);
 });
 
 test('diagonal jitter cannot switch a committed direction until the hand returns to neutral',()=>{
   for (const style of ['remote','numbers']) {
     const h=harness(style);h.steady();
-    assert.deepEqual(h.steady(handPose(5,{dx:.075,dy:.074}),4),[{type:'navigate',direction:'right'}]);
-    const events=h.steady(handPose(5,{dx:.074,dy:.075}),20);
-    assert.ok(events.length>0,'Holding the original direction still repeats');
-    assert.ok(events.every(event=>event.type==='navigate' && event.direction==='right'));
-    assert.deepEqual(h.steady(handPose(5,{dx:-.09}),12),[],
+    assert.deepEqual(h.steady(handPose(5,{dx:.14}),16),[{type:'navigate',direction:'right'}]);
+    assert.deepEqual(h.steady(handPose(5,{dx:.12,dy:.115}),20),[]);
+    assert.deepEqual(h.steady(handPose(5,{dx:-.14}),16),[],
       'Crossing to the opposite side without an observed neutral frame must stop, not change direction');
-    h.step(handPose());
-    assert.deepEqual(h.steady(handPose(5,{dy:.09}),4),[{type:'navigate',direction:'down'}]);
+    h.steady(handPose(),16);
+    assert.deepEqual(h.steady(handPose(5,{dy:.14}),16),[{type:'navigate',direction:'down'}]);
   }
 });
 
@@ -97,14 +96,76 @@ test('direction candidates need continuous stability before the first navigation
     const offset=frame%2 ? {dx:.074,dy:.075} : {dx:.075,dy:.074};
     assert.deepEqual(h.step(handPose(5,offset)).events,[]);
   }
-  assert.deepEqual(h.steady(handPose(5,{dx:.075,dy:.074}),3),[{type:'navigate',direction:'right'}]);
+  assert.deepEqual(h.steady(handPose(5,{dx:.12,dy:.115}),30),[],
+    'An ambiguous diagonal never becomes an area change, even when held');
+  h.steady(handPose(),16);
+  for(let trial=0;trial<8;trial++) {
+    assert.deepEqual(h.steady(handPose(5,{dx:.14}),3),[]);
+    assert.deepEqual(h.steady(handPose(),8),[]);
+  }
+  assert.deepEqual(h.steady(handPose(5,{dx:.14}),16),[{type:'navigate',direction:'right'}]);
+});
 
-  h.step(handPose());
-  assert.deepEqual(h.step(handPose(5,{dx:.09})).events,[]);
-  assert.deepEqual(h.step(handPose(5,{dx:.05})).events,[],
-    'Falling below the outer threshold cancels an uncommitted direction');
-  assert.deepEqual(h.steady(handPose(5,{dx:.09}),2),[]);
-  assert.deepEqual(h.step(handPose(5,{dx:.09})).events,[{type:'navigate',direction:'right'}]);
+test('idle tremor, alternating detector spikes and apparent scale changes do not move focus',()=>{
+  const h=harness();h.steady();
+  for(let frame=0;frame<600;frame++) {
+    const dx=frame%37===0?.16:Math.sin(frame*.7)*.025;
+    const dy=Math.cos(frame*.9)*.025;
+    assert.deepEqual(h.step(handPose(5,{dx,dy})).events,[],`idle frame ${frame}`);
+  }
+  for(let frame=0;frame<240;frame++) {
+    const pose=handPose(5,{dx:.06});
+    const observation={...measureHand(pose),scale:Math.floor(frame/6)%2?.35:.13};
+    assert.deepEqual(h.step(pose,50,{observation}).events,[],`scale frame ${frame}`);
+  }
+});
+
+test('the readiness center is preserved instead of being replaced by the first noisy open frame',()=>{
+  const center=measureHand(handPose()).center;
+  const remote=new HandRemote({center});
+  for(let frame=0;frame<20;frame++) {
+    assert.deepEqual(remote.step({hand:handPose(5,{dx:.025}),timestamp:frame*50}).events,[]);
+  }
+  assert.deepEqual(remote.center,center);
+});
+
+test('pinch and release at a held offset cannot re-arm navigation',()=>{
+  const h=harness();h.steady();
+  assert.deepEqual(h.steady(handPose(5,{dx:.14}),16),[{type:'navigate',direction:'right'}]);
+  assert.deepEqual(h.steady(handPose(1,{pinch:true,dx:.14}),8),[{type:'confirm'}]);
+  assert.deepEqual(h.steady(handPose(5,{dx:.14}),50),[]);
+  h.steady(handPose(),16);
+  assert.deepEqual(h.steady(handPose(5,{dx:.14}),16),[{type:'navigate',direction:'right'}]);
+});
+
+test('single-step movement remains bounded across different capture rates',()=>{
+  for(const interval of [40,80,200]) {
+    const h=harness();h.steady();
+    const events=[];
+    for(let frame=0;frame<40;frame++)events.push(...h.step(handPose(5,{dx:.14}),interval).events);
+    assert.deepEqual(events,[{type:'navigate',direction:'right'}],`${interval}ms capture`);
+    for(let frame=0;frame<12;frame++)h.step(handPose(),interval);
+    const next=[];
+    for(let frame=0;frame<20;frame++)next.push(...h.step(handPose(5,{dy:-.14}),interval).events);
+    assert.deepEqual(next,[{type:'navigate',direction:'up'}],`${interval}ms capture`);
+  }
+});
+
+test('tracking interruptions cannot turn an already held displacement into another movement',()=>{
+  for(const interruption of ['loss','blocked','gap','metric']) {
+    const h=harness();h.steady();
+    assert.deepEqual(h.steady(handPose(5,{dx:.14}),16),[{type:'navigate',direction:'right'}]);
+    if(interruption==='loss')h.step(null);
+    if(interruption==='blocked')h.step(handPose(5,{dx:.14}),50,{blocked:true});
+    if(interruption==='gap')h.step(handPose(5,{dx:.14}),350);
+    if(interruption==='metric') {
+      const pose=handPose(5,{dx:.14});
+      h.step(pose,50,{observation:{...measureHand(pose),ratio_source:'world'}});
+    }
+    assert.deepEqual(h.steady(handPose(5,{dx:.14}),40),[],interruption);
+    h.steady(handPose(),16);
+    assert.deepEqual(h.steady(handPose(5,{dx:.14}),16),[{type:'navigate',direction:'right'}],interruption);
+  }
 });
 
 test('opening the hand after numeric confirmation resets the pose without selecting five',()=>{

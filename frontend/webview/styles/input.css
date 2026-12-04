@@ -91,6 +91,16 @@ html[data-reduced-motion="on"] .showcase img { animation: none; }
 .camera-remote-target small { color: var(--kin); font-size: 11px; }
 .camera-remote-target strong { color: var(--paper); font-family: var(--kai); font-size: 18px; font-weight: 400; line-height: 1.35; max-height: 3.9em; overflow: auto; }
 .camera-remote-target > span { color: var(--text-mute); font-size: 10px; }
+.camera-steering { display:flex; align-items:center; gap:10px; margin-top:10px; }
+.camera-steering-map { position:relative; flex:0 0 72px; height:72px; border:1px solid var(--line); background:linear-gradient(transparent calc(50% - .5px),var(--line-soft) 50%,transparent calc(50% + .5px)),linear-gradient(90deg,transparent calc(50% - .5px),var(--line-soft) 50%,transparent calc(50% + .5px)); }
+.camera-steering-center { position:absolute; inset:36%; border:1px solid var(--mist); background:#7f9d9415; }
+.camera-steering-dot { position:absolute; width:8px; height:8px; border-radius:50%; background:var(--kin); transform:translate(-50%,-50%); }
+.camera-steering[data-remote-phase="waiting"] .camera-steering-dot { background:var(--text-mute); }
+.camera-steering[data-remote-phase="return"] .camera-steering-center { border-color:var(--kin); }
+.camera-steering-copy { display:grid; gap:5px; min-width:0; }
+.camera-steering-copy strong { font-size:12px; font-weight:400; color:var(--paper); line-height:1.5; }
+.camera-steering-copy small { font-size:10px; color:var(--text-mute); line-height:1.5; }
+.camera-steering-copy progress { width:100%; height:4px; accent-color:var(--mist); }
 .camera-mode-error { margin-top: 8px; padding-left: 8px; border-left: 2px solid var(--shu); color: var(--bad); font-size: 12px; line-height: 1.6; }
 .camera-mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0 6px; }
 .camera-mode-hand { color: var(--text-mute); font-size: 11px; }

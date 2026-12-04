@@ -26,7 +26,8 @@ export function createCameraGesture(store, controls, options = {}) {
     calibrationKind:'center', calibrationStage:'waiting', collecting:false,
     calibrationProgress:0, calibrationPrompt:'', previewVisible:true,
     controlStyle:['remote','numbers','pointer'].includes(options.controlStyle) ? options.controlStyle : 'remote',
-    handNumber:0, remoteTarget:'', remoteArea:'', remoteIndex:0, remoteCount:0 });
+    handNumber:0, remoteTarget:'', remoteArea:'', remoteIndex:0, remoteCount:0,
+    remotePhase:'waiting', remoteDirection:null, remoteProgress:0, remoteOffset:[0,0] });
   let video = null, canvas = null, context = null, stream = null, detector = null, pointer = makePointer();
   let generation = 0, raf = 0, watchdog = 0, lastVideoTime = -1, lastCapture = -Infinity, lastResult = 0;
   let stamps = [], calibrator = null, appliedProfile = null, savedProfile = null, calibrationMetric = null, device = '';
@@ -34,7 +35,7 @@ export function createCameraGesture(store, controls, options = {}) {
 
   function controlHint() {
     return state.controlStyle==='pointer' ? '移动手掌定位，捏合后松开点击' :
-      state.controlStyle==='numbers' ? '1–5指选牌，捏合确认；上下切换区域' : '左右换目标，上下换区域，捏合确认';
+      state.controlStyle==='numbers' ? '1–5指选牌，捏合确认；移动后回中' : '一次偏移只走一步，回中后再移动，捏合确认';
   }
   function sceneContext() {
     return JSON.stringify([store.state.sessionId,store.screen?.value,store.combat?.value?.turn,
@@ -53,6 +54,10 @@ export function createCameraGesture(store, controls, options = {}) {
     controls.remoteReset?.({preserveFocus});
     state.handNumber=state.remoteIndex=state.remoteCount=0;
     state.remoteTarget=state.remoteArea='';
+    state.remotePhase='waiting';
+    state.remoteDirection=null;
+    state.remoteProgress=0;
+    state.remoteOffset=[0,0];
   }
   function setControlStyle(style) {
     if (!['remote','numbers','pointer'].includes(style) || style===state.controlStyle) return;
@@ -179,11 +184,15 @@ export function createCameraGesture(store, controls, options = {}) {
     if (!context) return;
     context.clearRect(0,0,width,height);
     context.strokeStyle = '#c8a54a'; context.lineWidth = 2;
-    const threshold=Math.max(.035,Math.min(.075,(pointer.observation?.scale||.2)*.30));
+    const threshold=remote.navigation.threshold;
     const [cx,cy]=remote.center || pointer.observation?.center || [.5,.5];
     const [left,top,right,bottom] = state.controlStyle==='pointer' ? pointer.active_rect :
-      [cx-threshold,cy-threshold,cx+threshold,cy+threshold];
+      [cx-threshold,cy-threshold*1.2,cx+threshold,cy+threshold*1.2];
     context.strokeRect(left*width, top*height, (right-left)*width, (bottom-top)*height);
+    if (state.controlStyle!=='pointer') {
+      context.strokeStyle='#7f9d94';
+      context.strokeRect((cx-threshold*.55)*width,(cy-threshold*.55)*height,threshold*1.1*width,threshold*1.1*height);
+    }
     context.strokeStyle = '#7f9d94'; context.fillStyle = '#e9dfc9';
     for (const hand of hands) {
       for (const [a,b] of CONNECTIONS) {
@@ -223,7 +232,6 @@ export function createCameraGesture(store, controls, options = {}) {
           lastResult = now();
           stamps.push(lastResult); if (stamps.length > 45) stamps.shift();
           state.fps = stamps.length > 1 ? (stamps.length-1)*1000/(stamps.at(-1)-stamps[0]) : 0;
-          draw(hands);
           calibrationFrame(pointer.observation, timestamp);
           if (wasControlling && state.controlling) {
             if (state.controlStyle==='pointer') {
@@ -242,6 +250,10 @@ export function createCameraGesture(store, controls, options = {}) {
               state.pinched=reading.pinched;
               state.handNumber=reading.number;
               state.status=reading.status;
+              state.remotePhase=reading.navigation.phase;
+              state.remoteDirection=reading.navigation.direction;
+              state.remoteProgress=reading.navigation.progress;
+              state.remoteOffset=reading.navigation.offset;
               store.state.pointerTracking=selected>=0 && !store.state.busy;
               store.state.pointerConnected=true;
               store.state.pointerPinched=reading.pinched;
@@ -258,6 +270,7 @@ export function createCameraGesture(store, controls, options = {}) {
               state.remoteCount=info.count || 0;
             }
           }
+          draw(hands);
         }
       }
     } catch (error) { if (token === generation) fail(error); }

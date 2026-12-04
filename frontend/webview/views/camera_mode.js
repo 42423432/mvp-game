@@ -14,6 +14,18 @@ export const CameraModePanel = {
     },
     fps() { return Math.max(0, Number(this.state.fps) || 0).toFixed(0); },
     inferenceMs() { return Math.max(0, Number(this.state.inferenceMs) || 0).toFixed(0); },
+    steeringLabel() {
+      const direction={left:'左',right:'右',up:'上',down:'下'}[this.state.remoteDirection] || '';
+      return this.state.remotePhase==='return' ? '回到中框，停稳后再移动' :
+        this.state.remotePhase==='candidate' ? '向'+direction+'停稳，即将切换一项' :
+        this.state.remotePhase==='ready' ? '可以移动，或捏合确认' : '张开手掌，先停稳';
+    },
+    steeringPoint() {
+      const offset=this.state.remoteOffset || [0,0];
+      const position=value=>50+Math.max(-1.5,Math.min(1.5,Number(value)||0))*26;
+      return {left:position(offset[0])+'%',top:position(offset[1])+'%'};
+    },
+    steeringProgress() { return Math.max(0,Math.min(100,(Number(this.state.remoteProgress)||0)*100)); },
   },
   mounted() {
     this.camera.attach(this.$refs.video, this.$refs.canvas);
@@ -31,7 +43,7 @@ export const CameraModePanel = {
       <p class="camera-mode-status" role="status">{{ state.status || '等待摄像头画面' }}</p>
       <p v-if="state.error" class="camera-mode-error" role="alert">{{ state.error }}</p>
       <div v-if="state.enabled && !state.loading" class="camera-control-styles" role="group" aria-label="手势操作方式">
-        <button type="button" :aria-pressed="state.controlStyle === 'remote'" @click="camera.setControlStyle('remote')" data-camera-style="remote">遥控选择</button>
+        <button type="button" :aria-pressed="state.controlStyle === 'remote'" @click="camera.setControlStyle('remote')" data-camera-style="remote">单步遥控</button>
         <button type="button" :aria-pressed="state.controlStyle === 'numbers'" @click="camera.setControlStyle('numbers')" data-camera-style="numbers">数字选牌</button>
         <button type="button" :aria-pressed="state.controlStyle === 'pointer'" @click="camera.setControlStyle('pointer')" data-camera-style="pointer">光标</button>
       </div>
@@ -39,7 +51,18 @@ export const CameraModePanel = {
         <small>{{ state.remoteArea || '等待目标' }} <span v-if="state.remoteCount">{{ state.remoteIndex }} / {{ state.remoteCount }}</span>
           <span v-if="state.controlStyle === 'numbers' && state.handNumber"> · {{ state.handNumber }} 指</span></small>
         <strong>{{ state.remoteTarget || '张开拇指和食指后开始' }}</strong>
-        <span>捏合确认 · 松开后可再次操作</span>
+        <span>捏合确认 · 每次移动后需回中</span>
+      </div>
+      <div v-if="state.controlling && state.controlStyle !== 'pointer'" class="camera-steering" :data-remote-phase="state.remotePhase">
+        <div class="camera-steering-map" aria-hidden="true">
+          <span class="camera-steering-center"></span>
+          <span class="camera-steering-dot" :style="steeringPoint"></span>
+        </div>
+        <div class="camera-steering-copy">
+          <strong>{{ steeringLabel }}</strong>
+          <progress max="100" :value="steeringProgress" aria-label="方向停稳或回中进度"></progress>
+          <small>每次只走一步；保持偏移不会连跳</small>
+        </div>
       </div>
       <div class="camera-mode-bar">
         <span v-if="state.enabled && !state.loading" class="camera-mode-hand" :class="{ found: state.handDetected }">
@@ -72,7 +95,7 @@ export const CameraModePanel = {
             <button class="ghost-btn" type="button" @click="camera.recenter()" data-camera-recenter>重新定位</button>
             <button class="ghost-btn" type="button" @click="camera.beginCalibration()" data-camera-calibrate>精调捏合</button>
           </div>
-          <p class="camera-mode-hint" v-if="state.controlStyle === 'remote'">左右换目标，上下换区域；移回中间停住，保持偏移连续切换。捏合确认，握拳休息。</p>
+          <p class="camera-mode-hint" v-if="state.controlStyle === 'remote'">张掌左右偏移换目标，上下偏移换区域。每次只走一步，回中停稳再移动；捏合确认，握拳休息。</p>
           <p class="camera-mode-hint" v-else-if="state.controlStyle === 'numbers'">1–5指停稳选牌，捏合确认。确认后松手停稳复位，再换指选牌。左右可选第6张以后，上移选敌人。</p>
           <p class="camera-mode-hint" v-else>捏合时锁住光标，明显移动手掌后拖动。</p>
         </template>

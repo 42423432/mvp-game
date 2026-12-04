@@ -460,9 +460,16 @@ test('default camera mode emits semantic navigation and one confirmation without
     await h.camera.start();await prepare(h,handPose());
     for(let i=0;i<12;i++)await h.frame(handPose());
     assert.equal(h.remoteEvents.length,0,'Natural palm rest must not select digit five');
-    for(let i=0;i<4;i++)await h.frame(handPose(5,{dx:.09}));
+    for(let i=0;i<16;i++)await h.frame(handPose(5,{dx:.14}));
     assert.deepEqual(h.remoteEvents,[{type:'navigate',direction:'right'}]);
-    for(let i=0;i<3;i++)await h.frame(handPose());
+    assert.equal(h.camera.state.remotePhase,'return');
+    for(let i=0;i<60;i++)await h.frame(handPose(5,{dx:.14}));
+    assert.equal(h.remoteEvents.length,1,'Holding a displacement cannot scroll through targets');
+    await h.frame(handPose());
+    for(let i=0;i<16;i++)await h.frame(handPose(5,{dx:.14}));
+    assert.equal(h.remoteEvents.length,1,'A brief center pass cannot unlock movement');
+    for(let i=0;i<16;i++)await h.frame(handPose());
+    assert.equal(h.camera.state.remotePhase,'ready');
     for(let i=0;i<12;i++)await h.frame(handPose(1,{pinch:true}));
     assert.equal(h.remoteEvents.filter(event=>event.type==='confirm').length,1);
     assert.equal(h.emitted.length,0);
