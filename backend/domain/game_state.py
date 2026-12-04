@@ -13,27 +13,34 @@ from . import story as storylib
 from .combat import heal, start_combat
 from .entities import CardInstance, bump
 from .events import COMBAT_WON, DEFEAT, FLOOR_ADVANCE, GOLD, MAX_HP, RELIC, REWARD, UPGRADE, ev, invalid
-from .run_state import START_HP, RunState
+from .run_state import START_GOLD, START_HP, RunState, meta_bonus
 
 REST_FRACTION = 0.3
 GOLD_BY_KIND = {mapgen.BATTLE: 15, mapgen.ELITE: 30, mapgen.BOSS: 60}
 
 
-def new_run(session_id: str, mode: str = modelib.DEFAULT_MODE, seed=None) -> RunState:
+def new_run(session_id: str, mode: str = modelib.DEFAULT_MODE, seed=None, level=1) -> RunState:
     try:
         config = modelib.config_for(mode)
     except KeyError as exc:
         raise ContractError(ErrorCode.BAD_REQUEST, str(exc)) from exc
     seed_value = modelib.resolve_seed(mode, seed)
+    bonus = meta_bonus(level)
+    try:
+        meta_level = int(level)
+    except (TypeError, ValueError):
+        meta_level = 1
+    meta_level = max(1, min(99, meta_level))
     run = RunState(
         session_id=session_id,
         mode=mode,
         seed=seed_value,
         floor=1,
         floors_total=config.floors_total,
-        hp=START_HP,
-        max_hp=START_HP,
-        gold=0,
+        hp=START_HP + bonus["max_hp"],
+        max_hp=START_HP + bonus["max_hp"],
+        gold=START_GOLD + bonus["gold"],
+        meta_level=meta_level,
         rng=None,
     )
     from .rng import Rng

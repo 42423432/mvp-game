@@ -16,6 +16,7 @@ const SAMPLES = {
   elbow: "/assets/audio/elbow_man.wav",
   quote: "/assets/audio/what_can_i_say.wav",
   chicken: "/assets/audio/chicken_quote.wav",
+  guts: "/assets/audio/guts_quote.wav",
 };
 const sampleBuffers = new Map();
 let samplesRequested = false;
@@ -149,6 +150,11 @@ export function play(name) {
 
 export function isAvailable() {
   return Boolean(context);
+}
+
+export function sampleDuration(name) {
+  const buffer = sampleBuffers.get(name);
+  return buffer ? buffer.duration : 0;
 }
 
 export function playSample(name) {

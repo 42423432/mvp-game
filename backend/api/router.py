@@ -42,7 +42,10 @@ def dispatch(registry, api_mode: str, method: str, path: str, body=None) -> dict
         mode = payload.get("mode")
         if mode is not None and not isinstance(mode, str):
             raise ContractError(ErrorCode.BAD_REQUEST, "mode must be a string")
-        return handler.create(registry, mode, payload.get("seed"))
+        level = payload.get("level")
+        if level is not None and (isinstance(level, bool) or not isinstance(level, int)):
+            raise ContractError(ErrorCode.BAD_REQUEST, "level must be an integer")
+        return handler.create(registry, mode, payload.get("seed"), level)
     if not rest:
         raise ContractError(ErrorCode.BAD_REQUEST, "missing session id")
     session_id = rest[0]

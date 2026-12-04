@@ -3,7 +3,9 @@
 import os
 import shutil
 import sys
+import sqlite3
 import unittest
+from unittest.mock import patch
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, PROJECT_ROOT)
@@ -75,6 +77,26 @@ class StoreTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("{not json")
         self.assertIsNone(store.load("broken"))
+
+    def test_sqlite_connections_close_on_success_and_failure(self):
+        connections = []
+        real_connect = sqlite3.connect
+        def connect(*args, **kwargs):
+            conn = real_connect(*args, **kwargs)
+            connections.append(conn)
+            return conn
+        with patch('backend.service.store_sqlite.sqlite3.connect', side_effect=connect):
+            store = SqliteStore(os.path.join(self.workdir, 'closed.db'))
+            store.save({'session_id': 'probe', 'value': 1})
+            self.assertEqual({'session_id': 'probe', 'value': 1}, store.load('probe'))
+            self.assertEqual(['probe'], store.sessions())
+            with self.assertRaises(TypeError):
+                store.save({'session_id': 'probe', 'invalid': {object()}})
+            self.assertEqual(1, store.load('probe')['value'])
+        self.assertEqual(6, len(connections))
+        for conn in connections:
+            with self.assertRaises(sqlite3.ProgrammingError):
+                conn.execute('SELECT 1')
 
 
 if __name__ == "__main__":

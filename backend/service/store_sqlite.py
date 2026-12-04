@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 
 from .store import Store
 
@@ -17,8 +18,14 @@ class SqliteStore(Store):
         with self._connect() as conn:
             conn.execute(SCHEMA)
 
+    @contextmanager
     def _connect(self):
-        return sqlite3.connect(self.path)
+        conn = sqlite3.connect(self.path)
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def save(self, run_data: dict) -> None:
         with self._connect() as conn:

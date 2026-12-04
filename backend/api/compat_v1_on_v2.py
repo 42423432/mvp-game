@@ -32,8 +32,8 @@ def health(registry) -> dict:
     }
 
 
-def create(registry, mode=None, seed=None) -> dict:
-    return _to_v1(v2.create(registry, mode, seed))
+def create(registry, mode=None, seed=None, level=None) -> dict:
+    return _to_v1(v2.create(registry, mode, seed, level))
 
 
 def state(registry, session_id: str) -> dict:

@@ -1,7 +1,17 @@
-# 推送本仓库到 GitHub。
-# 沙箱里 gh 自带的 git credential helper 需要管道，会报 "couldn't create signal pipe"，
-# 所以这里直接用 gh 的登录态取一次性 token 放进 URL，不写入 .git/config。
+# Push the current feature branch using Git's configured credential helper.
+param([string]$Remote = "origin")
+
 $ErrorActionPreference = "Stop"
-$token = (gh auth token).Trim()
-$remote = "https://x-access-token:$token@github.com/42423432/mvp-game.git"
-git push $remote "HEAD:main"
+Push-Location (Split-Path -Parent $PSScriptRoot)
+try {
+    $branch = git symbolic-ref --quiet --short HEAD
+    if ($LASTEXITCODE -ne 0) { throw "Check out a feature branch before pushing." }
+    if ($branch -in @("main", "master")) {
+        throw "Push a feature branch and open a pull request for the default branch."
+    }
+    git push --set-upstream -- $Remote $branch
+    $resultCode = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+exit $resultCode

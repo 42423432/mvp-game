@@ -16,9 +16,9 @@ class GameSession:
         self.run = run
 
     @classmethod
-    def create(cls, mode: str = modes.DEFAULT_MODE, seed=None, session_id=None) -> "GameSession":
+    def create(cls, mode: str = modes.DEFAULT_MODE, seed=None, session_id=None, level=1) -> "GameSession":
         sid = session_id or secrets.token_hex(6)
-        return cls(game_state.new_run(sid, mode, seed))
+        return cls(game_state.new_run(sid, mode, seed, level=level))
 
     @classmethod
     def restore(cls, data: dict) -> "GameSession":
@@ -35,7 +35,7 @@ class GameSession:
         command = cmdlib.validate(command)
         if command["type"] == cmdlib.RESTART:
             seed = command["payload"].get("seed")
-            self.run = game_state.new_run(self.run.session_id, self.run.mode, seed)
+            self.run = game_state.new_run(self.run.session_id, self.run.mode, seed, level=self.run.meta_level)
             return {"events": [{"kind": "restart"}], "state": self.state()}
         events = game_state.apply_command(self.run, command)
         return {"events": events, "state": self.state()}
@@ -53,9 +53,9 @@ class SessionRegistry:
     def rev(self, session_id: str) -> int:
         return self.revs.get(session_id, 0)
 
-    def create(self, mode: str = modes.DEFAULT_MODE, seed=None) -> GameSession:
+    def create(self, mode: str = modes.DEFAULT_MODE, seed=None, level=1) -> GameSession:
         with self._lock:
-            session = GameSession.create(mode=mode, seed=seed)
+            session = GameSession.create(mode=mode, seed=seed, level=level)
             self.sessions[session.session_id] = session
             self.revs[session.session_id] = 1
             self._persist(session)

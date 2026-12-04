@@ -94,6 +94,7 @@ export const ChoicesView = {
     optionClass(choice) {
       return {
         disabled: choice.enabled === false,
+        "input-selected": this.store.state.selection?.kind === "choice" && this.store.state.selection.index === choice.index,
         "card-option": Boolean(choice.card) && this.screen !== "shop",
         "relic-option": choice.kind === "relic",
       };
@@ -126,12 +127,13 @@ export const ChoicesView = {
             <p class="story-text">{{ story.text }}</p>
           </div>
 
-          <div class="options" :class="{ cards: cardLayout, grid: !cardLayout && !isShop }">
+          <div class="options" data-input-group="choices" :class="{ cards: cardLayout, grid: !cardLayout && !isShop }">
             <button
               class="option"
               type="button"
               v-for="choice in choices"
               :key="choice.index"
+              :data-choice-index="choice.index"
               :disabled="choice.enabled === false"
               :class="optionClass(choice)"
               :data-kind="choice.kind"

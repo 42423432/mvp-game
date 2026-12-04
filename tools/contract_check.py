@@ -183,6 +183,13 @@ def main():
                   if not cardlib.describe(card_id, False) or not cardlib.describe(card_id, True)]
     check("every card describes both levels", unreadable == [], unreadable[:3])
 
+    missing_faces = [
+        definition["art"] for definition in cardlib.CARD_DEFS.values()
+        if definition.get("art")
+        and not os.path.exists(os.path.join(ROOT, "assets", "generated", definition["art"] + ".png"))
+    ]
+    check("every custom card face has its PNG", missing_faces == [], missing_faces)
+
     bad_events = []
     for event_id, event in storylib.EVENTS.items():
         options = event.get("options") or []
@@ -213,6 +220,19 @@ def main():
     check("uncommon threshold picks uncommon cards", bucket_rarity(0.20) == {cardlib.UNCOMMON}, bucket_rarity(0.20))
     check("common threshold picks common cards", bucket_rarity(0.90) == {cardlib.COMMON}, bucket_rarity(0.90))
     check("every rarity has a label", set(cardlib.RARITY_LABELS) == set(cardlib.RARITY_ORDER), cardlib.RARITY_LABELS)
+
+    # ---- 10. meta level: small permanent bonuses, level 1 stays the tuned baseline ----------
+    from backend.domain.run_state import meta_bonus
+
+    check("level 1 grants no bonus", meta_bonus(1) == {"max_hp": 0, "gold": 0}, meta_bonus(1))
+    check("level 5 grants +2 hp / +8 gold", meta_bonus(5) == {"max_hp": 2, "gold": 8}, meta_bonus(5))
+    check("level 10 grants +4 hp / +18 gold", meta_bonus(10) == {"max_hp": 4, "gold": 18}, meta_bonus(10))
+    check("bonus clamps caps and garbage", meta_bonus(999) == {"max_hp": 5, "gold": 20} and
+          meta_bonus("bad") == {"max_hp": 0, "gold": 0}, (meta_bonus(999), meta_bonus("bad")))
+
+    boosted = game_state.new_run("meta-check", level=10)
+    check("level 10 run starts boosted", (boosted.max_hp, boosted.hp, boosted.gold, boosted.meta_level) == (68, 68, 93, 10),
+          (boosted.max_hp, boosted.hp, boosted.gold, boosted.meta_level))
 
     print()
     if FAILURES:

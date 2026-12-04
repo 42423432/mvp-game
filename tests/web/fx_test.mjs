@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Rng } from "./rng.js";
-import { fit, hex, rgba, mix, PAL } from "./color.js";
+import { Rng } from "../../frontend/webview/fx/rng.js";
+import { fit, hex, rgba, mix, PAL } from "../../frontend/webview/fx/color.js";
 
 test("Rng is deterministic for a seed", () => {
   const a = new Rng(42);
@@ -49,7 +49,7 @@ test("PAL has the ramps effects need", () => {
   }
 });
 
-import { createFrame, clearFrame, composite } from "./frame.js";
+import { createFrame, clearFrame, composite, compositeTransparent } from "../../frontend/webview/fx/frame.js";
 
 test("createFrame allocates color and light buffers", () => {
   const f = createFrame(4, 3);
@@ -75,7 +75,21 @@ test("composite layers color over background then adds light", () => {
   assert.equal(out[2], 255);
 });
 
-import { painter } from "./painter.js";
+test("transparent composite preserves the stage and clears expired pixels", () => {
+  const frame = createFrame(2, 1);
+  const out = new Uint8ClampedArray(8);
+  frame.color[0] = rgba(80, 40, 20, 128);
+  frame.light[1] = rgba(0, 255, 0, 128);
+  compositeTransparent(frame, out);
+  assert.deepEqual([...out.slice(0, 4)], [80, 40, 20, 128]);
+  assert.deepEqual([...out.slice(4, 8)], [0, 128, 0, 128]);
+  clearFrame(frame);
+  compositeTransparent(frame, out);
+  assert.equal(out[3], 0);
+  assert.equal(out[7], 0);
+});
+
+import { painter } from "../../frontend/webview/fx/painter.js";
 
 test("painter clips outside the frame", () => {
   const f = createFrame(8, 8);
@@ -115,7 +129,7 @@ test("painter glow keeps the brighter of two overlapping lights", () => {
   assert.equal(f.light[8 * 16 + 8], bright);
 });
 
-import { Particles, Lights } from "./sim.js";
+import { Particles, Lights } from "../../frontend/webview/fx/sim.js";
 
 test("Particles step and expire deterministically", () => {
   const ps = Particles(3, 50);
@@ -139,8 +153,8 @@ test("Lights fade to nothing after their life", () => {
   assert.equal(ls.count, 0);
 });
 
-import { createFx } from "./index.js";
-import { hitSpark } from "./effects/hit-spark.js";
+import { createFx } from "../../frontend/webview/fx/index.js";
+import { hitSpark } from "../../frontend/webview/fx/effects/hit-spark.js";
 
 test("createFx runs an effect to completion", () => {
   const fx = createFx(hitSpark, { palette: ["#000", "#fff", "#fff", "#fff", "#fff", "#fff", "#fff", "#fff"] });
@@ -176,7 +190,7 @@ function runEffect(effect) {
   assert.ok(paintedFrames > 0, `${effect.meta.name} painted no new pixels`);
 }
 
-import { blockShield } from "./effects/block-shield.js";
+import { blockShield } from "../../frontend/webview/fx/effects/block-shield.js";
 
 test("block-shield declares a sane meta", () => {
   assert.ok(blockShield.meta.duration > 0);
@@ -189,7 +203,7 @@ test("block-shield runs to completion and paints pixels", () => {
   runEffect(blockShield);
 });
 
-import { healAura } from "./effects/heal-aura.js";
+import { healAura } from "../../frontend/webview/fx/effects/heal-aura.js";
 
 test("heal-aura declares a sane meta", () => {
   assert.ok(healAura.meta.duration > 0.5);
@@ -201,7 +215,7 @@ test("heal-aura runs to completion and paints pixels", () => {
   runEffect(healAura);
 });
 
-import { poisonBubble } from "./effects/poison-bubble.js";
+import { poisonBubble } from "../../frontend/webview/fx/effects/poison-bubble.js";
 
 test("poison-bubble declares a sane meta", () => {
   assert.ok(poisonBubble.meta.duration > 0.5);
@@ -213,7 +227,7 @@ test("poison-bubble runs to completion and paints pixels", () => {
   runEffect(poisonBubble);
 });
 
-import { critBurst } from "./effects/crit-burst.js";
+import { critBurst } from "../../frontend/webview/fx/effects/crit-burst.js";
 
 test("crit-burst declares a sane meta", () => {
   assert.ok(critBurst.meta.duration > 0.5);
@@ -225,7 +239,7 @@ test("crit-burst runs to completion and paints pixels", () => {
   runEffect(critBurst);
 });
 
-import { rays, shock, cross, hexRing, orbitSparks } from "./effects/flash.js";
+import { rays, shock, cross, hexRing, orbitSparks } from "../../frontend/webview/fx/effects/flash.js";
 
 test("flash helpers stay inside the frame and draw something", () => {
   const f = createFrame(40, 40);
@@ -244,7 +258,7 @@ test("orbitSparks spawns the requested number of particles", () => {
   assert.equal(ps.count, 14);
 });
 
-import { effectsFor, CRIT_DAMAGE } from "./plan.js";
+import { effectsFor, CRIT_DAMAGE } from "../../frontend/webview/fx/plan.js";
 
 const kindOf = (cardId) => ({ strike: "attack", defend: "skill", bash: "power" })[cardId] || "attack";
 
@@ -286,7 +300,7 @@ test("effectsFor yields nothing when reduced motion is on", () => {
 
 // --- character rig maths (fx/pose.js) ---------------------------------------------------------
 
-import { idlePose, makeIdle, reactionPose, combinePose, seedOf, DEAD_POSE, REACTIONS, cssTransform } from "./pose.js";
+import { idlePose, makeIdle, reactionPose, combinePose, seedOf, DEAD_POSE, REACTIONS, cssTransform } from "../../frontend/webview/fx/pose.js";
 
 test("idle pose is deterministic per seed and stays subtle", () => {
   const a = makeIdle(seedOf("e0"));
@@ -344,7 +358,7 @@ test("cssTransform emits one transform string", () => {
 
 // --- ambient motes around characters (fx/ambient.js) ------------------------------------------
 
-import { createField, pickPreset, PRESETS } from "./ambient.js";
+import { createField, pickPreset, PRESETS } from "../../frontend/webview/fx/ambient.js";
 
 test("ambient field reaches a bounded steady state and is deterministic", () => {
   const a = createField("hero", 7, 120);

@@ -87,7 +87,8 @@ export const PauseView = {
           </ul>
           <h3 class="overlay-sub">按键</h3>
           <p class="overlay-note">
-            1-9 出牌 / 选择选项 · E 结束回合 · T 切换目标 · Y 确认 · C 取消 · Q 或 Esc 暂停
+            Tab / Shift+Tab 切换区域 · 方向键选择 · 1–9 选中手牌或选项 · Enter 确认 ·
+            T / Shift+T 换目标 · E 请求结束回合 · P 药水 · B 牌组 · H 操作帮助 · Esc 取消/返回
           </p>
         </template>
       </div>

@@ -8,4 +8,7 @@ assets/node_modules/
 assets/.npm-cache/
 .npm-cache/
 node_modules/
+training/data/
+training/models/
+training/.collect.lock
 .tmp/

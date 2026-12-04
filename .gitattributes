@@ -1,0 +1,5 @@
+# Keep the vendored MediaPipe runtime as distributed by upstream.
+assets/hand/** linguist-vendored -whitespace
+
+# Generated artwork is reviewed visually rather than as source code.
+assets/generated/** linguist-generated

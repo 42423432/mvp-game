@@ -1,3 +1,4 @@
+import {createFrameLoop} from '../app/frame-loop.js';
 // A low-res pixel canvas overlaying the combat stage. It reads store.state.fx (a list of spawn
 // requests), resolves each target's DOM position into canvas coordinates, and steps the active
 // effects with requestAnimationFrame. The canvas is upscaled with image-rendering: pixelated.
@@ -36,11 +37,13 @@ export const FxLayer = {
     },
     anchorRect(target) {
       // The store keeps a {target} that is either an enemy id or "player"; find that element.
-      const sel = target === "player" ? ".hero-wrap" : `.enemy[data-id="${target}"]`;
-      const el = document.querySelector(sel);
+      const el = target === "player"
+        ? document.querySelector(".hero-side")
+        : [...document.querySelectorAll(".foe[data-enemy-id]")].find(node => node.dataset.enemyId === String(target));
       if (!el || !this.el()) return null;
       const stage = this.el().getBoundingClientRect();
       const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || !stage.width || !stage.height) return null;
       return { x: r.left + r.width / 2 - stage.left, y: r.top + r.height / 2 - stage.top, w: r.width, h: r.height };
     },
     spawn(req) {
@@ -124,7 +127,7 @@ export const FxLayer = {
       this.active = keep;
       compositeTransparent(this._frame, this._img.data);
       ctx.putImageData(this._img, 0, 0);
-      this._raf = requestAnimationFrame(this.tick);
+
     },
   },
   mounted() {
@@ -132,10 +135,20 @@ export const FxLayer = {
     // jsdom (the flow test) has no ImageData or canvas 2D context; skip the RAF loop there.
     if (typeof ImageData === "undefined") return;
     this._img = new ImageData(FX_W, FX_H);
-    this._raf = requestAnimationFrame(this.tick);
+    this.motionQuery=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const still=()=>Boolean(this.store.state.settings.reducedMotion||this.motionQuery?.matches);
+    this._loop=createFrameLoop({frame:this.tick,active:()=>!still()});
+    this._motionChanged=()=>{
+      if(still()){this.active=[];this._fields?.clear();this.store.state.fx.splice(0);this.el()?.getContext('2d')?.clearRect(0,0,FX_W,FX_H);}
+      this._loop.refresh();
+    };
+    this._unwatchMotion=Vue.watch(()=>[this.store.state.settings.reducedMotion,this.store.state.fx.length],this._motionChanged);
+    this.motionQuery?.addEventListener('change',this._motionChanged);
+    this._motionChanged();
   },
   beforeUnmount() {
-    cancelAnimationFrame(this._raf);
+    this._loop?.destroy();this._unwatchMotion?.();
+    this.motionQuery?.removeEventListener('change',this._motionChanged);
   },
   template: `
   <canvas ref="canvas" class="fx-canvas" :width="480" :height="270" aria-hidden="true"></canvas>

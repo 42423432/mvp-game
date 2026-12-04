@@ -2,7 +2,7 @@
 
 > 一次只动 `frontend/webview/` 的表现层重构：把原来的暖褐卡牌界面换成「墨夜 + 和纸 + 朱印」的
 > 地下城攻略气质。`backend/`、`shared/contract/`、`frontend/presenter/` 一行未改；数据流仍是
-> `store.js`（ViewModel）→ `views/`（View），零构建、零第三方依赖。
+> `store.js`（ViewModel）→ `views/`（View），运行界面不需要构建步骤；当前模块结构见 `docs/VIEWS.md`。
 
 ## 为什么这么改
 
@@ -64,11 +64,13 @@
 
 ```
 frontend/webview/
-  index.html            四个 <link> + 内联 SVG 滤镜（#rough）
+  index.html            功能样式入口 + 内联 SVG 滤镜（#rough）
   styles/
     base.css            变量、重置、舞台、氛围（薄月/远山/雾/颗粒）、排版
     ink.css             物件层：和纸、木牌、朱印按钮、符纸、墨条、墨滴、卷轴、表单
-    screens.css         屏幕层：HUD、战斗、选项、菜单、结算、覆盖层、响应式
+    hud.css / combat.css / choices.css / menu.css   各屏幕物件与构图
+    overlays.css / effects.css  弹层、日志与人物特效
+    input.css / layout.css     输入反馈、应用外壳与容器响应式
     motion.css          演出层：四母题 + 层数/首领/回合/洗牌/墨痕 + 降级
   views/
     chrome.js           舞台氛围、跑团 HUD、三种演出覆盖层
@@ -86,10 +88,19 @@ frontend/webview/
 修法是新增 `fx/frame.js#compositeTransparent`（空像素 alpha=0、光像素半透明），`fx-layer.js`
 改用它并把 canvas 降到 `z-index: 0`。被单测钉住的 `composite` 保持原样，`fx.test.mjs` 45 条全绿。
 
-## 验收
+## 原远端版本的验收记录
 
 - `python -m unittest discover -s tests -t .`：188 条全绿（29 条 pygame 用例在没装 pygame 时 skip）。
-- `node --test frontend/webview/fx/fx.test.mjs`：45 条全绿。
+- `node --test tests/web/fx_test.mjs`：45 条全绿。
 - 无头 Edge + CDP 逐屏截图（菜单 / 路线 / 战斗 / 商店 / 奖励 / 遗物 / 篝火 / 结算 / 牌组 / 暂停 /
   层数降临 / 首领登场 / 回合横幅）逐张目检。
 - 后端、契约、presenter、legacy 视图均未改动。
+
+## 本地迁移（2026-12-03）
+
+迁移来源为 GitHub `main` 的 `21510a72c3a1cdaa3fe207da51b42106fd88da04`。保留水墨页面、透明粒子与人物姿态，同时合入本地局外等级、特色卡特写和统一键盘/手势操作。输入样式单列为 `styles/input.css`，多张手牌支持横向滚动。
+主角的冷色立绘也已同步 SVG 与 PNG；美术生成器只更新对应 `player_hero()`，保留本地其他卡牌素材，避免后续重新生成时退回旧立绘。
+
+迁移时修复了粒子层沿用旧角色类名而无法定位的问题，以及切到减少动效后人物闪光残留的问题；弹层关闭时移除 `inert` 属性，恢复工具栏操作。
+
+当前自动化结果：Python 225 通过、1 跳过；像素特效 46 项通过；网页与输入流程通过。网页流程包含真实组件的特效定位/生成与姿态清理回归。实际浏览器截图检查因执行策略拒绝无头 Edge 启动而未完成；上方原远端记录不能代替本次迁移的视觉验收。

@@ -79,9 +79,11 @@ export const DeckPanel = {
     </button>
 
     <teleport to="body">
-    <div class="deck-sheet" v-if="open" role="dialog" aria-label="牌组与牌堆">
+    <div class="deck-sheet" v-if="open" role="dialog" aria-modal="true" aria-label="牌组与牌堆">
       <div class="deck-head">
         <span>牌组 / 牌堆</span>
+        <button class="ghost-btn" type="button" data-scroll-direction="up" aria-label="牌组向上翻页">↑</button>
+        <button class="ghost-btn" type="button" data-scroll-direction="down" aria-label="牌组向下翻页">↓</button>
         <button class="ghost-btn" type="button" @click="toggle">关闭</button>
       </div>
 

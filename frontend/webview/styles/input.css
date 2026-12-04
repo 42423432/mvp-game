@@ -1,0 +1,127 @@
+/* Keyboard and hand input use the same ink, paper, seal and mist as the stage. */
+
+
+.input-tools {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-left:auto;min-width:0;}
+.input-tools .ghost-btn { min-height: 36px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+.pointer-status { color: var(--text-dim); font-size: 11px; }
+.input-selection {display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;color:var(--text-dim);font-size:12px;min-width:0;}
+.input-selection .seal-btn, .input-selection .ghost-btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+
+.input-selected { outline: 2px solid var(--kin); outline-offset: -3px; }
+.hand-hover { outline: 2px solid var(--mist) !important; outline-offset: -3px; }
+.remote-focus { outline: 3px solid var(--kin) !important; outline-offset: 3px; box-shadow: 0 0 0 5px #c8a54a28 !important; }
+.hand-card.remote-focus { transform: translateY(-5px) !important; }
+.card-slot:has(.remote-focus) { z-index: 8; }
+.hand-card.gesture-selected { outline: 3px solid var(--shu); outline-offset: -4px; }
+
+.hand.hand-many .card-slot { flex: 0 0 auto; }
+
+
+.hand-cursor {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--mist);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #7f9d942b;
+  box-shadow: 0 0 0 2px #05050780;
+  color: var(--paper);
+  font-size: 11px;
+  white-space: nowrap;
+  text-indent: 26px;
+}
+.hand-cursor.is-down { border-color: var(--kin); background: #c8a54a55; }
+.hand-cursor.is-dragging { border-radius: 3px; border-color: var(--shu-hi); }
+.hand-tooltip {
+  position: absolute;
+  top: 28px;
+  left: 10px;
+  width: max-content;
+  max-width: min(260px, 80vw);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--ink-1);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: normal;
+  text-indent: 0;
+}
+.hand-cursor.near-right .hand-tooltip { left: auto; right: 10px; }
+.hand-cursor.near-bottom .hand-tooltip { top: auto; bottom: 28px; }
+.input-dialog { z-index: 95; }
+.input-help { max-height: 85vh; overflow-y: auto; }
+.input-help p { margin: 8px 0; color: var(--paper-dim); line-height: 1.7; }
+.input-help .pointer-status { color: var(--paper-dim); }
+
+.profile-card { margin-top: 18px; max-width: 420px; display: grid; gap: 6px; padding: 12px 16px; border-left: 2px solid var(--kin); background: #e9dfc908; }
+.profile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.profile-level { font-family: var(--kai); font-size: 20px; color: var(--kin); }
+.profile-xp, .profile-meta { font-size: 11px; color: var(--text-dim); }
+.profile-bar { height: 5px; background: var(--line-soft); }
+.profile-bar i { display: block; height: 100%; background: var(--kin); }
+.profile-bonus { font-size: 12px; color: var(--text); }
+.award { margin-top: 8px; color: var(--shu-lo); font-family: var(--kai); font-size: 18px; }
+.showcase { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; pointer-events: none; }
+.showcase img { width: min(46vw, 420px); max-height: 55vh; object-fit: contain; border: 2px solid var(--kin); box-shadow: 0 20px 60px #000b; animation: showcase-ink 1.8s var(--ease) both; }
+@keyframes showcase-ink {
+  0%, 100% { opacity: 0; transform: scale(.92); }
+  15%, 75% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) { .showcase img { animation: none; } }
+html[data-reduced-motion="on"] .showcase img { animation: none; }
+
+/* The hand panel stays inside the game; its controls remain usable when preview is folded. */
+.camera-mode-panel {position:relative;width:100%;padding:18px;color:var(--text);background:var(--ink-1);border-top:2px solid var(--mist);}
+.camera-mode-panel.is-controlling { border-top-color: var(--shu); }
+.camera-mode-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; background: var(--ink-1); }
+.camera-mode-head h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-family: var(--kai); font-size: 18px; font-weight: 400; white-space: nowrap; }
+.camera-mode-badge { color: var(--mist); font-family: var(--ui); font-size: 10px; }
+.is-controlling .camera-mode-badge { color: var(--shu-hi); }
+.camera-mode-panel .camera-mode-stop { flex: 0 0 auto; min-height: 32px; padding: 5px 7px; font-family: var(--ui); font-size: 11px; letter-spacing: 0; text-indent: 0; }
+.camera-mode-status { margin-top: 8px; color: var(--text-dim); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.camera-control-styles { display: flex; gap: 3px; margin-top: 9px; padding: 3px; border: 1px solid var(--line); }
+.camera-control-styles button { flex: 1; min-height: 32px; padding: 5px 3px; color: var(--text-dim); font-size: 12px; }
+.camera-control-styles button[aria-pressed="true"] { color: var(--kin); background: #c8a54a18; box-shadow: inset 0 -2px var(--kin); }
+.camera-remote-target { display: grid; gap: 5px; margin-top: 10px; padding: 9px 10px; border-left: 3px solid var(--kin); background: #c8a54a0c; }
+.camera-remote-target small { color: var(--kin); font-size: 11px; }
+.camera-remote-target strong { color: var(--paper); font-family: var(--kai); font-size: 18px; font-weight: 400; line-height: 1.35; max-height: 3.9em; overflow: auto; }
+.camera-remote-target > span { color: var(--text-mute); font-size: 10px; }
+.camera-mode-error { margin-top: 8px; padding-left: 8px; border-left: 2px solid var(--shu); color: var(--bad); font-size: 12px; line-height: 1.6; }
+.camera-mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0 6px; }
+.camera-mode-hand { color: var(--text-mute); font-size: 11px; }
+.camera-mode-hand.found { color: var(--mist); }
+.camera-mode-preview-toggle { margin-left: auto; min-height: 28px; padding: 4px 0 4px 6px; color: var(--text-dim); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+.camera-mode-preview { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: var(--ink-0); border: 1px solid var(--line-soft); }
+.camera-mode-preview video, .camera-mode-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.camera-mode-preview video { transform: scaleX(-1); }
+.camera-mode-preview canvas { pointer-events: none; }
+.camera-mode-preview-note { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-dim); font-size: 12px; }
+.camera-mode-metrics { position: absolute; right: 3px; bottom: 3px; padding: 3px 5px; background: #050507bf; color: var(--paper); font-size: 10px; font-variant-numeric: tabular-nums; }
+.camera-mode-calibration { display: grid; gap: 8px; margin-top: 10px; }
+.camera-mode-secondary { display: flex; gap: 8px; }
+.camera-mode-secondary .ghost-btn { flex: 1; min-height: 32px; padding: 5px 7px; font-size: 12px; }
+.camera-mode-hint { color: var(--text-mute); font-size: 11px; line-height: 1.6; }
+.camera-mode-prompt { color: var(--text-dim); font-size: 12px; line-height: 1.65; }
+.camera-mode-progress { width: 100%; height: 5px; border: 0; background: var(--line-soft); accent-color: var(--mist); }
+.camera-mode-progress::-webkit-progress-bar { background: var(--line-soft); }
+.camera-mode-progress::-webkit-progress-value { background: var(--mist); }
+.camera-mode-progress::-moz-progress-bar { background: var(--mist); }
+.camera-mode-panel .camera-mode-main { width: 100%; min-height: 38px; padding: 8px; font-size: 15px; letter-spacing: .06em; text-indent: .06em; }
+.camera-mode-panel .camera-mode-calibrate, .camera-mode-panel .camera-mode-retry { min-height: 34px; padding: 6px 8px; font-size: 12px; letter-spacing: .06em; text-indent: .06em; }
+.camera-mode-privacy { margin-top: 8px; color: var(--text-mute); font-size: 10px; line-height: 1.5; }
+.camera-mode-panel button:disabled { opacity: .55; cursor: wait; }
+
+.camera-mode-panel.is-collapsed {width:100%;}
+.input-tools .ghost-btn {min-height:34px;padding:7px 11px;font-family:var(--ui);font-size:11px;letter-spacing:0;text-indent:0;}
+.input-tools [data-camera-toggle] {color:var(--mist);border-color:#7f9d9455;}
+.input-tools [data-camera-toggle][aria-pressed="true"] {background:#7f9d9415;}
+.input-selection .seal-btn,.input-selection .ghost-btn {min-height:32px;padding:6px 12px;font-size:12px;}
+.camera-mode-hint {padding-top:9px;border-top:1px solid var(--line-soft);}
+.camera-mode-panel .camera-mode-head {background:var(--ink-1);}
+@media(max-width:900px) {.camera-mode-panel {padding:16px;}.camera-mode-preview {max-height:210px;}.camera-mode-panel.is-collapsed .camera-mode-calibration {grid-template-columns:1fr 1fr;}.camera-mode-panel.is-collapsed .camera-mode-hint {grid-column:1/-1;}}
+@media(max-width:600px) {.input-tools .pointer-status {display:none;}.input-tools .ghost-btn {padding:6px 8px;font-size:10px;}.input-tools [data-scroll-direction] {display:none;}.app-header {align-items:start;}.input-selection > span {max-width:180px;}.camera-mode-panel.is-collapsed .camera-mode-calibration {grid-template-columns:1fr;}}

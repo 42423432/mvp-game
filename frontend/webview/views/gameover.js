@@ -38,6 +38,9 @@ export const GameoverView = {
         `金币 ${session.gold ?? 0}`,
       ].join(" · ");
     },
+    award() {
+      return this.store.state.lastAward;
+    },
   },
   methods: {
     again() {
@@ -58,6 +61,9 @@ export const GameoverView = {
         <div class="result-title">战绩</div>
         <p class="result-sub">{{ victory ? "你走到了深渊的尽头" : "深渊吞下了又一个挑战者" }}</p>
         <p class="result-meta">{{ meta }}</p>
+        <p class="award" v-if="award && award.gained">
+          +{{ award.gained }} XP<span v-if="award.leveled"> · 升到 Lv.{{ award.level }}</span>
+        </p>
       </div>
 
       <div class="ledger">

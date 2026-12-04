@@ -71,8 +71,6 @@ export const RunHud = {
         >{{ node.label }}</span>
       </template>
     </div>
-    <div v-else></div>
-
     <div class="hud-right">
       <div class="gold"><span class="coin"></span><b class="num">{{ session.gold }}</b></div>
       <div class="relics">

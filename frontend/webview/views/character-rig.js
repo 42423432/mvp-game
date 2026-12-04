@@ -1,3 +1,5 @@
+import {createFrameLoop} from '../app/frame-loop.js';
+import {portraitSource} from '../portraits.js';
 // A character on the stage: one flat portrait driven by the rig maths in fx/pose.js.
 //
 // The component owns a rAF loop and writes style.transform directly instead of going through
@@ -6,25 +8,17 @@
 import { combinePose, cssFlash, cssTransform, DEAD_POSE, idlePose, makeIdle, reactionPose, seedOf } from "../fx/pose.js";
 
 export const CharacterRig = {
+  mixins:[portraitSource],
   props: {
     store: { type: Object, required: true },
     target: { type: String, required: true },
-    src: { type: String, required: true },
     alt: { type: String, default: "" },
     dead: { type: Boolean, default: false },
     width: { type: Number, default: 118 },
   },
-  data() {
-    return { missing: false };
-  },
-  watch: {
-    src() {
-      this.missing = false;
-    },
-  },
   template: `
   <div class="rig" ref="box" :style="{ width: width + 'px' }">
-    <img v-if="!missing" class="rig-img" :src="src" :alt="alt" draggable="false" @error="missing = true">
+    <img v-if="!missing" ref="img" class="rig-img" :src="portraitSrc" :alt="alt" draggable="false" @error="portraitError">
     <div v-else class="rig-glyph" :title="alt" aria-hidden="true">{{ (alt || '？').slice(0, 1) }}</div>
     <div class="rig-shadow" aria-hidden="true"></div>
   </div>
@@ -39,16 +33,21 @@ export const CharacterRig = {
     // jsdom (the flow test) has no animation frames unless it is created with pretendToBeVisual;
     // the rig must not throw there, it simply stays in the rest pose.
     if (typeof globalThis.requestAnimationFrame !== "function") return;
-    this.tick = this.tick.bind(this);
-    this.raf = requestAnimationFrame(this.tick);
+    this.motionQuery=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    this._loop=createFrameLoop({frame:this.tick,active:()=>!this.still()});
+    this._motionChanged=()=>{if(this.still())this.settle();this._loop.refresh();};
+    this._unwatchMotion=Vue.watch(()=>this.store.state.settings.reducedMotion,this._motionChanged);
+    this.motionQuery?.addEventListener('change',this._motionChanged);
+    this._motionChanged();
   },
   beforeUnmount() {
-    if (this.raf && typeof globalThis.cancelAnimationFrame === "function") cancelAnimationFrame(this.raf);
+    this._loop?.destroy();this._unwatchMotion?.();
+    this.motionQuery?.removeEventListener('change',this._motionChanged);
   },
   methods: {
     still() {
       const motionOff = this.store?.state?.settings?.reducedMotion;
-      const osOff = typeof window !== "undefined" && window.matchMedia
+      const osOff = this.motionQuery ? this.motionQuery.matches : typeof window !== "undefined" && window.matchMedia
         ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
         : false;
       return Boolean(motionOff || osOff);
@@ -62,7 +61,10 @@ export const CharacterRig = {
       }
       if (img) img.style.filter = "";
       const shadow = this.$refs.box && this.$refs.box.querySelector(".rig-shadow");
-      if (shadow) shadow.style.opacity = "";
+      if (shadow) {
+        shadow.style.opacity = "";
+        shadow.style.transform = "";
+      }
     },
     tick(now) {
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
@@ -70,7 +72,6 @@ export const CharacterRig = {
       this.clock += dt;
       if (this.still()) {
         this.settle();
-        this.raf = requestAnimationFrame(this.tick);
         return;
       }
       const box = this.$refs.box;
@@ -95,7 +96,6 @@ export const CharacterRig = {
         shadow.style.opacity = (0.55 - Math.min(0.3, Math.abs(pose.dy) * 0.04)).toFixed(2);
         shadow.style.transform = `scaleX(${(1 + Math.abs(pose.dx) * 0.02).toFixed(2)})`;
       }
-      this.raf = requestAnimationFrame(this.tick);
     },
   },
 };

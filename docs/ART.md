@@ -1,5 +1,13 @@
 # 美术优化方案（Art Direction & Roadmap）
 
+## 当前 Web 主角立绘（2026-12-04）
+
+新版主角为“提灯行者”：兜帽、破旧披风、短刀与旧金提灯，使用透明背景的水墨/水粉绘制风格。原始1024×1536 PNG保存在 `assets/characters/player_wanderer_v2.png`，由内置 `image_gen` 工具生成；提示词、尺寸与SHA256记录在同目录的 `manifest.json`。
+
+Web菜单与战斗使用 `frontend/webview/portraits.js` 集中管理立绘。新版PNG加载失败时回退到原有 `assets/generated/player_hero.png`，再次失败才显示文字占位。角色图片保持 `object-fit: contain`，立绘不包含文字或UI。
+
+`assets/characters/` 是独立的栅格美术源，不经过SVG生成器；运行 `tools/build_svg_assets.py` 或 `assets/render.mjs` 不会覆盖新版立绘。原有SVG与generated素材继续保留，用作旧视图和新Web立绘的回退。以下是早期美术方案的历史记录。
+
 > 目标：把"程序化几何 + 少量 SVG"升级成**有统一美术语言、一眼能认出是哪款游戏**的界面，同时守住两条硬约束：**零素材采购**、**单帧 CPU < 6ms**。
 
 ## 1. 现状盘点（实测）
@@ -120,7 +128,7 @@
 | resvg 依赖 Node | 栅格化需要 assets/node_modules（4.4MB，已 gitignore） | 生成的 PNG 入库；新克隆无需安装即可跑 |
 | 字体缺失 | SVG 内不含文字，规避 resvg 无字体问题 | 文字全部运行时绘制 |
 | 动画过多掉帧 | 光效 + 粒子 + 飞牌叠加 | 性能哨兵测试 + 同屏对象上限 |
-| 梗图素材版权 | 「肘击」卡面内嵌网络梗图（`card_art_elbow`）并带两段采样（`elbow_man.wav`、`what_can_i_say.wav`）；「鸡你太美」卡面（`card_art_chicken`）与采样（`chicken_quote.wav`）为真人素材，用户声明已获本人授权 | 已在 SVG 与音频目录注明来源与用途；对外发布前替换卡面与采样即可，代码与管线不用动。授权合规由项目方（使用者）负责 |
+| 梗图素材版权 | 「肘击」卡面内嵌网络梗图（`card_art_elbow`）并带两段采样（`elbow_man.wav`、`what_can_i_say.wav`）；「鸡你太美」卡面（`card_art_chicken`）与采样（`chicken_quote.wav`）为真人素材，用户声明已获本人授权；「胆子肥嘟嘟」卡面（`card_art_fish`）是社区流传的美团袋鼠梗图、采样（`guts_quote.wav`）来自公开音效站，商标与素材权利归原方 | 已在 SVG 与音频目录注明来源与用途；对外发布前替换卡面与采样即可，代码与管线不用动。授权/商标合规由项目方（使用者）负责 |
 | 美术与玩法脱节 | 只做"好看"不改信息层级 | 每项验收都带可读性约束（图标 ≤18px、数值描边、类型不只靠颜色区分） |
 
 > 落地建议：先做 M1 的 1、2（敌人放大 + 光效）—— 对"画面是否够精致"的感知最强，且都是改 SVG 生成器 + 少量绘制代码，风险最低。

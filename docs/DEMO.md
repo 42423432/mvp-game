@@ -1,115 +1,114 @@
-# 演示脚本（约 6 分钟）
+# 课程演示脚本（约 4 分 30 秒）
 
-目标：用最短路径证明 **后端可换、输入可换，前端不改**。
+目标：在不超过 5 分钟的带讲解视频中展示核心功能、具体类/接口，以及**固定 Python 后端、替换 Vue Web 与 CLI 前端**的过程。以下为录制计划，不代表视频、真人摄像头或浏览器画面已经完成验收。
 
-## 0. 准备（30 秒）
+## 录制前准备（不计入视频）
+
+在仓库根目录准备 Python 3.12+、Node.js 24+；Web 日常运行不需要 npm 构建，npm 依赖用于测试。
 
 ```powershell
-python -m unittest discover -s tests -t .      # 188 tests OK
-# 受限沙箱里 tempfile 建子目录会被拒（WinError 5），那几条用例改用替身目录跑：
-python tools/run_shimmed_tests.py
+npm ci
+npm test
+git rev-parse HEAD
 ```
 
-## 1. 一局可玩（60 秒）
+保存测试结果及基线提交。打开编辑器，预先定位下面的类和模块；检查 8090、8765 两个端口空闲，再启动服务：
 
 ```powershell
-python -m frontend.web_gui       # 主前端：浏览器打开它打印的地址
-# 或旧视图（legacy/，仅作迁移证据）：
-python -m legacy.gui
+# 终端 A：保持运行，Web 和 CLI 均连接其中的 Python API
+python -m frontend.web_gui --port 8090 --api-port 8765 --store memory
 ```
 
-Web 版：点模式 → 选路线 → 打两回合即可。
-tkinter 版：键盘 `1`-`9` 出牌、`t` 换目标、`e` 结束回合。
-说一句：界面上的每个数字都来自后端的 DTO，View 只负责画。
+浏览器打开 `http://127.0.0.1:8090/`。若本机端口被占用，可同时修改启动参数、浏览器地址和后续 CLI 的 API 地址。不要关闭已经被其他程序使用的服务。
 
-## 2. 真正的前后端分离（60 秒）
+若准备展示真人手势，先在本机确认摄像头授权、照明、模型加载与遥控可用；未验证时以键盘完成主流程，固定手势输入的测试结果只能说明映射链路。录制不等待完整测试运行，不尝试打完一整局。
 
-终端 A：
+## 0:00–0:25　项目与目标（25 秒）
+
+画面：Web 菜单、提灯行者立绘与三个玩法入口。
+
+讲解要点：回合制卡牌游戏，后端 Python 负责领域规则，当前 Vue 3 主界面采用 MVVM；保留 Python MVP 的终端前端，用于可重复的脚本交互。接下来证明两种前端能够复用同一规则服务。
+
+## 0:25–1:35　核心游玩与输入（70 秒）
+
+画面与动作：
+
+1. 选择经典模式，确认路线选项，进入战斗。
+2. 用鼠标或键盘选一张卡、选择敌人、确认出牌；展示能量、伤害、敌人意图与战报变化。
+3. 结束回合，展示抽弃牌和敌人行动；打开牌组/帮助后关闭，说明输入仍遵循选择与确认。
+4. 真人手势已通过本机预检时，可用最后约 15 秒展示“掌心偏移选择、捏合确认、握拳休息”；否则展示键盘映射及手势入口，不声称已测得识别准确率。
+
+键盘参考：`1`–`9` 选牌/选项，`T` 切换目标，`Enter` 确认，`E` 请求结束回合，`Esc` 取消/暂停，`B` 打开牌组。以当前屏幕提示为准。
+
+讲解要点：界面持有选择、焦点与演出状态；是否可执行、扣费和伤害结算由后端命令处理。若出牌消耗时间超出计划，展示一次出牌和一次回合结束即可。
+
+## 1:35–2:40　架构到类与接口（65 秒）
+
+画面：编辑器依次切换以下文件，避免逐行朗读。
+
+| 定位 | 讲解重点 |
+|---|---|
+| `backend/domain/combat.py`、`backend/service/session.py` | 战斗规则与会话命令编排分开，界面不参与领域结算 |
+| `shared/contract/commands.py`、`dto.py` | 共享命令与 DTO 是替换边界 |
+| `frontend/webview/store.js::createStore()`、`state/model.js` | Web ViewModel 持有响应式状态、派生展示与请求流程 |
+| `frontend/webview/views/combat.js`、`api.js::createApi()` | 组件显示状态；HTTP 客户端负责协议与错误 |
+| `frontend/presenter/run_presenter.py::RunPresenter`、`frontend/port.py::build_port()` | Python 前端经 Presenter 和端口使用同一服务，Web 自己承担对应状态层职责 |
+| `backend/service/store.py::Store` | `save`、`load`、`sessions` 支持 memory/JSON/SQLite，实现替换的补充案例 |
+
+讲解要点：Web 与 CLI 共享后端和契约，不共享 Python Presenter。输入、展示、传输和领域规则的边界，使前端替换不需要把 UI 逻辑写入后端。
+
+## 2:40–3:50　替换前端，后端保持运行（70 秒）
+
+画面：保留终端 A 的运行窗口，在终端 B 执行：
 
 ```powershell
-python -m backend.server --port 8765 --store json
+python -m legacy.cli --api http://127.0.0.1:8765 --mode classic --seed 21 --input scripted --json
 ```
 
-终端 B / C：
+展示终端的状态输出及最终 JSON，再切回仍可操作的 Web 页面。脚本默认只进行一小段交互，不要求通关。说明：
+
+- Web 满足图形交互游玩需求，CLI 满足脚本化输入与状态验证需求。
+- 两者都请求同一个正在运行的 API 服务，后端规则、命令和 DTO 保持不变。
+- CLI 启动时创建独立会话；这里没有跨前端接管 Web 当前存档。
+
+然后展示录制前记录的基线提交，并检查演示期间是否改动后端或契约：
 
 ```powershell
-python -m legacy.gui --api http://127.0.0.1:8765
-python -m legacy.cli --api http://127.0.0.1:8765
+# 把实际基线提交填入变量；不要照抄占位文字
+$demoBaseline = '<录制前记录的提交 SHA>'
+git diff --exit-code $demoBaseline -- backend shared
 ```
 
-**一套规则、两套 UI、两个进程。** 关掉终端 A，再操作 → 窗口不崩，提示"后端未启动"。
+演示前工作树应已整理到基线提交。比较无输出且退出码为 0，才可以说明相对此基线没有源代码改动；不把这一结论延伸为整个开发历史后端从未修改。
 
-## 3. 换存储，前端不动（45 秒）
+## 3:50–4:30　证据、局限与收尾（40 秒）
+
+画面：已保存的 `npm test` 成功结果，以及对应测试文件。
+
+讲解只挑与本次演示直接相关的证据：
+
+- Web 集成流程：真实 Vue 在 jsdom 中连接真实 Python API，覆盖界面操作和状态结果。
+- `tests/contract/test_transport_equivalence.py`：HTTP 与进程内最多 90 步状态比较，结算时可提前停止，比较前排除会话 ID。
+- `tests/backend/test_persistence.py`：三种存储的契约读写结果一致。
+
+说明实际浏览器视觉与真人手势仍需独立验收；视频若展示了已验证的真人手势，就只描述本次设备上的现象，不外推准确率。最后展示两种前端复用后端的路径图，结束录制，保留约 30 秒余量供剪辑和口误。
+
+## 可选补充（不加入上述主视频时长）
+
+接口版本替换用 Python 客户端验证，勿用默认固定 `/api/v1` 的 Web 页面代替：
 
 ```powershell
-python -m backend.server --port 8765 --store sqlite
+# 独立终端启动另一套测试服务，避免占用主演示 API 端口
+python -m backend.server --port 8766 --api v2 --store memory
+# 在另一个终端连接：V2Adapter 将 v2 转为 Presenter 使用的形状
+python -m legacy.cli --api http://127.0.0.1:8766 --backend-api v2 --input scripted
 ```
 
-前端还是原来那条命令，继续打。也可换 `--store memory`。
-证据：`tests/backend/test_persistence.py::StoreTest::test_all_stores_round_trip_the_same_payload`。
-
-## 4. 换玩法模式，前端不动（45 秒）
+历史 pygame 机器人可用于制作辅助动图，但不能作为当前 Web 界面的实录：
 
 ```powershell
-# 模式在"创建会话"时选择，所以由前端带参数（后端无需重启）
-python -m legacy.gui --api http://127.0.0.1:8765 --mode daily     # 当天固定种子
-python -m legacy.gui --api http://127.0.0.1:8765 --mode endless   # 每 5 层 Boss，无限爬
-```
-
-界面上的"第 X/Y 层"和目标数值自己变了，前端代码没动 —— 模式只是后端的 `ModeConfig`。
-
-## 5. 换接口版本，前端不动（90 秒）
-
-两种应对，任选其一：
-
-```powershell
-# A) 后端兼容层：v2 实现、v1 外观
-python -m backend.server --port 8765 --api v1-on-v2
-python -m legacy.gui --api http://127.0.0.1:8765 --backend-api v1-on-v2
-
-# B) 前端薄适配器：直连 v2
-python -m backend.server --port 8765 --api v2
-python -m legacy.gui --api http://127.0.0.1:8765 --backend-api v2
-```
-
-还可以演反面：`--backend-api v1` 去连 v2 后端 → 前端立刻给可读报错"API 主版本不兼容"（不是堆栈）。
-
-## 6. 换输入方式，Presenter 不动（90 秒）
-
-```powershell
-# 剧本回放
-python -m legacy.cli --input scripted
-
-# 语音（把转写稿当说话）
-python -m legacy.cli --input voice --transcript fixtures/voice/demo.txt
-
-# 手势（回放录像，走真实映射 + 3 帧稳定判定）
-python -m legacy.gui --input gesture
-```
-
-HUD 左下角会显示"当前输入方式 / 最近意图 / 待确认"。语音说话含糊时（"好像是出牌第一张"）会先回显再等 `y` 确认。
-
-## 7. 收尾：一条命令看全部证据
-
-```powershell
-python -m unittest discover -s tests -t .
-```
-
-重点看这四个：
-- `tests.contract.test_transport_equivalence` —— HTTP 与 inproc 90 步状态逐字节相同
-- `tests.backend.test_persistence` —— 三种存储同结果
-- `tests.contract.test_api_version` —— v1 前端跑 v2 后端（两种方式）
-- `tests.contract.test_input_equivalence` —— 同一个意图，键盘/语音/手势/剧本四种编码解出同一结果
-
-## 一键自动演示（不需要操作）
-
-```powershell
-python tools/demo.py                        # 窗口自动对局，任意键暂停机器人并接管
-python tools/demo.py --mode endless --seed 7 # 无尽模式
-python tools/demo.py --manual                # 一开始就由你操作
 python tools/demo.py --headless --max-steps 30 --frames var/demo_frames
-python tools/make_gif.py                     # 帧序列 -> docs/images/demo.gif
+python tools/make_gif.py
 ```
 
-机器人通过**同一个 Presenter** 发意图（和键盘完全同一条路径），所以接管不会改变任何状态机行为。
-想把它放进 PR 或文档：`tools/demo.py --headless` 出帧，`tools/make_gif.py` 合成 GIF（默认 720 宽、600ms/帧、约 1.8MB）。
+最终 `demo.mp4` 需要真实画面与讲解；技术报告中的截图、测试数量和设备结果必须与实际交付版本一致。

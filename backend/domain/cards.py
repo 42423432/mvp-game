@@ -439,6 +439,14 @@ MEME_CARDS = {
         "effects": [{"op": OP_DAMAGE_MULTI, "value": 4, "hits": 4}],
         "upgrade": {"effects": [{"op": OP_DAMAGE_MULTI, "value": 5, "hits": 4}]},
     },
+    # 自指的一张牌：胆子（力量）+ 肥嘟嘟（格挡）。卡名短，整句话在风味文本里。
+    "fish_guts": {
+        "name": "胆子肥嘟嘟", "cost": 1, "type": TYPE_SKILL, "rarity": UNCOMMON, "unlock_floor": 1,
+        "flavor": "你的胆子真是肥嘟嘟的。",
+        "art": "card_art_fish",
+        "effects": [{"op": OP_BLOCK, "value": 6}, {"op": OP_STATUS_SELF, "status": STRENGTH, "value": 2}],
+        "upgrade": {"effects": [{"op": OP_BLOCK, "value": 9}, {"op": OP_STATUS_SELF, "status": STRENGTH, "value": 3}]},
+    },
 }
 CARD_DEFS.update(MEME_CARDS)
 
