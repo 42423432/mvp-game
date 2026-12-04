@@ -1,0 +1,5 @@
+MediaPipe Tasks Vision 1.2.3
+Copyright Google LLC. Apache License 2.0.
+https://github.com/google-ai-edge/mediapipe
+Model: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+All runtime and model requests stay on the game origin.

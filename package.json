@@ -1,0 +1,14 @@
+{
+  "name": "card-depths",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "python -m frontend.web_gui",
+    "test": "node tools/run_tests.mjs",
+    "test:unit": "node tools/run_tests.mjs --unit",
+    "test:python": "node tools/run_tests.mjs --python",
+    "test:integration": "node tools/run_tests.mjs --integration"
+  },
+  "devDependencies": { "jsdom": "29.1.1" }
+}

@@ -5,6 +5,7 @@
   "type": "module",
   "description": "SVG art pipeline: source svg -> rasterised png for the pygame view",
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3",
     "@resvg/resvg-js": "^2.6.2"
   }
 }

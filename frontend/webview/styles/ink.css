@@ -1,0 +1,311 @@
+/* 墨渊 · 物件层：纸、木牌、朱印、符纸、墨条、卷轴。
+   这一层只描述「东西长什么样」，不含任何屏幕布局。 */
+
+/* ---------- 和纸 ---------- */
+
+.paper {
+  position: relative;
+  color: var(--paper-ink);
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 250, 236, 0.55), transparent 62%),
+    linear-gradient(180deg, #efe6d2, #e3d8c0 58%, #d2c5aa);
+  box-shadow: inset 0 0 34px var(--paper-juice), 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  opacity: 0.07;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.paper.torn-bottom {
+  clip-path: polygon(0 0, 100% 0, 100% 98.4%, 96.5% 100%, 72% 99.2%, 48% 100%, 22% 99%, 2% 100%);
+}
+
+.paper.washi {
+  background:
+    radial-gradient(90% 70% at 30% 10%, rgba(255, 252, 244, 0.5), transparent 60%),
+    radial-gradient(120% 90% at 80% 90%, rgba(160, 140, 105, 0.18), transparent 60%),
+    linear-gradient(165deg, #f0e7d3, #e2d6bc 52%, #d6c8ac);
+}
+
+/* ---------- 木牌（层号、敌名） ---------- */
+
+.plaque {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 10px 18px 9px;
+  font-family: var(--kai);
+  color: var(--paper);
+  background: linear-gradient(180deg, #2b2218, #191410 58%, #100c09);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  box-shadow:
+    inset 0 1px 0 rgba(233, 223, 201, 0.12),
+    inset 0 0 22px rgba(0, 0, 0, 0.6),
+    0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+.plaque::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(200, 165, 74, 0.18);
+  clip-path: inherit;
+  pointer-events: none;
+}
+
+.plaque .k { font-size: 13px; letter-spacing: 0.14em; color: #b9a071; }
+.plaque .n { font-size: 30px; line-height: 1; letter-spacing: 0.06em; color: var(--paper-hi); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+
+.plaque.ok { background: linear-gradient(180deg, #24302a, #131a17 58%, #0c100e); }
+.plaque.ok .k { color: #86a598; }
+.plaque.ok .n { color: #dfe9e2; }
+
+/* ---------- 朱印：主按钮 ---------- */
+
+.seal-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 12px 22px;
+  font-family: var(--kai);
+  font-size: 18px;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  color: #f6efdd;
+  background: radial-gradient(circle at 32% 26%, #d9503c, #b03526 46%, #75211a 100%);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(246, 239, 221, 0.18);
+  filter: url(#rough);
+  transition: transform 0.25s var(--ease), filter 0.25s;
+}
+
+.seal-btn:hover { filter: url(#rough) brightness(1.08); transform: translateY(-1px); }
+.seal-btn:active { transform: translateY(1px) scale(0.985); }
+
+.seal-btn.tall {
+  width: 132px;
+  height: 132px;
+  padding: 0;
+  font-size: 27px;
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  transform: rotate(-1.5deg);
+}
+
+.seal-btn.tall:hover { transform: rotate(0.5deg) scale(1.02); }
+
+/* ---------- 墨线按钮：次按钮 ---------- */
+
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-family: var(--kai);
+  font-size: 14px;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: #d9cfba;
+  border: 1px solid var(--line);
+  background: rgba(233, 223, 201, 0.03);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+
+.ghost-btn:hover {
+  color: var(--paper-hi);
+  border-color: var(--line-shu);
+  background: rgba(192, 57, 43, 0.14);
+}
+
+.ghost-btn.danger { color: #d9836f; border-color: rgba(192, 57, 43, 0.36); }
+.ghost-btn.danger:hover { background: rgba(192, 57, 43, 0.2); color: #f0b3a5; }
+
+/* ---------- 符纸：选项 / 意图 ---------- */
+
+.talisman {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 15px 6px;
+  font-family: var(--kai);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  color: var(--shu-lo);
+  background: linear-gradient(180deg, #f6efdd, #e6dbc2);
+  border-left: 2px solid var(--shu);
+  border-right: 1px solid rgba(143, 42, 32, 0.2);
+  transform: rotate(-1.2deg);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+.talisman.calm { color: #46574f; border-left-color: var(--mist); border-right-color: rgba(111, 143, 134, 0.24); }
+.talisman.cold { color: #4a5566; border-left-color: #6c7f96; border-right-color: rgba(108, 127, 150, 0.24); }
+.talisman.gold { color: #7d6220; border-left-color: var(--kin); border-right-color: rgba(200, 165, 74, 0.28); }
+
+/* ---------- 墨条：血条 / 进度 ---------- */
+
+.ink-bar {
+  position: relative;
+  display: block;
+  height: 15px;
+  background: rgba(233, 223, 201, 0.07);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+  clip-path: polygon(0 34%, 4% 12%, 22% 4%, 52% 8%, 78% 0, 100% 16%, 98% 74%, 84% 90%, 48% 96%, 18% 88%, 2% 100%);
+}
+
+.ink-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill, 0%);
+  background: linear-gradient(90deg, var(--shu-lo), var(--shu) 58%, var(--shu-hi));
+  box-shadow: 0 0 14px var(--shu-glow);
+  transition: width 0.45s var(--ease);
+}
+
+.ink-bar.slim { height: 8px; }
+.ink-bar.cool i { background: linear-gradient(90deg, #2b4d55, var(--mist) 60%, #b9d3cb); box-shadow: 0 0 12px rgba(127, 157, 148, 0.35); }
+
+/* ---------- 墨滴：能量 ---------- */
+
+.drops { display: flex; gap: 7px; }
+
+.drops i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50% 50% 48% 52% / 58% 58% 42% 42%;
+  border: 1px solid rgba(233, 223, 201, 0.28);
+  background: rgba(10, 10, 16, 0.6);
+}
+
+.drops i.full {
+  background: radial-gradient(circle at 34% 28%, #d9e8e4, var(--mist) 48%, #33423f 100%);
+  border-color: rgba(217, 232, 228, 0.5);
+  box-shadow: 0 0 10px rgba(127, 157, 148, 0.5);
+}
+
+/* ---------- 状态 / 标签 ---------- */
+
+.status {
+  display: inline-block;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  color: #d98a7e;
+  border: 1px solid rgba(192, 57, 43, 0.32);
+  background: rgba(192, 57, 43, 0.08);
+}
+
+.status.poison { color: #9dc0ae; border-color: rgba(127, 157, 148, 0.36); background: rgba(127, 157, 148, 0.09); }
+.status.ward { color: #b7c6dd; border-color: rgba(108, 127, 150, 0.4); background: rgba(108, 127, 150, 0.1); }
+.status.gold { color: #dcc487; border-color: rgba(200, 165, 74, 0.38); background: rgba(200, 165, 74, 0.1); }
+
+.statuses { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- 卷轴框：带木轴的挂幅 ---------- */
+
+.rod {
+  width: 108%;
+  height: 9px;
+  background: linear-gradient(180deg, #3b3025, #1b1510 62%, #100c09);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(233, 223, 201, 0.14);
+  position: relative;
+  z-index: 2;
+}
+
+.rod::before,
+.rod::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  width: 7px;
+  height: 13px;
+  background: linear-gradient(180deg, #4a3a2a, #241a12);
+  border-radius: 2px;
+}
+
+.rod::before { left: -6px; }
+.rod::after { right: -6px; }
+
+/* ---------- 分隔：一笔 ---------- */
+
+.brush-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(233, 223, 201, 0.22) 18%, rgba(233, 223, 201, 0.1) 62%, transparent);
+  border: 0;
+}
+
+/* ---------- 表单：砚台里的滑杆与印式开关 ---------- */
+
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(90deg, rgba(233, 223, 201, 0.28), rgba(233, 223, 201, 0.1));
+  border-radius: 2px;
+}
+
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #d9503c, #8f2a20 70%);
+  box-shadow: 0 0 10px rgba(192, 57, 43, 0.5);
+}
+
+.range::-moz-range-track { height: 4px; background: rgba(233, 223, 201, 0.2); border-radius: 2px; }
+.range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #d9503c, #8f2a20 70%); }
+.range:disabled { opacity: 0.4; }
+
+.switch {
+  width: 46px;
+  height: 22px;
+  padding: 0;
+  font-size: 0;
+  border: 1px solid var(--line);
+  background: rgba(233, 223, 201, 0.04);
+  position: relative;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: rgba(233, 223, 201, 0.35);
+  transition: transform 0.25s var(--ease), background 0.25s;
+}
+
+.switch.on::after { transform: translateX(22px); background: radial-gradient(circle at 36% 30%, #d9503c, #8f2a20 70%); }
+
+/* 纸面上的控件：墨色描边，否则米色描边在米色纸上等于没有 */
+.overlay-card .switch { border-color: rgba(90, 81, 66, 0.38); background: rgba(90, 81, 66, 0.06); }
+.overlay-card .switch::after { background: rgba(90, 81, 66, 0.42); }
+.overlay-card .switch.on::after { background: radial-gradient(circle at 36% 30%, #d9503c, #8f2a20 70%); }
+.overlay-card .switch.on { border-color: rgba(143, 42, 32, 0.45); }
+
+.overlay-card .range::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgba(90, 81, 66, 0.45), rgba(90, 81, 66, 0.2)); }
+.overlay-card .range::-moz-range-track { background: rgba(90, 81, 66, 0.35); }

@@ -1,5 +1,5 @@
-// Pause overlay: the run keeps living on the server, this only stops the UI.
-// 继续 / 设置 / 帮助 / 放弃本局（二次确认）。Q and Esc open and close it (see input.js).
+// 暂停：屏风合拢。牌局仍在服务端活着，这里只停住界面。
+// 继续 / 设置 / 帮助 / 放弃本局（二次确认）。Q 与 Esc 开关（见 input.js）。
 import { SettingsPanel } from "./settings_panel.js";
 import { KEYWORDS, MECHANICS } from "../keywords.js";
 
@@ -62,10 +62,10 @@ export const PauseView = {
       </header>
 
       <div class="overlay-body" v-if="tab === 'menu'">
-        <button class="btn primary" type="button" @click="close">继续游戏</button>
-        <button class="btn" type="button" @click="open('settings')">设置</button>
-        <button class="btn" type="button" @click="open('help')">帮助</button>
-        <button class="btn danger" type="button" @click="quit">
+        <button class="seal-btn" type="button" @click="close">继续游戏</button>
+        <button class="ghost-btn" type="button" @click="open('settings')">设置</button>
+        <button class="ghost-btn" type="button" @click="open('help')">帮助</button>
+        <button class="ghost-btn danger" type="button" @click="quit">
           {{ confirmQuit ? "确定放弃本局？再点一次" : "放弃本局" }}
         </button>
         <p class="overlay-note">本局进度已自动保存在服务端，回菜单后可以用「继续」回来。</p>
@@ -87,7 +87,8 @@ export const PauseView = {
           </ul>
           <h3 class="overlay-sub">按键</h3>
           <p class="overlay-note">
-            1-9 出牌 / 选择选项 · E 结束回合 · T 切换目标 · Y 确认 · C 取消 · Q 或 Esc 暂停
+            Tab / Shift+Tab 切换区域 · 方向键选择 · 1–9 选中手牌或选项 · Enter 确认 ·
+            T / Shift+T 换目标 · E 请求结束回合 · P 药水 · B 牌组 · H 操作帮助 · Esc 取消/返回
           </p>
         </template>
       </div>

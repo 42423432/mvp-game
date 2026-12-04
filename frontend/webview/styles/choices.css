@@ -1,0 +1,430 @@
+/* ================= 选择类屏幕 ================= */
+
+.choice-field { display: grid; grid-template-columns: 1fr; place-items: center; min-height: 0; }
+
+.choice-main { display: grid; gap: 16px; justify-items: center; width: 100%; min-width: 0; }
+.choice-main .options { width: 100%; }
+.choice-main .log { justify-self: center; max-width: 560px; }
+
+.choice-body {
+  position: relative;
+  width: min(1120px, 100%);
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+}
+
+/* 留白里的一枚淡円相：给居中构图一点「气」 */
+.choice-body::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 50%;
+  background: conic-gradient(from 200deg, transparent 0deg 26deg, rgba(233, 223, 201, 0.14) 26deg 322deg, transparent 322deg 360deg);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 64% 70%, transparent 72%);
+  mask: radial-gradient(circle, transparent 62%, #000 64% 70%, transparent 72%);
+  filter: blur(1px);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.7;
+}
+
+.options.grid .option { max-width: 520px; }
+
+.choice-body.has-route {
+  grid-template-columns: 148px minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: center;
+  gap: 34px;
+}
+
+.choice-head {
+  text-align: center;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.choice-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: var(--text-mute);
+}
+
+.choice-title {
+  font-family: var(--kai);
+  font-size: 34px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: var(--paper);
+}
+
+/* ---- 路线：下垂的长卷 ---- */
+
+.route {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 18px 0;
+  height: 100%;
+  justify-content: center;
+}
+
+.route::before {
+  content: "";
+  position: absolute;
+  top: 6%;
+  bottom: 6%;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(233, 223, 201, 0.16) 12%, rgba(233, 223, 201, 0.16) 88%, transparent);
+}
+
+.route-node {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  margin: 9px 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(233, 223, 201, 0.18);
+  border-radius: 50%;
+  font-family: var(--kai);
+  font-size: 12px;
+  color: var(--text-mute);
+  background: var(--ink-1);
+}
+
+.route-node.done { color: #7c7466; border-color: rgba(233, 223, 201, 0.1); }
+
+.route-node.current {
+  color: var(--paper-hi);
+  border-color: rgba(192, 57, 43, 0.85);
+  background: radial-gradient(circle at 40% 32%, #d9503c, #8f2a20 70%);
+  box-shadow: 0 0 0 5px rgba(192, 57, 43, 0.1), 0 0 24px var(--shu-glow);
+}
+
+.route-node.boss { border-style: double; border-color: rgba(192, 57, 43, 0.55); }
+
+/* ---- 选项：符纸与供牌 ---- */
+
+.options { display: grid; gap: 12px; }
+
+.options.grid {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: stretch;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 18px 14px 20px;
+  text-align: left;
+  color: var(--paper-ink);
+  background: linear-gradient(180deg, #f4ecd9, #e6dbc2 62%, #dcd0b5);
+  clip-path: polygon(0 0, 100% 0, 100% 94%, 97% 100%, 0 100%);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.45), inset 0 0 26px var(--paper-juice);
+  transition: transform 0.22s var(--ease), box-shadow 0.22s, filter 0.22s;
+}
+
+.option::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--shu-hi), var(--shu-lo));
+}
+
+.option:hover:not(.disabled) { transform: translateY(-2px); box-shadow: 0 20px 34px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(192, 57, 43, 0.3); }
+.option.disabled { opacity: 0.6; filter: saturate(0.8); cursor: not-allowed; }
+
+/* 商店行里的卡面缩略：小方墨块，不是整幅背景 */
+.option .option-card {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  background-size: cover;
+  background-position: center;
+  filter: grayscale(1) invert(1) contrast(1.12) brightness(0.96);
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+  border: 1px solid rgba(90, 81, 66, 0.2);
+}
+
+.options:not(.grid):not(.cards) { width: min(820px, 100%); }
+
+.option[data-kind="boss"]::before { background: linear-gradient(180deg, #d9503c, #4d0f0a); width: 6px; }
+.option[data-kind="elite"]::before { background: linear-gradient(180deg, var(--kin), var(--kin-dim)); }
+.option[data-kind="campfire"]::before,
+.option[data-kind="rest"]::before { background: linear-gradient(180deg, #d98a4a, #8a4a1e); }
+.option[data-kind="event"]::before,
+.option[data-kind="story"]::before { background: linear-gradient(180deg, var(--mist), var(--mist-lo)); }
+.option[data-kind="shop"]::before { background: linear-gradient(180deg, #dcc487, var(--kin-dim)); }
+.option[data-kind="leave"]::before,
+.option[data-kind="skip"]::before,
+.option[data-kind="cancel"]::before,
+.option[data-kind="continue"]::before { background: linear-gradient(180deg, rgba(233, 223, 201, 0.4), rgba(233, 223, 201, 0.16)); }
+
+.option-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
+
+.option-label {
+  font-family: var(--kai);
+  font-size: 19px;
+  letter-spacing: 0.16em;
+  color: #241f18;
+}
+
+.option-detail {
+  font-family: var(--song);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--paper-dim);
+}
+
+.option-flavor {
+  font-family: var(--song);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #7d7260;
+  opacity: 0.9;
+}
+
+.option-index {
+  align-self: flex-start;
+  font-size: 10.5px;
+  color: #8a7f6b;
+  border: 1px solid rgba(90, 81, 66, 0.35);
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+
+/* 供牌：奖励三选一 / 遗物三选一 / 商店卡 */
+
+.options.cards { grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 18px; }
+
+.option.card-option {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 18px 16px 16px;
+  min-height: 268px;
+  transform: rotate(-0.4deg);
+}
+
+.option.card-option:nth-child(2) { transform: rotate(0.5deg); }
+.option.card-option:nth-child(3) { transform: rotate(-0.8deg); }
+
+.option.card-option .option-card {
+  display: block;
+  width: 100%;
+  height: 96px;
+  background-size: cover;
+  background-position: center;
+  filter: grayscale(1) invert(1) contrast(1.12) brightness(0.96);
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+  border: 0;
+}
+
+.option.card-option .option-label { text-align: center; font-size: 21px; }
+.option.card-option .option-detail { text-align: center; }
+
+.option.relic-option .option-label { font-size: 20px; }
+.option.relic-option { min-height: 150px; }
+
+/* 纸面上的次按钮：必须用墨色，否则米色字压在米色纸上等于消失 */
+.result-scroll .ghost-btn,
+.overlay-card .ghost-btn,
+.deck-sheet .ghost-btn,
+.story-scroll .ghost-btn,
+.fallback .ghost-btn {
+  color: #4a4237;
+  border-color: rgba(90, 81, 66, 0.3);
+}
+
+.result-scroll .ghost-btn:hover,
+.overlay-card .ghost-btn:hover,
+.deck-sheet .ghost-btn:hover,
+.story-scroll .ghost-btn:hover {
+  color: #241f18;
+  background: rgba(143, 42, 32, 0.1);
+  border-color: rgba(143, 42, 32, 0.42);
+}
+
+.option[data-kind="skip"],
+.option[data-kind="leave"],
+.option[data-kind="cancel"],
+.option[data-kind="continue"] {
+  align-self: start;
+  min-height: 92px;
+}
+
+/* 供牌上的费用印与类型签 */
+.option-cost {
+  position: absolute;
+  top: -6px;
+  left: 12px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  font-family: var(--kai);
+  font-size: 16px;
+  color: #f4ecda;
+  background: radial-gradient(circle at 36% 30%, #d9503c, #a8301f 62%, #7d231a);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  transform: rotate(-3deg);
+}
+
+.option-kind {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: #8a7f6b;
+  text-align: center;
+}
+
+/* 商店：价格朱签 */
+
+.option .price {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-family: var(--kai);
+  font-size: 13px;
+  color: var(--shu-lo);
+  padding: 1px 8px;
+  border: 1px solid rgba(143, 42, 32, 0.35);
+  transform: rotate(2deg);
+}
+
+/* ---- 事件：挂轴 ---- */
+
+.story-scroll {
+  width: min(760px, 100%);
+  padding: 26px 34px 30px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 250, 236, 0.5), transparent 60%),
+    linear-gradient(180deg, #efe6d2, #e2d6bc 60%, #d3c6aa);
+  color: var(--paper-ink);
+  box-shadow: 0 26px 50px rgba(0, 0, 0, 0.55), inset 0 0 44px var(--paper-juice);
+  clip-path: polygon(0 0, 100% 0, 100% 97%, 96% 100%, 3% 99%, 0 97%);
+  position: relative;
+}
+
+.story-scroll::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  opacity: 0.08;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.story-title {
+  font-family: var(--kai);
+  font-size: 24px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  color: #241f18;
+}
+
+.story-title::after {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 1px;
+  margin: 12px auto 0;
+  background: linear-gradient(90deg, transparent, rgba(143, 42, 32, 0.6), transparent);
+}
+
+.story-text {
+  margin-top: 16px;
+  font-family: var(--song);
+  font-size: 14px;
+  line-height: 2;
+  color: #3a3226;
+  text-align: justify;
+}
+
+/* ---- 结算 ---- */
+
+.result-stage { display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; }
+
+.result-scroll {
+  width: min(760px, 100%);
+  padding: 30px 40px 34px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 250, 236, 0.5), transparent 60%),
+    linear-gradient(180deg, #efe6d2, #e2d6bc 58%, #d3c6aa);
+  color: var(--paper-ink);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 0 50px var(--paper-juice);
+  clip-path: polygon(0 0, 100% 0, 100% 97.5%, 95% 100%, 2% 99%, 0 97.5%);
+  position: relative;
+}
+
+.result-head { display: grid; justify-items: center; gap: 8px; }
+
+.result-stamp {
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  font-family: var(--kai);
+  font-size: 34px;
+  line-height: 1;
+  color: #f6efdd;
+  background: radial-gradient(circle at 34% 28%, #d9503c, #b03526 44%, #75211a 100%);
+  filter: url(#rough);
+  box-shadow: inset 0 0 0 3px rgba(246, 239, 221, 0.22);
+  transform: rotate(-3deg);
+}
+
+.result-stamp.lose { background: radial-gradient(circle at 34% 28%, #5a5f66, #33373d 48%, #191c20 100%); }
+
+.result-title { font-family: var(--kai); font-size: 26px; letter-spacing: 0.3em; color: #241f18; }
+.result-sub { font-family: var(--song); font-size: 12.5px; color: var(--paper-dim); }
+.result-meta { margin-top: 4px; font-size: 11px; letter-spacing: 0.08em; color: #7d7260; }
+
+.ledger {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: rgba(90, 81, 66, 0.16);
+  border: 1px solid rgba(90, 81, 66, 0.16);
+}
+
+.ledger-row {
+  background: rgba(246, 239, 221, 0.72);
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+}
+
+.ledger-label { font-size: 10.5px; letter-spacing: 0.14em; color: #7d7260; }
+.ledger-value { font-family: var(--kai); font-size: 22px; color: #241f18; font-variant-numeric: tabular-nums; }
+
+.result-actions {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.result-actions .seal-btn { font-size: 16px; padding: 10px 20px; }
+

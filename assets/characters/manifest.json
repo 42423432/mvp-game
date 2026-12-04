@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "player_wanderer_v2",
+      "name": "提灯行者",
+      "file": "player_wanderer_v2.png",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "sha256": "e94f7ba67462b065920faf62f54dcbf5b201410799152079c8dda06c6b13358d",
+      "created_on": "2026-12-04",
+      "generator": "built-in image_gen",
+      "intent": "Redesign existing protagonist portrait",
+      "reference": "../generated/player_hero.png",
+      "fallback": "../generated/player_hero.png",
+      "generated_source_file": "exec-40b18efd-2157-432c-a789-2ba1b7ffa61f.png",
+      "transparent_background": true,
+      "prompt": "Redesign the supplied game protagonist into a finished, beautifully illustrated full-body character standing portrait for a Chinese ink-wash dark-fantasy card roguelike called 墨渊. This is a character art replacement, not a UI mockup. Preserve the recognizable motifs of the reference: a solitary hooded wanderer, dark cloak, tiny pale cool eyes under a deep hood, a short single-edged blade and a small hanging lantern. Evolve the simple rounded icon into an elegant adult human silhouette with believable slender proportions, feet and both hands fully visible, three-quarter view facing slightly to the viewer's right, poised calm stance. One hand holds a weathered short dao low with the blade angled safely down, the other holds an antique small lantern with restrained warm old-gold light. Layered charcoal and desaturated slate-blue cloth, subtle tattered edges, a small muted cinnabar-red sash, restrained pale paper-colored edge lighting so the silhouette remains legible on a near-black background. Face mostly hidden; mysterious and dignified rather than cute. Original premium hand-painted game illustration, expressive Chinese brushwork and controlled gouache shading, fine cloth textures balanced with strong readable large shapes. Clear silhouette that reads at 150 px tall. Portrait canvas approximately 2:3, centered subject fills 85–90% of height, enough margin around hood, sword, lantern and boots; all limbs and props entirely in frame. Truly transparent alpha background, isolated character cutout, no painted backdrop, no ground plane, no pedestal, no drop shadow outside the character, no atmospheric clouds or fog around the silhouette, no paper rectangle, no checkerboard painted in. No lettering, logos, captions, border, watermark or UI. No photorealism, no glossy 3D, no chibi proportions, no oversaturated color, no luminous giant eyes. Make a single production-ready portrait, not a character sheet."
+    }
+  ]
+}

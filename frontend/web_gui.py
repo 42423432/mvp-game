@@ -11,6 +11,7 @@ which is exactly what the report claims: swap the frontend implementation, chang
 
 import argparse
 import json
+import math
 import os
 import queue as queuelib
 import sys
@@ -19,6 +20,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib import error as urlerror
 from urllib import parse as urlparse
 from urllib import request as urlrequest
+from frontend.input.hand_pointer import PointerMailbox
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(PROJECT_ROOT, "frontend", "webview")
@@ -27,6 +29,34 @@ ASSETS_DIR = os.path.join(PROJECT_ROOT, "assets")
 # Gesture bridge: camera clients POST labels here, the game page listens over SSE.
 GESTURE_CLIENTS = []
 GESTURE_LOCK = threading.Lock()
+POINTER_CLIENTS = set()
+POINTER_LOCK = threading.Lock()
+POINTER_SEQUENCES = {}
+
+
+def validate_pointer(data):
+    if not isinstance(data, dict) or data.get('type') != 'pointer':
+        raise ValueError('type must be pointer')
+    if not isinstance(data.get('stream_id'), str) or not 1 <= len(data['stream_id']) <= 80:
+        raise ValueError('stream_id must be a short string')
+    seq = data.get('seq')
+    if isinstance(seq, bool) or not isinstance(seq, int) or not 0 <= seq <= 2**53-1:
+        raise ValueError('seq must be a non-negative safe integer')
+    for field in ('timestamp_ms', 'x', 'y'):
+        value = data.get(field)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f'{field} must be finite')
+    if data['timestamp_ms'] < 0 or not 0 <= data['x'] <= 1 or not 0 <= data['y'] <= 1:
+        raise ValueError('invalid time or coordinates')
+    if data.get('phase') not in ('move', 'down', 'up', 'cancel'):
+        raise ValueError('invalid phase')
+    if type(data.get('tracking')) is not bool or type(data.get('pinched')) is not bool:
+        raise ValueError('tracking and pinched must be booleans')
+    if data['phase'] == 'down' and (not data['tracking'] or not data['pinched']):
+        raise ValueError('down requires a tracked pinched hand')
+    if data['phase'] == 'up' and (not data['tracking'] or data['pinched']):
+        raise ValueError('up requires a tracked released hand')
+    return {key: data[key] for key in ('type', 'stream_id', 'seq', 'timestamp_ms', 'x', 'y', 'phase', 'tracking', 'pinched')}
 
 
 class WebHandler(SimpleHTTPRequestHandler):
@@ -38,10 +68,25 @@ class WebHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=WEB_DIR, **kwargs)
 
     def translate_path(self, path):
-        clean = urlparse.urlparse(path).path
+        clean = urlparse.unquote(urlparse.urlparse(path).path).replace('\\', '/')
         if clean.startswith("/assets/"):
-            return os.path.join(ASSETS_DIR, clean[len("/assets/"):])
+            try:
+                if '\x00' in clean:
+                    return None
+                root = os.path.realpath(ASSETS_DIR)
+                candidate = os.path.realpath(os.path.join(root, clean[len("/assets/"):]))
+                if os.path.normcase(os.path.commonpath([root, candidate])) == os.path.normcase(root):
+                    return candidate
+            except (OSError, ValueError):  # A different drive or malformed path is outside the root.
+                pass
+            return None
         return super().translate_path(path)
+
+    def send_head(self):
+        if self.translate_path(self.path) is None:
+            self.send_error(403, "asset path must stay inside the asset directory")
+            return None
+        return super().send_head()
 
     def end_headers(self):
         # Static files change constantly while the frontend is being worked on. Heuristic
@@ -53,6 +98,8 @@ class WebHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if urlparse.urlparse(self.path).path == '/pointer/stream':
+            return self._pointer_stream()
         if self.path.startswith("/gesture/stream"):
             return self._gesture_stream()
         if self.path.startswith("/api/"):
@@ -60,11 +107,64 @@ class WebHandler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if urlparse.urlparse(self.path).path == '/pointer':
+            return self._pointer_publish()
         if self.path.startswith("/gesture"):
             return self._gesture_publish()
         if self.path.startswith("/api/"):
             return self._proxy("POST")
         self.send_error(404, "only POST /api/* is proxied")
+
+    def _pointer_answer(self, status, body):
+        payload = json.dumps(body).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _pointer_publish(self):
+        raw_length = self.headers.get('Content-Length', '0')
+        if not raw_length.isdigit() or not 0 < int(raw_length) <= 16_384:
+            return self._pointer_answer(400, {'error': 'invalid pointer body length'})
+        try:
+            frame = validate_pointer(json.loads(self.rfile.read(int(raw_length)).decode('utf-8')))
+        except (ValueError, UnicodeError) as exc:
+            return self._pointer_answer(400, {'error': str(exc)})
+        with POINTER_LOCK:
+            previous = POINTER_SEQUENCES.get(frame['stream_id'])
+            accepted = previous is None or (frame['seq'] > previous[0] and frame['timestamp_ms'] >= previous[1])
+            if accepted:
+                if len(POINTER_SEQUENCES) >= 32 and frame['stream_id'] not in POINTER_SEQUENCES:
+                    POINTER_SEQUENCES.pop(next(iter(POINTER_SEQUENCES)))
+                POINTER_SEQUENCES[frame['stream_id']] = (frame['seq'], frame['timestamp_ms'])
+                for mailbox in POINTER_CLIENTS:
+                    mailbox.put(frame)
+            count = len(POINTER_CLIENTS)
+        return self._pointer_answer(202, {'ok': True, 'accepted': accepted, 'listeners': count})
+
+    def _pointer_stream(self):
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.send_header('Cache-Control', 'no-cache')
+        self.send_header('Connection', 'keep-alive')
+        self.end_headers()
+        mailbox = PointerMailbox()
+        with POINTER_LOCK:
+            POINTER_CLIENTS.add(mailbox)
+        try:
+            self.wfile.write(b': continuous pointer connected\n\n')
+            self.wfile.flush()
+            while True:
+                frame = mailbox.get(timeout=5.)
+                payload = (('data: '+json.dumps(frame)+'\n\n').encode('utf-8') if frame else b': heartbeat\n\n')
+                self.wfile.write(payload)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
+        finally:
+            with POINTER_LOCK:
+                POINTER_CLIENTS.discard(mailbox)
 
     def _gesture_publish(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -181,20 +281,24 @@ def main(argv=None) -> int:
             return 2
 
     backend = serve("127.0.0.1", args.api_port, args.store, args.base_dir, args.backend_api)
-    threading.Thread(target=backend.serve_forever, daemon=True).start()
-
-    WebHandler.api_base = f"http://127.0.0.1:{args.api_port}"
-    frontend = ThreadingHTTPServer(("127.0.0.1", args.port), WebHandler)
-    url = f"http://127.0.0.1:{frontend.server_address[1]}/"
-    print(f"Model    listening on {backend.url()}  api={args.backend_api} store={args.store}", flush=True)
-    print(f"Frontend listening on {url}  (open it in a browser)", flush=True)
+    backend_thread = threading.Thread(target=backend.serve_forever, daemon=True)
+    backend_thread.start()
+    frontend = None
     try:
+        WebHandler.api_base = backend.url()
+        frontend = ThreadingHTTPServer(("127.0.0.1", args.port), WebHandler)
+        url = f"http://127.0.0.1:{frontend.server_address[1]}/"
+        print(f"Model    listening on {backend.url()}  api={args.backend_api} store={args.store}", flush=True)
+        print(f"Frontend listening on {url}  (open it in a browser)", flush=True)
         frontend.serve_forever()
     except KeyboardInterrupt:
         print("bye", flush=True)
     finally:
-        frontend.server_close()
+        if frontend is not None:
+            frontend.server_close()
         backend.shutdown()
+        backend_thread.join(timeout=5)
+        backend.server_close()
     return 0
 
 

@@ -40,8 +40,10 @@ export function describeRun(pointer) {
   return [mode, floor].filter(Boolean).join(" · ");
 }
 
-export function watchOtherTabs(onChange) {
-  window.addEventListener("storage", (event) => {
+export function watchOtherTabs(onChange, environment=window) {
+  const handle=(event) => {
     if (event.key === KEY) onChange();
-  });
+  };
+  environment.addEventListener("storage", handle);
+  return ()=>environment.removeEventListener('storage',handle);
 }

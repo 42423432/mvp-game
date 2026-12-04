@@ -1,0 +1,100 @@
+/* Application geometry. Screens fill a workspace; controls always have their own space. */
+:root { --shell-header:64px; --shell-footer:50px; --dock-width:300px; --space:clamp(14px,2vw,28px); }
+#app { height:100%; padding:0; }
+.game-shell { height:100%; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden; }
+.app-header { min-height:var(--shell-header); padding:10px var(--space); display:flex; align-items:center; gap:24px; border-bottom:1px solid var(--line-soft); background:var(--ink-1); z-index:50; }
+.app-brand { display:flex; align-items:center; gap:12px; flex-shrink:0; font-family:var(--kai); font-size:22px; letter-spacing:.12em; }
+.app-brand small { display:block; color:var(--text-mute); font-family:var(--ui); font-size:8px; letter-spacing:.22em; margin-top:2px; }
+.app-seal { width:32px; height:34px; display:grid; place-items:center; background:var(--shu-lo); color:var(--paper-hi); font-size:23px; transform:rotate(-3deg); }
+.game-workspace { min-height:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); }
+.has-input-dock .game-workspace { grid-template-columns:minmax(0,1fr) var(--dock-width); }
+.game-main { min-height:0; min-width:0; overflow:hidden; container-type:inline-size; }
+.game-dock { min-width:0; min-height:0; overflow:auto; border-left:1px solid var(--line); background:var(--ink-1); scrollbar-width:thin; }
+.session-bar { min-height:var(--shell-footer); padding:8px var(--space); border-top:1px solid var(--line-soft); background:var(--ink-1); display:flex; align-items:center; justify-content:space-between; gap:16px; z-index:50; }
+.session-status { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--text-dim); font-size:11px; white-space:nowrap; }
+.session-shortcut { margin-left:12px; color:var(--text-mute); }
+.status-dot { width:5px; height:5px; border-radius:50%; background:var(--mist); }
+.status-dot.is-busy { background:var(--kin); }
+.section-kicker { font-size:10px; letter-spacing:.24em; color:var(--mist); }
+.skip-link { position:fixed; top:4px; left:4px; transform:translateY(-200%); z-index:2000; padding:12px; background:var(--paper); color:var(--paper-ink); }
+.skip-link:focus { transform:none; }
+.stage { min-height:0; padding:18px var(--space); grid-template-rows:64px minmax(0,1fr) auto; }
+.combat-stage { grid-template-rows:64px minmax(180px,1fr) auto auto; gap:12px; overflow:auto; overscroll-behavior:contain; }
+.menu-stage { grid-template-rows:minmax(0,1fr); padding:0; overflow:auto; }
+.result-stage,.center-fallback { grid-template-rows:minmax(0,1fr); overflow:auto; }
+.choice-stage { overflow:auto; }
+.recovery-notice { position:fixed; top:78px; left:50%; transform:translateX(-50%); z-index:90; display:flex; gap:12px; align-items:center; padding:14px 20px; max-width:90vw; background:var(--ink-2); border:1px solid var(--shu); }
+.hud { grid-template-columns:minmax(0,1fr) auto auto; gap:20px; }
+.hud-left { gap:12px; }
+.hud .plaque { padding:7px 12px; }
+.hud-title { font-size:21px; }
+.hud-line { font-size:10px; letter-spacing:.02em; }
+.hud-right { gap:12px; }
+.hud .relics { max-width:200px; overflow:auto; }
+.depth-link { width:16px; }
+.depth-node { width:23px; height:23px; }
+.choice-field { overflow:auto; }
+.choice-body { padding:20px; }
+.options.cards { grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+.choice-stage .options { padding:4px; }
+.other-tab { position:fixed; bottom:65px; left:50%; transform:translateX(-50%); max-width:90vw; padding:12px 18px; border:1px solid var(--kin); background:var(--ink-1); z-index:90; font-size:12px; }
+@container (max-width:960px) {
+  .hud { grid-template-columns:minmax(0,1fr) auto; }
+  .hud .depth { display:none; }
+  .hud .relics { max-width:110px; }
+  .battle-field { grid-template-columns:150px minmax(0,1fr); gap:16px; }
+  .hero-side .rig-img { height:178px; }
+  .foe-art,.foe-art .rig-img { height:118px; }
+  .foe-paper { padding:10px; }
+}
+@container (max-width:640px) {
+  .stage { padding:12px; }
+  .combat-stage { grid-template-rows:auto minmax(260px,1fr) auto auto; }
+  .hud .relics,.hud-line { display:none; }
+  .hud .plaque { padding:6px 9px; }
+  .hud-title { font-size:18px; }
+  .battle-field { grid-template-columns:1fr; grid-template-rows:76px minmax(0,1fr); min-height:300px; }
+  .hero-side { flex-direction:row; justify-content:start; gap:12px; padding:0; }
+  .hero-side .rig { flex-shrink:0; }
+  .hero-side .rig-img { height:70px; }
+  .hero-name,.hero-side .enso,.hero-side .lantern,.hero-side::before { display:none; }
+  .hero-stats { margin:0; flex:1; }
+  .piles { flex-direction:column; gap:3px; }
+  .foes { gap:9px; }
+  .foe-name { font-size:15px; }
+  .foe-paper { padding:9px 6px; }
+  .foe-intent .talisman { font-size:10px; padding:5px; }
+  .foe-art,.foe-art .rig-img { height:90px; }
+  .combat-context { flex-wrap:wrap; gap:8px; }
+  .combat-message { order:3; flex-basis:100%; }
+  .hand-heading p { font-size:10px; max-width:160px; text-align:right; }
+  .hand-area { grid-template-columns:minmax(0,1fr) 112px; gap:8px; }
+  .hand-area .potions { grid-column:1/-1; }
+  .hand-right .seal-btn.tall { min-height:44px; font-size:16px; }
+  .hand-card { width:138px; height:202px; }
+  .hand-card .cdesc { font-size:11px; }
+  .choice-body.has-route { grid-template-columns:1fr; }
+  .route { flex-direction:row; height:auto; }
+  .route::before { top:50%; left:6%; right:6%; width:auto; height:1px; }
+  .ledger { grid-template-columns:repeat(2,1fr); }
+  .result-scroll { padding:24px 18px; }
+}
+@media (max-width:900px) {
+  .app-header { gap:12px; }
+  .app-brand { font-size:18px; }
+  .app-brand small { display:none; }
+  .app-seal { width:26px; height:29px; font-size:20px; }
+  .game-workspace,.has-input-dock .game-workspace { display:flex; flex-direction:column; overflow-y:auto; }
+  .game-main { flex:1 0 690px; overflow:visible; }
+  .game-dock { flex:0 0 auto; border-left:0; border-top:1px solid var(--line); overflow:visible; }
+  .session-bar { flex-wrap:wrap; gap:8px; }
+  .session-shortcut { display:none; }
+}
+@media (max-height:720px) and (min-width:901px) {
+  .combat-stage { grid-template-rows:54px minmax(150px,1fr) auto auto; gap:8px; padding-block:10px; }
+  .hero-side .rig-img { height:160px; }
+  .foe-art,.foe-art .rig-img { height:110px; }
+  .hand-card { height:195px; }
+  .hand-card .art,.hand-card.photo .art { height:62px; }
+}
+@media (prefers-reduced-motion:reduce) { .game-shell * { scroll-behavior:auto; } }

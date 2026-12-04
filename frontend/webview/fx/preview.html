@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>fx preview</title>
+  <style>
+    body { background: #101018; color: #ccc; font: 14px/1.5 monospace; margin: 20px; }
+    canvas { image-rendering: pixelated; background: #101018; border: 1px solid #333; }
+    .row { margin: 8px 0; }
+    button { margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <h1>fx preview</h1>
+  <div class="row">
+    <select id="effect">
+      <option value="hit-spark">hit-spark</option>
+      <option value="death-burst">death-burst</option>
+      <option value="card-burst">card-burst</option>
+      <option value="block-shield">block-shield</option>
+      <option value="heal-aura">heal-aura</option>
+      <option value="poison-bubble">poison-bubble</option>
+      <option value="crit-burst">crit-burst</option>
+    </select>
+    <button id="play">play</button>
+    <button id="sheet">contact sheet</button>
+  </div>
+  <canvas id="out" width="480" height="270"></canvas>
+  <script type="module">
+    import { createFrame, clearFrame, composite } from "./frame.js";
+    import { painter } from "./painter.js";
+    import { createFx } from "./index.js";
+    import { hitSpark } from "./effects/hit-spark.js";
+    import { deathBurst } from "./effects/death-burst.js";
+    import { cardBurst } from "./effects/card-burst.js";
+    import { blockShield } from "./effects/block-shield.js";
+    import { healAura } from "./effects/heal-aura.js";
+    import { poisonBubble } from "./effects/poison-bubble.js";
+    import { critBurst } from "./effects/crit-burst.js";
+
+    const EFFECTS = {
+      "hit-spark": hitSpark,
+      "death-burst": deathBurst,
+      "card-burst": cardBurst,
+      "block-shield": blockShield,
+      "heal-aura": healAura,
+      "poison-bubble": poisonBubble,
+      "crit-burst": critBurst,
+    };
+    const W = 480, H = 270, BG = [16, 16, 24];
+    const canvas = document.getElementById("out");
+    const ctx = canvas.getContext("2d");
+    const frame = createFrame(W, H);
+    const img = new ImageData(W, H);
+
+    document.getElementById("play").onclick = () => {
+      const fx = createFx(EFFECTS[document.getElementById("effect").value], {});
+      const p = painter(frame);
+      let last = performance.now();
+      const loop = (now) => {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        clearFrame(frame);
+        p.setOffset(W / 2 - fx.meta.origin[0], H / 2 - fx.meta.origin[1]);
+        fx.update(dt); fx.draw(p);
+        composite(frame, img.data, BG);
+        ctx.putImageData(img, 0, 0);
+        if (!fx.done()) requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    };
+
+    document.getElementById("sheet").onclick = () => {
+      const effect = EFFECTS[document.getElementById("effect").value];
+      const cols = 6, rows = 6;
+      const [mw, mh] = effect.meta.size;
+      const cw = mw + 8, ch = mh + 8;
+      canvas.width = cols * cw; canvas.height = rows * ch;
+      ctx.fillStyle = "#101018"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Each cell gets its own small frame, so composite never overruns the ImageData.
+      const cellFrame = createFrame(cw, ch);
+      const cellImg = new ImageData(cw, ch);
+      const cellPainter = painter(cellFrame);
+      for (let i = 0; i < cols * rows; i++) {
+        const t = (i / (cols * rows)) * effect.meta.duration;
+        const step = createFx(effect, {});
+        for (let s = 0; s < t * 60; s++) step.update(1 / 60);
+        clearFrame(cellFrame);
+        cellPainter.setOffset(4, 4);
+        step.draw(cellPainter);
+        composite(cellFrame, cellImg.data, BG);
+        ctx.putImageData(cellImg, (i % cols) * cw, Math.floor(i / cols) * ch);
+      }
+    };
+  </script>
+</body>
+</html>
