@@ -37,9 +37,9 @@ export const HandTray={props:['store'],components:{GameCard},
       </div>
 
       <div class="hand-right" data-input-group="actions">
-        
+
         <button class="seal-btn tall" type="button" @click="endTurn">终回合</button>
         <div class="key-hint">1–9 选牌 · Enter 确认 · E 结束回合</div>
-        
+
       </div>
     </footer>`};
