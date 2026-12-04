@@ -1,99 +1,103 @@
-# 架构说明：MVP 分层与前后端契约
+# 架构说明：Python Model、Vue MVVM 与可替换的 MVP 前端
 
-## 1. 角色映射
+当前主界面是 Vue 3 Web 前端，后端使用 Python。迁移前的 Python MVP 视图保留在 `legacy/`，用于终端脚本、兼容性验证和前端替换演示。两条界面路径共享游戏规则与 JSON 契约；Web 使用自己的响应式状态层，并不调用 Python Presenter。
 
-| MVP 角色 | 代码位置 | 职责 | 禁止 |
-|---|---|---|---|
-| Model | `backend/domain/` | 规则、数值、状态机，纯函数式 | 不做 I/O、不格式化文案、不 import 前端 |
-| 用例/投影 | `backend/service/` | 会话、命令编排、把领域状态投影成 DTO、存储 | 不 import 前端、不含 UI 文案 |
-| 前后端契约 | `shared/contract/` | DTO 形状、命令、错误码、版本、编解码 | 只放数据与常量 |
-| Presenter | `frontend/presenter/` | 把 DTO 变成 ViewModel；把 Intent 变成命令；中文文案渲染 | 不含游戏规则、不 import tkinter、不 import backend |
-| View | `frontend/views/` | 只画 ViewModel、只回传 Intent | 不判断规则、不访问传输层 |
-| 输入适配器 | `frontend/input/` | 各种输入 → 8 个语义 Intent | 不 import views |
-| 组合根 | `frontend/cli.py`、`frontend/gui.py`、`backend/server.py` | 唯一允许同时知道两侧的地方 | 不放业务逻辑 |
+## 1. 模块与职责
 
-## 2. 依赖方向（测试强制）
+| 层 | 代码位置 | 职责与边界 |
+|---|---|---|
+| Model：领域 | `backend/domain/` | 战斗、卡牌、敌人、地图与玩法模式；不依赖前端或 GUI |
+| Model：用例与投影 | `backend/service/` | 会话、命令编排、领域状态投影、存储；不依赖前端 |
+| Model：接口 | `backend/api/`、`backend/server.py` | v1/v2/兼容接口、HTTP 路由与服务装配 |
+| 共享契约 | `shared/contract/` | DTO、命令、错误码、版本与 Python 编解码；不依赖前后端 |
+| Web ViewModel | `frontend/webview/store.js`、`state/` | 持有 DTO、派生展示状态、选择与确认、异步请求及反馈 |
+| Web View | `frontend/webview/views/`、`components/` | Vue 组件显示状态、接收操作；战斗结算由后端命令决定 |
+| Web 应用装配 | `frontend/webview/app/` | 外壳、屏幕切换、资源释放、浏览器与动画生命周期 |
+| Web 输入 | `controls.js`、`interaction/`、`camera_gesture.js`、`input.js`（均位于 `frontend/webview/`） | 键盘、手势遥控、连续指针转为焦点、选择和语义意图 |
+| Web 传输 | `frontend/webview/api.js` | HTTP JSON、超时取消、错误与命令结果不确定性分类 |
+| Python Presenter | `frontend/presenter/` | 为 legacy 视图把 DTO 转为 ViewModel、Intent 转为命令 |
+| Python 输入与传输 | `frontend/input/`、`frontend/transport/` | 输入适配、HTTP/进程内通道及 v2 薄适配器 |
+| legacy View | `legacy/textview/`、`legacy/tkview/`、`legacy/pygameview/` | 终端、tkinter、pygame 三套历史界面 |
+| Python 组合根 | `frontend/web_gui.py`、`frontend/port.py`、`legacy/cli.py`、`legacy/gui.py`、`legacy/pygame_gui.py` | 装配具体实现，不承载战斗规则 |
 
+Web 的详细组件、状态与样式拆分见 [VIEWS.md](VIEWS.md)。
+
+## 2. 两条调用路径
+
+```text
+Web：
+Vue View → input/controls → store/state → api.js
+                                          │ HTTP JSON（默认 /api/v1）
+                               backend/api → service → domain
+
+Python MVP：
+legacy View → RunPresenter → BackendPort → HTTP / inproc
+                                               │
+                                    backend/api → service → domain
 ```
-frontend/views      →  frontend/presenter  →  frontend/input + shared/contract
-frontend/transport  →  shared/contract
-backend/*           →  shared/contract
-```
 
-红线由 `tests/architecture/test_import_direction.py` 检查：
+`frontend/web_gui.py` 同时启动静态服务器和 Python API，并同源代理 `/api/*`，因此日常运行不需要额外前端构建或 CORS 配置。legacy 启动器通过 `frontend/port.py::build_port()` 选择 HTTP 或进程内实现。双方通过同一套命令与状态字段协作，不共享 UI 对象。
 
-1. `frontend/` 不得在模块层 import `backend`；只有组合根 `cli.py` 允许在函数内部 import（`build_port`）。
-2. `backend/` 不得 import `frontend` 或 `tkinter`。
-3. `shared/` 不得依赖任何一侧，也不得 import tkinter。
-4. `frontend/views/` 不得调用 Presenter 的私有方法（`_resolve_card`、`intent_to_command` 等）。
+## 3. 依赖约束与验证范围
 
-## 3. 契约规则（跨边界红线）
+`tests/architecture/test_import_direction.py` 扫描 Python 源码，检查：
 
-1. **只做加法**：新增字段允许，客户端必须忽略未知字段；删改字段 = 主版本号 +1。
-2. 每个响应都带 `api_version`；版本兼容判断在客户端入口（`RunPresenter.start`），不散落在传输层。
-3. 跨边界数据只走 `shared/contract/codec.py`；`dto.validate_state()` 在客户端收到即校验。
-4. 破坏性变更只有两条合法路径：
-   - 后端提供 **兼容层**（`backend/api/compat_v1_on_v2.py`）；
-   - 前端加一个 **薄适配器**（`frontend/transport/adapters/v2_adapter.py`）。
-   两条路径都被 `tests/contract/test_api_version.py` 覆盖。
-5. 命令先算后写：非法命令返回 `ILLEGAL_MOVE` 且不改状态（`tests/backend/test_combat.py` 验证）。
+1. `frontend/` 不依赖 `backend`；装配文件 `web_gui.py`、`port.py` 等白名单只允许在函数内部导入后端。
+2. `backend/` 不依赖 `frontend` 或 `tkinter`。
+3. `shared/` 不依赖前端、后端或 `tkinter`。
+4. `legacy/` 可以使用 `frontend.presenter`、`frontend.transport`、`frontend.port` 与契约，但不直接导入后端，也不调用 Presenter 的内部方法。
+5. `frontend/` 不回流依赖 `legacy/`；新增顶层 Python 包不能成为前后端桥梁。
 
-## 4. v2 到底改了什么（用来演示"接口换了前端照跑"）
+这个检查器不分析 JavaScript，不能单独证明 Web 分层。Web 另外通过 `tools/store_test.mjs`、`tools/api_test.mjs`、应用生命周期测试和真实 Python API 的 Web 流程测试验证；代码审查仍需确认组件没有复制领域结算规则。jsdom 流程不覆盖真实浏览器像素布局、WASM 推理或真人摄像头准确率。
+
+## 4. 契约与请求边界
+
+1. 非破坏性扩展优先增加字段；移除或改变字段语义需要考虑主版本与兼容策略。契约定义在 `shared/contract/`，后端投影在 `backend/service/projector.py`。
+2. Python 客户端在 `RunPresenter.start()` 检查版本，并使用 DTO 校验。Web 用 JavaScript JSON 客户端消费同一套 v1 字段，不直接调用 Python codec 或校验函数。
+3. 领域命令合法性由后端判断，非法动作返回契约错误；视图可利用 DTO 的 `playable`、`enabled` 等字段显示可操作状态。
+4. Web 请求可取消，返回菜单或销毁应用会使旧响应失效。命令 POST 结果不确定时只用一次 GET 重新获取状态，不自动重放 POST；协调失败后暂停命令，等待用户重新同步。
+
+### v2 演示的适用范围
 
 | 项 | v1 | v2 |
 |---|---|---|
 | 会话字段 | `hp` / `max_hp` / `deck_size` | `health` / `health_max` / `deck_count` |
 | 响应信封 | `{api_version, state}` | `{api_version: 2, rev, state}` |
-| 命令 | 一次一条 | `{commands: [...]}` 批量 |
+| 命令 | 单条命令 | `{commands: [...]}` 批量命令 |
 
-前端有两种应对方式，都不需要改 presenter/views：
+Python 启动器支持两种方式，均由 `tests/contract/test_api_version.py` 验证：
 
-- 连 `--backend-api v1-on-v2`（后端兼容层）：前端继续收到 v1 形状；
-- 连 `--backend-api v2`（前端适配器）：`V2Adapter` 在传输层把 v2 形状翻回 v1。
+- `--backend-api v1-on-v2`：使用后端兼容层，路径为 `/api/v2`，响应为 v1 形状。
+- `--backend-api v2`：使用 `frontend/transport/adapters/v2_adapter.py` 把 v2 转回 Presenter 使用的 v1 形状。
 
-## 5. 输入契约
+当前 Web 的默认 `api.js` 使用 `/api/v1`，没有装配上述 Python 适配器。Web 启动器虽然提供 `--backend-api` 参数，也不能据此宣称默认 Web 页面可直接切换到 v2；版本替换演示使用 legacy 客户端。
 
-输入侧是第三条可替换轴，见 `docs/INPUT.md`。核心是一条：**屏幕只发 Intent，Presenter 只认 Intent**。
+## 5. 输入与生命周期
 
-```
-键盘/鼠标 ─┐
-剧本回放 ─┤
-语音转写 ─┼→ IntentQueue(250ms 去抖 + 置信度) → RunPresenter.handle_intent → 命令 → BackendPort
-手势帧  ─┘
-```
+`frontend/input/intents.py` 与 `frontend/webview/input.js` 定义对应的语义意图，包括选牌、选目标、结束回合、药水、选项、确认、取消、导航与暂停。窗口开合、焦点与候选项是前端交互状态，提交后端的仍是契约命令。
 
-## 6. 扩展点（各改几处）
+Web 手势默认采用遥控选择：掌心偏移换区域/目标，捏合确认，握拳休息；数字选牌和连续光标为可选模式。摄像头采集与 MediaPipe 推理在浏览器本地运行，运行资源位于 `assets/hand/`。规则模型不接收视频帧。自动定位、捏合去抖、失踪取消与方向锁定由输入层处理，真人设备体验需另行验收。
 
-| 想加什么 | 要改的地方 |
+`app/runtime.js` 统一管理事件、桥接连接与摄像头；`app/frame-loop.js` 在页面隐藏或减少动效时暂停相应动画。状态请求、定时器、焦点候选缓存与资源释放分属独立模块，重复销毁受到测试覆盖。
+
+## 6. 常见扩展点
+
+| 想加什么 | 主要修改位置与影响 |
 |---|---|
-| 一张新卡 | `backend/domain/cards.py` 加定义（效果 + 升级 + 描述），自动进奖励池；测试会自动覆盖描述与效果 |
-| 一个新敌人 | `backend/domain/enemies.py` 加定义与意图循环，按 tier 进对应池 |
-| 一个新遗物 | `backend/domain/relics.py` 加定义，在 `combat.start_combat/end_turn` 里挂钩子 |
-| 一种新玩法模式 | `backend/domain/modes/` 加一个 `ModeConfig` 并在 `__init__.py` 注册（约 20 行） |
-| 一种新节点（已示范：商店） | `backend/domain/shop.py` 管货架与价格，`mapgen` 注册节点类型，`game_state` 加选择分支，`projector` 加一条 choices 分支 |
-| 一种新卡牌效果 | `backend/domain/cards.py` 加一个 `OP_*` + `OP_HINTS`，在 `combat._apply_effects` 补分支 |
-| 一种新药水 | `backend/domain/potions.py` 加一条定义（heal/block/status_self/damage 四种 op），自动进商店与掉落池 |
-| 一个遭遇事件 | `backend/domain/story.py` 加一条数据（文本 + 选项 + 效果 op），不用改规则引擎；`game_state._apply_story_effects` 已有 lose_hp/lose_max_hp/gold/grant_card/grant_relic/upgrade_random 六种 op |
-| 第 4 套 UI | `frontend/views/` 新目录，实现"画 ViewModel + 输入转 Intent"，组合根里换一行 |
-| 一种新存储 | `backend/service/` 实现 `Store` 三方法，加进 `stores.py` |
-| 一个新界面 | `frontend/presenter/` 加 section 函数 + `frontend/views/` 两个 View 各加一个绘制分支 |
-| 一种新输入方式 | `frontend/input/` 实现 `InputPort`（capabilities + start + stop），映射到 8 个 Intent 之一 |
-| 真实语音/摄像头 | 实现 `frontend/input/recognizers/stt_port.py` 或 `pose_port.py`，其余不动 |
+| 一张卡牌 | `backend/domain/cards.py` 加定义；复用既有效果与 DTO 时不需改界面 |
+| 一个敌人或遗物 | `backend/domain/enemies.py` / `relics.py`；新增机制时补领域处理与测试，美术另行增加 |
+| 一种玩法模式 | `backend/domain/modes/` 增加 `ModeConfig` 模块并在 `__init__.py` 注册 |
+| 一种卡牌效果 | `cards.py` 增加效果定义与说明，`combat._apply_effects` 增加处理，补规则测试 |
+| 一种药水或遭遇事件 | `backend/domain/potions.py` / `story.py`；既有 op 可数据化扩展，新语义需补领域处理 |
+| 一个 Web 屏幕 | `frontend/webview/views/` 增加组件，在 `app/screen-outlet.js` 登记；必要时增加展示派生字段 |
+| 一种新 UI | 通过 HTTP 契约消费 DTO、发送命令；已有 Python Presenter 也可供新的 Python View 复用 |
+| 一种新存储 | 实现 `backend/service/store.py::Store` 的 `save`、`load`、`sessions`，在 `stores.py` 注册 |
+| 一种新输入 | Web 在输入控制层映射到既有选择/确认与意图；Python 实现输入端口后连接 Presenter |
 
-## 7. 为什么没有 ORM / 框架
+扩展复用既有字段时通常只修改对应层；需要新增业务语义或契约时，应明确同步的模块，而不是承诺所有需求都能只改一个文件。
 
-YAGNI：一局状态就是一个可 JSON 化的 dataclass 树，三个存储各自 30~50 行，比引入依赖更容易审计，也让"零安装"这条验收线成立。
+## 7. 替换演示的边界
 
-## legacy/ 的定位（迁移前的 MVP 前端）
+最直接的课程演示是：固定同一版本的 Python API 服务，在 Vue 图形交互与 CLI 脚本交互之间切换。演示过程中不修改 `backend/` 或 `shared/`，展示相同规则服务如何支持两种使用方式，步骤见 [DEMO.md](DEMO.md)。
 
-| 规则 | 说明 |
-|---|---|
-| 允许 | legacy/* 可以 import frontend.presenter / frontend.transport / frontend.port / shared.contract |
-| 禁止 | legacy/* 不得 import backend（Model 只能通过契约访问） |
-| 禁止 | frontend/* 不得 import legacy（新前端不能回流到旧实现） |
-
-启动器：legacy/cli.py、legacy/gui.py、legacy/pygame_gui.py 与 frontend/web_gui.py 一样是组合根，
-允许在函数内 import backend 装配依赖；共用的 port 工厂在 frontend/port.py。
-
-这四条规则由 tests/architecture/test_import_direction.py 强制
-（含 test_legacy_views_never_reach_the_backend 与 test_frontend_does_not_depend_on_legacy）。
+这不等同于宣称整个开发历史没有修改后端。存储连接关闭等独立修复仍可能存在；应以演示前固定的提交为基线。Web 与 CLI 默认分别创建会话，也不代表可以无缝接管同一局存档。

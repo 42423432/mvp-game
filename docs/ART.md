@@ -1,5 +1,13 @@
 # 美术优化方案（Art Direction & Roadmap）
 
+## 当前 Web 主角立绘（2026-12-04）
+
+新版主角为“提灯行者”：兜帽、破旧披风、短刀与旧金提灯，使用透明背景的水墨/水粉绘制风格。原始1024×1536 PNG保存在 `assets/characters/player_wanderer_v2.png`，由内置 `image_gen` 工具生成；提示词、尺寸与SHA256记录在同目录的 `manifest.json`。
+
+Web菜单与战斗使用 `frontend/webview/portraits.js` 集中管理立绘。新版PNG加载失败时回退到原有 `assets/generated/player_hero.png`，再次失败才显示文字占位。角色图片保持 `object-fit: contain`，立绘不包含文字或UI。
+
+`assets/characters/` 是独立的栅格美术源，不经过SVG生成器；运行 `tools/build_svg_assets.py` 或 `assets/render.mjs` 不会覆盖新版立绘。原有SVG与generated素材继续保留，用作旧视图和新Web立绘的回退。以下是早期美术方案的历史记录。
+
 > 目标：把"程序化几何 + 少量 SVG"升级成**有统一美术语言、一眼能认出是哪款游戏**的界面，同时守住两条硬约束：**零素材采购**、**单帧 CPU < 6ms**。
 
 ## 1. 现状盘点（实测）
