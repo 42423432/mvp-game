@@ -47,6 +47,24 @@ test('an interrupted command exposes a recovery action without offering automati
     assert.equal(document.querySelector('.recovery-notice'),null,'Recovery must not float above a modal');
   }finally{h.close();}
 });
+
+test('remote center feedback stays visible while the camera preview is folded',async()=>{
+  const h=setup();try {
+    Object.assign(h.game.camera.state,{enabled:true,controlling:true,previewVisible:false,
+      remotePhase:'return',remoteOffset:[1,-.1],remoteProgress:.5});
+    await Vue.nextTick();
+    const meter=document.querySelector('.camera-steering');
+    assert.ok(meter);
+    assert.equal(meter.dataset.remotePhase,'return');
+    assert.match(meter.textContent,/回到中框/);
+    assert.equal(meter.querySelector('progress').value,50);
+    assert.equal(document.querySelector('.camera-mode-preview').style.display,'none');
+    h.game.camera.state.remotePhase='ready';await Vue.nextTick();
+    assert.match(meter.textContent,/可以移动/);
+    h.game.camera.setControlStyle('pointer');await Vue.nextTick();
+    assert.equal(document.querySelector('.camera-steering'),null);
+  }finally{h.close();}
+});
 test('every linked feature stylesheet exists and parses without CSS errors',()=>{
   const errors=[];
   const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',error=>errors.push(error.message));

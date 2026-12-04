@@ -59,15 +59,58 @@ export class HandRemote {
     this.digitSince=null;
     this.lastDigit=null;
     this.digitReleasePending=Boolean(pendingRelease);
-    this.recenterOnOpen=true;
+    // Keep the median center from readiness instead of replacing it with one raw frame.
+    this.recenterOnOpen=!this.center;
+    this.needsNeutral=preserveRelease;
+    this.positions=[];
+    this.filteredCenter=this.center?.slice() || null;
+    this.positionTime=null;
+    this.referenceScale=null;
+    this.navigation={phase:'waiting',direction:null,progress:0,offset:[0,0],threshold:.07};
   }
   clearNavigation() {
     this.direction=this.directionCandidate=null;
-    this.directionSince=this.nextRepeat=null;
+    this.directionSince=this.neutralSince=null;
+    this.directionFrames=this.neutralFrames=0;
+    this.needsNeutral=false;
+  }
+  cancelCandidate() {
+    this.directionCandidate=this.directionSince=null;
+    this.directionFrames=0;
+  }
+  navigationState(phase,progress=0,direction=this.direction || this.directionCandidate) {
+    this.navigation={...this.navigation,phase,direction,progress:clamp(progress,0,1)};
+  }
+  filterPosition(observed,timestamp) {
+    const dt=this.positionTime===null ? 50 : timestamp-this.positionTime;
+    this.positionTime=timestamp;
+    this.positions.push(observed.center.slice());
+    if (this.positions.length>3) this.positions.shift();
+    const median=[0,1].map(axis=>this.positions.map(point=>point[axis]).sort((a,b)=>a-b)[Math.floor(this.positions.length/2)]);
+    const previous=this.filteredCenter || median;
+    const alpha=1-Math.exp(-Math.max(1,dt)/85);
+    this.filteredCenter=previous.map((value,axis)=>value+(median[axis]-value)*alpha);
+    this.referenceScale ??= observed.scale;
+    this.navigation.threshold=clamp(this.referenceScale*.36,.055,.10);
+  }
+  collectDigit(number,timestamp,events) {
+    if (this.style==='numbers' && number>=1 && number<=5) {
+      if (this.digitCandidate!==number) {this.digitCandidate=number;this.digitSince=timestamp;}
+      if (timestamp-this.digitSince>=350) {
+        if (this.digitReleasePending) {
+          this.lastDigit=number;
+          this.digitReleasePending=false;
+        } else if (number!==this.lastDigit) {
+          this.lastDigit=number;
+          events.push({type:'digit',number});
+        }
+      }
+    } else this.digitCandidate=null;
   }
   step({hand=null,worldHand=null,observation=null,timestamp,blocked=false}={}) {
     const events=[];
-    const output=(status,number=0) => ({events,status,number,pinched:this.pinched});
+    const output=(status,number=0) => ({events,status,number,pinched:this.pinched,
+      navigation:{...this.navigation,offset:this.navigation.offset.slice()}});
     const observed=hand && (observation || measureHand(hand,{worldHand}));
     if (!Number.isFinite(timestamp) || (this.lastTime!==null && timestamp<=this.lastTime))
       return output('等待新的手部画面');
@@ -80,6 +123,7 @@ export class HandRemote {
     }
     this.lastTime=timestamp;
     this.metric=observed.ratio_source;
+    this.filterPosition(observed,timestamp);
     const geometry=pointsOf(worldHand) || hand.map(([x,y])=>[x,y,0]);
     const axis=vector(geometry[9],geometry[0]);
     const reach=dot(vector(geometry[8],geometry[0]),axis)/Math.max(1e-9,dot(axis,axis));
@@ -93,6 +137,10 @@ export class HandRemote {
       this.lastDigit=null;
       this.digitReleasePending=false;
       this.recenterOnOpen=true;
+      this.positions=[];
+      this.filteredCenter=null;
+      this.referenceScale=null;
+      this.navigationState('waiting');
       return output('握拳休息；张掌后从当前位置继续');
     }
     if (observed.ratio>=this.release_ratio) {
@@ -101,7 +149,7 @@ export class HandRemote {
         this.armed=true;
         this.pinched=false;
         if (this.recenterOnOpen || !this.center) {
-          this.center=[...observed.center];
+          this.center=this.filteredCenter.slice();
           this.recenterOnOpen=false;
         }
       }
@@ -116,63 +164,81 @@ export class HandRemote {
     } else {this.pinchCandidate=null;}
     // Freeze navigation for the entire pinch, including the candidate and release interval.
     if (this.pinched || observed.ratio<this.release_ratio || !this.armed || !this.center) {
-      this.clearNavigation();
+      this.cancelCandidate();
+      if (this.pinched || observed.ratio<this.release_ratio) this.needsNeutral=true;
+      this.neutralSince=null;
+      this.neutralFrames=0;
       this.digitCandidate=null;
       if (this.pinched || observed.ratio<this.release_ratio) this.lastDigit=number || this.lastDigit;
-      return output(this.pinched ? '已确认，请松开再操作' : '张开拇指和食指后继续',number);
+      this.navigationState('waiting');
+      return output(this.pinched ? '已确认；松开并回中后继续' : '张开拇指和食指后继续',number);
     }
-    const dx=observed.center[0]-this.center[0], dy=observed.center[1]-this.center[1];
-    const threshold=clamp(observed.scale*.30,.035,.075);
-    const magnitude=Math.max(Math.abs(dx),Math.abs(dy));
-    let direction=null;
-    if (magnitude>threshold)
-      direction=Math.abs(dx)>Math.abs(dy) ? (dx<0?'left':'right') : (dy<0?'up':'down');
-    if (magnitude<threshold*.55) this.clearNavigation();
-    if (this.direction) {
-      this.digitCandidate=null;
-      this.lastDigit=number || this.lastDigit;
-      // Commit one direction per excursion; a different dominant axis cannot switch areas.
-      const offset={left:-dx,right:dx,up:-dy,down:dy}[this.direction];
-      if (offset>threshold) {
-        if (this.nextRepeat===null) this.nextRepeat=timestamp+350;
-        if (timestamp>=this.nextRepeat) {
-          events.push({type:'navigate',direction:this.direction});
-          this.nextRepeat=timestamp+350;
-        }
-      } else this.nextRepeat=null;
-      return output('回中停住；保持偏移可连续切换',number);
+    const dx=this.filteredCenter[0]-this.center[0], dy=this.filteredCenter[1]-this.center[1];
+    const rawDx=observed.center[0]-this.center[0], rawDy=observed.center[1]-this.center[1];
+    const threshold=this.navigation.threshold;
+    this.navigation.offset=[clamp(dx/threshold,-1.5,1.5),clamp(dy/threshold,-1.5,1.5)];
+    const neutral=Math.max(Math.abs(dx),Math.abs(dy),Math.abs(rawDx),Math.abs(rawDy))<threshold*.55;
+    if (this.style==='remote' && observed.open_fingers<2) {
+      this.cancelCandidate();
+      this.needsNeutral=true;
+      this.neutralSince=null;
+      this.neutralFrames=0;
+      this.navigationState('waiting');
+      return output('移动时自然张开手掌；捏合只负责确认',number);
     }
+    // A committed movement stays locked through held offsets, diagonal motion and pinches.
+    // One accidental center frame cannot re-arm it.
+    if (this.needsNeutral) {
+      this.cancelCandidate();
+      if (neutral) {
+        this.neutralSince ??= timestamp;
+        this.neutralFrames++;
+        this.collectDigit(number,timestamp,events);
+        if (timestamp-this.neutralSince>=220 && this.neutralFrames>=4) this.clearNavigation();
+      } else {
+        this.neutralSince=null;
+        this.neutralFrames=0;
+        this.digitCandidate=null;
+      }
+      if (this.needsNeutral) {
+        this.navigationState('return',this.neutralSince===null?0:(timestamp-this.neutralSince)/220);
+        return output(neutral ? '正在回中，停稳后可再次移动' : '已锁定选择；移回中间后再移动，可直接捏合确认',number);
+      }
+    }
+    // Require one unambiguous axis. Vertical area changes need a larger excursion and dwell.
+    const directionOf=(x,y)=>Math.abs(x)>threshold && Math.abs(x)>=Math.abs(y)*1.4 ? (x<0?'left':'right') :
+      Math.abs(y)>threshold*1.2 && Math.abs(y)>=Math.abs(x)*1.4 ? (y<0?'up':'down') : null;
+    const filteredDirection=directionOf(dx,dy), rawDirection=directionOf(rawDx,rawDy);
+    const direction=this.positions.length>=3 && filteredDirection===rawDirection ? filteredDirection : null;
     if (direction) {
       this.digitCandidate=null;
       this.lastDigit=number || this.lastDigit;
       if (direction!==this.directionCandidate) {
         this.directionCandidate=direction;
         this.directionSince=timestamp;
+        this.directionFrames=0;
       }
-      if (timestamp-this.directionSince>=100) {
+      this.directionFrames++;
+      const dwell=['up','down'].includes(direction)?340:220;
+      this.navigationState('candidate',(timestamp-this.directionSince)/dwell,direction);
+      if (timestamp-this.directionSince>=dwell && this.directionFrames>=3) {
         this.direction=direction;
         events.push({type:'navigate',direction});
-        this.nextRepeat=this.directionSince+650;
+        this.needsNeutral=true;
+        this.neutralSince=null;
+        this.neutralFrames=0;
+        this.cancelCandidate();
+        this.navigationState('return',0,direction);
       }
-      return output('回中停住；保持偏移可连续切换',number);
+      return output(this.needsNeutral ? '已切换一项；回中后才能再次移动' : '方向明确后停稳一下，只切换一项',number);
     }
-    // An excursion that never settled must start its full debounce again after a boundary dip.
-    this.directionCandidate=this.directionSince=null;
-    if (this.style==='numbers' && number>=1 && number<=5) {
-      if (this.digitCandidate!==number) {this.digitCandidate=number;this.digitSince=timestamp;}
-      if (timestamp-this.digitSince>=350) {
-        if (this.digitReleasePending) {
-          // Wait for a whole stable pose, not just the shorter pinch-release debounce.
-          this.lastDigit=number;
-          this.digitReleasePending=false;
-        } else if (number!==this.lastDigit) {
-          this.lastDigit=number;
-          events.push({type:'digit',number});
-        }
-      }
-    } else this.digitCandidate=null;
+    this.cancelCandidate();
+    this.navigationState('ready',0,null);
+    if (neutral) this.collectDigit(number,timestamp,events);
+    else this.digitCandidate=null;
     if (this.style==='numbers' && this.digitReleasePending)
       return output('松开手指，停稳即可继续选牌',number);
-    return output(this.style==='numbers' ? '1–5指选牌；捏合确认；上下切换区域' : '左右换目标，上下换区域，捏合确认',number);
+    return output(this.style==='numbers' ? '1–5指选牌；捏合确认；上下切换区域' :
+      neutral ? '已回中；偏移只走一步，捏合确认' : '请沿一个方向移动；斜向和小幅晃动不切换',number);
   }
 }
