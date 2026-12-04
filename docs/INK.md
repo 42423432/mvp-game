@@ -91,7 +91,7 @@ frontend/webview/
 ## 原远端版本的验收记录
 
 - `python -m unittest discover -s tests -t .`：188 条全绿（29 条 pygame 用例在没装 pygame 时 skip）。
-- `node --test frontend/webview/fx/fx.test.mjs`：45 条全绿。
+- `node --test tests/web/fx_test.mjs`：45 条全绿。
 - 无头 Edge + CDP 逐屏截图（菜单 / 路线 / 战斗 / 商店 / 奖励 / 遗物 / 篝火 / 结算 / 牌组 / 暂停 /
   层数降临 / 首领登场 / 回合横幅）逐张目检。
 - 后端、契约、presenter、legacy 视图均未改动。

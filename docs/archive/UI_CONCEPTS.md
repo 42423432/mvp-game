@@ -2,7 +2,7 @@
 
 > 给成员 1 的设计起点（概念稿，不是最终 UI_SPEC）。成员 1 在此基础上产出 `UI_SPEC.md`、线框与走查清单，A 负责落地。
 
-![深渊账房概念图](images/ui_concept.png)
+![深渊账房概念图](../images/ui_concept.png)
 
 ## 1. 先定语法，再画皮
 

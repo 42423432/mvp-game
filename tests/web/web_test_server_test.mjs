@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { startTestServer } from './web_test_server.mjs';
+import { startTestServer } from './helpers/web_test_server.mjs';
 
 test('an owned ephemeral server serves the API and closes idempotently',async()=>{
   const server=await startTestServer({base:null});

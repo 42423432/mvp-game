@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRuntime} from '../frontend/webview/app/runtime.js';
-import {watchOtherTabs} from '../frontend/webview/session.js';
+import {createRuntime} from '../../frontend/webview/app/runtime.js';
+import {watchOtherTabs} from '../../frontend/webview/session.js';
 
 function fixture() {
   const env=new EventTarget(),calls={key:0,audio:0,other:0,store:0,controls:0,camera:0,close:0,reset:0,stop:0,start:0};

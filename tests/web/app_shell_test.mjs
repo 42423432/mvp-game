@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {JSDOM,VirtualConsole} from 'jsdom';
-import {createGame} from '../frontend/webview/app/create-game.js';
-import {api} from '../frontend/webview/api.js';
-import {ScreenOutlet} from '../frontend/webview/app/screen-outlet.js';
+import {createGame} from '../../frontend/webview/app/create-game.js';
+import {api} from '../../frontend/webview/api.js';
+import {ScreenOutlet} from '../../frontend/webview/app/screen-outlet.js';
 
 const dom=new JSDOM('<div id="app"></div>',{url:'http://127.0.0.1',runScripts:'dangerously',pretendToBeVisual:true});
-dom.window.eval(fs.readFileSync(new URL('../frontend/webview/vendor/vue.global.prod.js',import.meta.url),'utf8'));
+dom.window.eval(fs.readFileSync(new URL('../../frontend/webview/vendor/vue.global.prod.js',import.meta.url),'utf8'));
 test.after(()=>dom.window.close());
 
 function setup() {
@@ -52,11 +52,11 @@ test('every linked feature stylesheet exists and parses without CSS errors',()=>
   const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',error=>errors.push(error.message));
   const dom=new JSDOM('',{virtualConsole});
   try {
-    const html=fs.readFileSync(new URL('../frontend/webview/index.html',import.meta.url),'utf8');
+    const html=fs.readFileSync(new URL('../../frontend/webview/index.html',import.meta.url),'utf8');
     const paths=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(match=>match[1]);
     assert.ok(paths.length>=6);
     for(const path of paths) {
-      const css=fs.readFileSync(new URL(`../frontend/webview/${path}`,import.meta.url),'utf8');
+      const css=fs.readFileSync(new URL(`../../frontend/webview/${path}`,import.meta.url),'utf8');
       const style=dom.window.document.createElement('style');style.textContent=css;dom.window.document.head.appendChild(style);
       assert.ok(style.sheet,`${path} must parse as a stylesheet`);
     }

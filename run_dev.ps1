@@ -1,6 +1,11 @@
-# One-command dev launch: backend + graphical frontend (Windows PowerShell).
-# The interpreter is discovered, never hard-coded, so this works on any machine.
+# Start the current Web frontend and its Python API from any working directory.
+param(
+    [int]$Port = 8090,
+    [int]$ApiPort = 8765,
+    [ValidateSet("memory", "json", "sqlite")][string]$Store = "json"
+)
 
+$ErrorActionPreference = "Stop"
 $python = $null
 foreach ($candidate in @($env:CARDDEPTHS_PYTHON, "python", "python3", "py")) {
     if (-not $candidate) { continue }
@@ -12,7 +17,11 @@ if (-not $python) {
     exit 1
 }
 
-$port = 8765
-Start-Process -FilePath $python -ArgumentList "-m", "backend.server", "--port", "$port", "--store", "json" -WindowStyle Hidden
-Start-Sleep -Seconds 2
-& $python -m legacy.gui --api "http://127.0.0.1:$port"
+Push-Location $PSScriptRoot
+try {
+    & $python -m frontend.web_gui --port $Port --api-port $ApiPort --store $Store
+    $resultCode = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+exit $resultCode

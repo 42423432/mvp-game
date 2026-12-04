@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 
-const ROOT=fileURLToPath(new URL('../',import.meta.url));
+const ROOT=fileURLToPath(new URL('../../../',import.meta.url));
 const pause=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
 
 async function health(base, timeoutMs=15000) {

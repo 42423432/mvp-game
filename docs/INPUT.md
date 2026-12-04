@@ -100,9 +100,9 @@ npm test
 python -m unittest tests.input.test_hand_pointer -v
 python -m unittest tests.input.test_pointer_calibration -v
 python tools/gesture_control_check.py
-node tools/input_flow_test.mjs   # 自动启动临时端口服务；也可传已有游戏URL
-node --test tools/hand_pointer_test.mjs tools/quick_calibration_test.mjs tools/camera_gesture_test.mjs
-node --test tools/hand_remote_test.mjs tools/remote_controls_test.mjs
+node tests/web/input_flow_test.mjs   # 自动启动临时端口服务；也可传已有游戏URL
+node --test tests/web/hand_pointer_test.mjs tests/web/quick_calibration_test.mjs tests/web/camera_gesture_test.mjs
+node --test tests/web/hand_remote_test.mjs tests/web/remote_controls_test.mjs
 ```
 
 自动化验证覆盖几何边沿、消息队列、遥控焦点、数字与确认分离、键盘与浏览器流程；实际手势命中率和连续误触仍须摄像头实测。

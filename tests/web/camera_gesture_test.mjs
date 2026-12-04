@@ -4,12 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { createCameraGesture } from '../frontend/webview/camera_gesture.js';
-import { buildCalibration, measureHand } from '../frontend/webview/hand_pointer.js';
-import { handPose } from './hand_fixture.mjs';
+import { createCameraGesture } from '../../frontend/webview/camera_gesture.js';
+import { buildCalibration, measureHand } from '../../frontend/webview/hand_pointer.js';
+import { handPose } from './helpers/hand_fixture.mjs';
 
 const vueWindow = new JSDOM('', {runScripts:'dangerously'}).window;
-vueWindow.eval(fs.readFileSync(new URL('../frontend/webview/vendor/vue.global.prod.js', import.meta.url), 'utf8'));
+vueWindow.eval(fs.readFileSync(new URL('../../frontend/webview/vendor/vue.global.prod.js', import.meta.url), 'utf8'));
 globalThis.Vue = vueWindow.Vue;
 test.after(() => vueWindow.close());
 const PROFILE_KEY = 'carddepths.browser-hand.v2';

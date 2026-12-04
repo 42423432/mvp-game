@@ -35,14 +35,14 @@ python -m legacy.cli --api http://127.0.0.1:8765 --mode classic --seed 21 --inpu
 
 | 需求变化 | 主要修改/选择位置 | 保持的边界 | 证据与适用范围 |
 |---|---|---|---|
-| 前端实现：Vue Web / CLI | `frontend/webview/` 与 `legacy/cli.py`，各自装配现有接口 | 同一 Python API、领域规则与 v1 命令/DTO | 上述现场切换；`tools/web_flow_test.mjs`、`tools/input_flow_test.mjs` 验证 Web 真实 API 流程 |
+| 前端实现：Vue Web / CLI | `frontend/webview/` 与 `legacy/cli.py`，各自装配现有接口 | 同一 Python API、领域规则与 v1 命令/DTO | 上述现场切换；`tests/web/web_flow_test.mjs`、`tests/web/input_flow_test.mjs` 验证 Web 真实 API 流程 |
 | 存储：memory / JSON / SQLite | `backend/service/store_*.py`、`stores.py` | 会话服务所依赖的 `Store` 接口及前端协议 | `tests/backend/test_persistence.py` 比较三种存储的读写结果 |
 | Python 传输：HTTP / inproc | `frontend/transport/`、`frontend/port.py` | Presenter、领域规则及 DTO | `tests/contract/test_transport_equivalence.py`：最多 90 步；结束时提前停止，剔除不同的 session_id 后比较规范化快照 |
 | 接口版本：v1 / v2 | `backend/api/`、兼容层、Python `V2Adapter` | Python Presenter/视图消费的 v1 数据形状 | `tests/contract/test_api_version.py`；当前 Web 默认 `/api/v1`，未装配 Python v2 适配器 |
 | 输入：键盘 / 剧本 / 转写 / 手势回放 | Python `frontend/input/` | 语义 Intent 与 Presenter | `tests/contract/test_input_equivalence.py` 验证固定回放等价性，不代表真实识别准确率 |
-| Web 输入：键盘 / 手势遥控 / 数字 / 光标 | `controls.js`、`interaction/`、手势模块 | 选择确认入口与后端命令 | JavaScript 输入单测及 `tools/input_flow_test.mjs`；真实设备仍需验收 |
+| Web 输入：键盘 / 手势遥控 / 数字 / 光标 | `controls.js`、`interaction/`、手势模块 | 选择确认入口与后端命令 | JavaScript 输入单测及 `tests/web/input_flow_test.mjs`；真实设备仍需验收 |
 | 模式：classic / daily / endless | `backend/domain/modes/` 与模式参数 | 现有前端流程及契约 | `tests/backend/test_state_machine.py`；更复杂的新模式可能需要新增界面或 DTO |
-| 美术资产 | `assets/svg/`、`generated/`、`characters/` 与前端资源引用 | 战斗规则、命令与 DTO | `tests/architecture/test_assets.py`、`tools/portrait_test.mjs`；生成图与 SVG 管线分别维护 |
+| 美术资产 | `assets/svg/`、`generated/`、`characters/` 与前端资源引用 | 战斗规则、命令与 DTO | `tests/architecture/test_assets.py`、`tests/web/portrait_test.mjs`；生成图与 SVG 管线分别维护 |
 | 复用既有效果的卡牌/敌人/事件/药水 | `backend/domain/` 中的定义 | 既有 DTO 与通用展示 | 相应规则测试；新增效果语义还需修改处理分支 |
 | 新卡牌效果 | `cards.py`、`combat._apply_effects` 与说明 | 可复用的卡牌 DTO | `tests/backend/test_new_mechanics.py`；若改变展示语义则需同步前端 |
 

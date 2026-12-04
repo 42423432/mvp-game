@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createApi,ApiError,commands} from '../frontend/webview/api.js';
+import {createApi,ApiError,commands} from '../../frontend/webview/api.js';
 
 test('transport sends contract commands once and reads structured rejections',async()=>{
   const calls=[];

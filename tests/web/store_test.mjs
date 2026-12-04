@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {createStore, normalizeKind} from '../frontend/webview/store.js';
-import {input} from '../frontend/webview/input.js';
-import {createApi} from '../frontend/webview/api.js';
+import {createStore, normalizeKind} from '../../frontend/webview/store.js';
+import {input} from '../../frontend/webview/input.js';
+import {createApi} from '../../frontend/webview/api.js';
 
-const vueSource = fs.readFileSync(new URL('../frontend/webview/vendor/vue.global.prod.js', import.meta.url), 'utf8');
+const vueSource = fs.readFileSync(new URL('../../frontend/webview/vendor/vue.global.prod.js', import.meta.url), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function deferred() {
   let resolve, reject;

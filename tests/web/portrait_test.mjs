@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {JSDOM} from 'jsdom';
-import {CharacterRig} from '../frontend/webview/views/character-rig.js';
-import {PortraitImage} from '../frontend/webview/components/portrait-image.js';
-import {PLAYER_PORTRAIT} from '../frontend/webview/portraits.js';
-import {PlayerPanel} from '../frontend/webview/views/combat/player-panel.js';
-import {MenuView} from '../frontend/webview/views/menu.js';
-import {createStore} from '../frontend/webview/store.js';
-import {api} from '../frontend/webview/api.js';
+import {CharacterRig} from '../../frontend/webview/views/character-rig.js';
+import {PortraitImage} from '../../frontend/webview/components/portrait-image.js';
+import {PLAYER_PORTRAIT} from '../../frontend/webview/portraits.js';
+import {PlayerPanel} from '../../frontend/webview/views/combat/player-panel.js';
+import {MenuView} from '../../frontend/webview/views/menu.js';
+import {createStore} from '../../frontend/webview/store.js';
+import {api} from '../../frontend/webview/api.js';
 
 // Reuse one Vue runtime: compiled component templates must not cross runtime instances.
 const dom=new JSDOM('',{url:'http://127.0.0.1',runScripts:'dangerously'});
-dom.window.eval(fs.readFileSync(new URL('../frontend/webview/vendor/vue.global.prod.js',import.meta.url),'utf8'));
+dom.window.eval(fs.readFileSync(new URL('../../frontend/webview/vendor/vue.global.prod.js',import.meta.url),'utf8'));
 globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.Vue=dom.window.Vue;
 test.after(()=>dom.window.close());
 

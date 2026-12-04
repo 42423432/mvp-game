@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HandPointer, measureHand, buildCalibration } from '../frontend/webview/hand_pointer.js';
+import { HandPointer, measureHand, buildCalibration } from '../../frontend/webview/hand_pointer.js';
 
 function hand(closed = false, x = .4) {
   const points = Array.from({ length: 21 }, () => [x, .5, 0]);

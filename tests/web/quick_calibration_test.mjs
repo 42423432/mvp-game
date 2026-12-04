@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QuickCalibration } from '../frontend/webview/quick_calibration.js';
+import { QuickCalibration } from '../../frontend/webview/quick_calibration.js';
 
 const observation = (patch={}) => ({center:[.5,.5],ratio:.8,scale:.15,open_fingers:3,...patch});
 function hold(calibration,value,start=0,count=21,interval=50) {

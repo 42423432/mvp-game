@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HandRemote, countFingers } from '../frontend/webview/hand_remote.js';
-import { handPose } from './hand_fixture.mjs';
+import { HandRemote, countFingers } from '../../frontend/webview/hand_remote.js';
+import { handPose } from './helpers/hand_fixture.mjs';
 
 function harness(style='remote') {
   const remote=new HandRemote({style});let timestamp=-50;

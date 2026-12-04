@@ -110,7 +110,7 @@ ViewModel 里只有展示需要的东西：手牌（名称/费用/描述/是否�
 - `views/character-rig.js` 驱动人物姿态；`views/fx-layer.js` 将事件粒子与 ambient 光尘绘制到透明 canvas。锚点使用当前 `.hero-side` 与 `.foe[data-enemy-id]`，避免改版后仍查找旧类名。
 - 本地局外等级、特色卡音效/特写、续玩、设置、选牌确认、精确目标与断流取消全部保留。新输入通过 `data-*` 属性绑定，不依赖卡牌或敌人的视觉类名。
 
-验证入口为 `npm test`；`tools/web_flow_test.mjs` 覆盖真实 API、页面、特效锚点、减少动效清理、牌组与续玩，`tools/input_flow_test.mjs` 覆盖键盘/手势流程。真实浏览器截图检查与真人手势精度仍需实测。
+验证入口为 `npm test`；`tests/web/web_flow_test.mjs` 覆盖真实 API、页面、特效锚点、减少动效清理、牌组与续玩，`tests/web/input_flow_test.mjs` 覆盖键盘/手势流程。真实浏览器截图检查与真人手势精度仍需实测。
 
 ## 视图演进：从三套 Python 视图到一套 Vue 前端
 
@@ -139,5 +139,5 @@ backend/                 Model（同一运行基线下支持两种前端）
 | 交互 | 意图 → `intent_to_command` | 事件 → `api.js` 构造同一套命令 |
 | 样式能力 | 手写圆角/阴影/渐变 | CSS：毛玻璃、多层阴影、过渡动画 |
 
-验证方式：`tools/web_flow_test.mjs` 在 jsdom 里挂载真实 Vue 应用，通过 HTTP 连接真实 Python 后端。Web 与 CLI 可连接同一个后端服务，但 CLI 启动会创建自己的会话；不承诺跨前端接管同一个存档。可执行的替换演示见 `docs/DEMO.md`。
+验证方式：`tests/web/web_flow_test.mjs` 在 jsdom 里挂载真实 Vue 应用，通过 HTTP 连接真实 Python 后端。Web 与 CLI 可连接同一个后端服务，但 CLI 启动会创建自己的会话；不承诺跨前端接管同一个存档。可执行的替换演示见 `docs/DEMO.md`。
 

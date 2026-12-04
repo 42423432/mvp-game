@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { startTestServer } from './web_test_server.mjs';
+import { startTestServer } from './helpers/web_test_server.mjs';
 
-const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../frontend/webview');
+const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/webview');
 const testServer = await startTestServer({base:process.argv[2]||process.env.WEB_BASE});
 const BASE = testServer.base;
 const nodeFetch = globalThis.fetch;

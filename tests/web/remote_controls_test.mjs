@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { createControls } from '../frontend/webview/controls.js';
-import { createCameraGesture } from '../frontend/webview/camera_gesture.js';
-import { handPose } from './hand_fixture.mjs';
-import {createTargets} from '../frontend/webview/interaction/targets.js';
+import { createControls } from '../../frontend/webview/controls.js';
+import { createCameraGesture } from '../../frontend/webview/camera_gesture.js';
+import { handPose } from './helpers/hand_fixture.mjs';
+import {createTargets} from '../../frontend/webview/interaction/targets.js';
 
 function setup(screen='combat') {
   const dom=new JSDOM('<div id="app"></div>',{url:'http://127.0.0.1',pretendToBeVisual:true,runScripts:'dangerously'});
-  dom.window.eval(fs.readFileSync(new URL('../frontend/webview/vendor/vue.global.prod.js',import.meta.url),'utf8'));
+  dom.window.eval(fs.readFileSync(new URL('../../frontend/webview/vendor/vue.global.prod.js',import.meta.url),'utf8'));
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.Vue=dom.window.Vue;
   const commands=[],selections=[];
   const state=Vue.reactive({sessionId:'one',selection:null,target:'e1',busy:false,pauseOpen:false,deckOpen:false,helpOpen:false,confirmEndTurn:false});

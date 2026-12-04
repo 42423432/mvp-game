@@ -48,7 +48,7 @@ legacy View → RunPresenter → BackendPort → HTTP / inproc
 4. `legacy/` 可以使用 `frontend.presenter`、`frontend.transport`、`frontend.port` 与契约，但不直接导入后端，也不调用 Presenter 的内部方法。
 5. `frontend/` 不回流依赖 `legacy/`；新增顶层 Python 包不能成为前后端桥梁。
 
-这个检查器不分析 JavaScript，不能单独证明 Web 分层。Web 另外通过 `tools/store_test.mjs`、`tools/api_test.mjs`、应用生命周期测试和真实 Python API 的 Web 流程测试验证；代码审查仍需确认组件没有复制领域结算规则。jsdom 流程不覆盖真实浏览器像素布局、WASM 推理或真人摄像头准确率。
+这个检查器不分析 JavaScript，不能单独证明 Web 分层。Web 另外通过 `tests/web/store_test.mjs`、`tests/web/api_test.mjs`、应用生命周期测试和真实 Python API 的 Web 流程测试验证；代码审查仍需确认组件没有复制领域结算规则。jsdom 流程不覆盖真实浏览器像素布局、WASM 推理或真人摄像头准确率。
 
 ## 4. 契约与请求边界
 

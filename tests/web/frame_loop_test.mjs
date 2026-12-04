@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFrameLoop} from '../frontend/webview/app/frame-loop.js';
+import {createFrameLoop} from '../../frontend/webview/app/frame-loop.js';
 
 test('animation scheduling pauses for hidden pages and reduced motion, then resumes once',()=>{
   const document=new EventTarget();document.hidden=false;

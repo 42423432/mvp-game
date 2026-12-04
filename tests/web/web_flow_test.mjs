@@ -6,18 +6,18 @@ asserts what a browser would show: menu -> pick a mode -> advance the map -> com
 
 Usage:
 
-    node tools/web_flow_test.mjs                       # owns a temporary memory server
-    node tools/web_flow_test.mjs http://127.0.0.1:8095  # uses an existing server
+    node tests/web/web_flow_test.mjs                       # owns a temporary memory server
+    node tests/web/web_flow_test.mjs http://127.0.0.1:8095  # uses an existing server
 */
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { startTestServer } from './web_test_server.mjs';
+import { startTestServer } from './helpers/web_test_server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WEB = path.join(HERE, "..", "frontend", "webview");
+const WEB = path.resolve(HERE, "../..", "frontend", "webview");
 const testServer = await startTestServer({base:process.argv[2]||process.env.WEB_BASE});
 const BASE = testServer.base;
 const nodeFetch = globalThis.fetch;
