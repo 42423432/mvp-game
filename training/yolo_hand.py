@@ -63,8 +63,18 @@ class YoloHandTracker:
         hands = []
         order = np.argsort(-scores)
         for index in order[: self.max_hands]:
-            box = boxes[index]
-            keypoints = points[index]
+            box = np.asarray(boxes[index], dtype=np.float32)
+            keypoints = np.asarray(points[index], dtype=np.float32)
+            if not np.isfinite(box).all() or not np.isfinite(keypoints).all():
+                continue
+            x1, y1, x2, y2 = (float(value) for value in box)
+            x1 = max(0.0, min(width - 1.0, x1))
+            y1 = max(0.0, min(height - 1.0, y1))
+            x2 = max(0.0, min(width - 1.0, x2))
+            y2 = max(0.0, min(height - 1.0, y2))
+            if x2 - x1 < 8 or y2 - y1 < 8 or not keypoints.any():
+                continue
+            box = np.array([x1, y1, x2, y2], dtype=np.float32)
             palm = np.concatenate([box, keypoints[[0, 5, 9, 13, 17, 1, 2]].reshape(-1)])
             result3d = self.pose.infer(frame_bgr, palm)
             if result3d is not None:

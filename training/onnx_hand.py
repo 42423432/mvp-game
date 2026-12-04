@@ -59,9 +59,13 @@ class PoseORT:
         self.HAND_BOX_ENLARGE_FACTOR = 1.65
 
     def infer(self, image, palm):
-        blob, bbox, angle, rotation, pad_bias = self._preprocess(image, palm)
-        outputs = self.session.run(None, {self.input_name: blob})
-        return self._postprocess(outputs, bbox, angle, rotation, pad_bias)
+        try:
+            blob, bbox, angle, rotation, pad_bias = self._preprocess(image, palm)
+            outputs = self.session.run(None, {self.input_name: blob})
+            return self._postprocess(outputs, bbox, angle, rotation, pad_bias)
+        except Exception:
+            # A malformed palm crop must not kill the whole detector; skip this hand.
+            return None
 
 
 class OnnxHandTracker:
