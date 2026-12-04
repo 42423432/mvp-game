@@ -206,7 +206,7 @@ transport ─────────────┘        backend → shared/c
 - `docs/BALANCE.md` —— 平衡实测数据、资源汇率、调参记录
 - `docs/ART.md` —— 美术方向、P0/P1/P2 优化路线、性能与内存预算
 - `docs/INK.md` —— Web 前端的「墨渊」水墨重构：视觉语法、屏幕构图、演出与技术落点
-- `docs/PLAN.md` —— 分阶段计划与完成情况（当前状态的唯一口径）
+- `docs/PLAN.md` —— 历史开发计划；当前界面与输入以 `docs/VIEWS.md`、`docs/INPUT.md` 及测试结果为准
 - `docs/ADAPTATION.md` —— 需求适配矩阵：改一层、其余不动的证据
 
 ## 当前状态
